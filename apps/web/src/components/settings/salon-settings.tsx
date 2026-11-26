@@ -11,7 +11,7 @@ import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { SettingsRow, SettingsRows, SettingsSection, Switch, WithUnit } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { AddressFields, isBlankAddress, type AddressDraft } from "@/components/address-fields";
 import { api, ApiError } from "@/lib/api";
 import { salonKeys, useSalon } from "@/lib/salon-context";
 import { ghostPillSm, pillButtonSm, pillInputSm, pillSelectSm } from "@/lib/v3";
@@ -26,14 +26,19 @@ type Form = Pick<
 > & {
   // Edited as text; the shared schema turns an emptied field back into null.
   phone: string;
-  address: string;
+  address: AddressDraft;
 };
 
 const fromSalon = (s: Salon): Form => ({
   name: s.name,
   timezone: s.timezone,
   phone: s.phone ?? "",
-  address: s.address ?? "",
+  address: {
+    line: s.addressParts.line ?? "",
+    city: s.addressParts.city ?? "",
+    state: s.addressParts.state ?? "",
+    zip: s.addressParts.zip ?? "",
+  },
   slotIntervalMin: s.slotIntervalMin,
   leadTimeMin: s.leadTimeMin,
   maxAdvanceDays: s.maxAdvanceDays,
@@ -55,7 +60,12 @@ export default function SalonSettings() {
 
   const [form, setForm] = useState<Form>(() => fromSalon(salon));
   const [error, setError] = useState<string | null>(null);
-  const dirty = JSON.stringify(form) !== JSON.stringify(fromSalon(salon));
+  const [addressErrors, setAddressErrors] = useState<Partial<Record<keyof AddressDraft, string>>>({});
+  const original = fromSalon(salon);
+  const dirty = JSON.stringify(form) !== JSON.stringify(original);
+  // Sent only when edited: an address saved before it was split into parts has
+  // no city, state or ZIP, and must not block saving everything else.
+  const addressDirty = JSON.stringify(form.address) !== JSON.stringify(original.address);
 
   const save = useMutation({
     mutationFn: (input: UpdateSalonInput) => api<Salon>(`/salons/${salon.id}`, { method: "PATCH", json: input }),
@@ -67,9 +77,21 @@ export default function SalonSettings() {
 
   const submit = () => {
     setError(null);
-    const parsed = updateSalonSchema.safeParse(form);
+    setAddressErrors({});
+    const { address, ...rest } = form;
+    const input = addressDirty ? { ...rest, address: isBlankAddress(address) ? null : address } : rest;
+    const parsed = updateSalonSchema.safeParse(input);
     if (!parsed.success) {
-      setError(`${parsed.error.issues[0].path.join(".")}: ${parsed.error.issues[0].message}`);
+      // Address problems go under their own fields; anything else in the footer.
+      const byPart: Partial<Record<keyof AddressDraft, string>> = {};
+      for (const issue of parsed.error.issues) {
+        if (issue.path[0] === "address" && typeof issue.path[1] === "string") {
+          byPart[issue.path[1] as keyof AddressDraft] ??= issue.message;
+        }
+      }
+      setAddressErrors(byPart);
+      const other = parsed.error.issues.find((i) => i.path[0] !== "address");
+      setError(other ? `${other.path.join(".")}: ${other.message}` : t("addressInvalid"));
       return;
     }
     save.mutate(parsed.data);
@@ -133,17 +155,18 @@ export default function SalonSettings() {
                 onChange={(e) => set({ phone: e.target.value })}
               />
             </SettingsRow>
-            <SettingsRow label={t("address")} htmlFor="st-address" description={t("addressHint")}>
-              {/* Not a pill: a multi-line field in a full capsule clips its corners. */}
-              <Textarea
-                id="st-address"
-                rows={3}
-                autoComplete="street-address"
-                className="rounded-lg bg-card"
-                value={form.address}
-                disabled={!isManager}
-                onChange={(e) => set({ address: e.target.value })}
-              />
+            <SettingsRow label={t("address")} description={t("addressHint")}>
+              <div className="w-full">
+                <AddressFields
+                  idPrefix="st-address"
+                  value={form.address}
+                  onChange={(address) => set({ address })}
+                  errors={addressErrors}
+                  disabled={!isManager}
+                  inputClassName={pillInputSm}
+                  selectClassName={pillSelectSm}
+                />
+              </div>
             </SettingsRow>
           </SettingsRows>
         </SettingsSection>

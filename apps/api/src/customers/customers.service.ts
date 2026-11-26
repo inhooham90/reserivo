@@ -14,6 +14,7 @@ type CustomerRow = {
   tags: string[];
   userId: string | null;
   smsConsentAt: Date | null;
+  blockedAt: Date | null;
   createdAt: Date;
 };
 
@@ -50,9 +51,13 @@ export class CustomersService {
 
     const existing = await this.prisma.customer.findFirst({ where: { salonId, email: details.email, userId: null } });
     if (existing) {
+      // A guest has proven nothing about owning this address yet (the booking
+      // waits for its confirmation link), so they may fill in what is missing
+      // but not overwrite the name and phone the business already holds.
+      // Otherwise anyone could rename a real client by booking with their email.
       return this.prisma.customer.update({
         where: { id: existing.id },
-        data: { name: details.name, phone: details.phone ?? existing.phone, smsConsentAt },
+        data: { name: existing.name || details.name, phone: existing.phone ?? details.phone ?? null, smsConsentAt },
       });
     }
     const { smsConsent: _consent, ...fields } = details;
@@ -172,8 +177,39 @@ export class CustomersService {
       hasAccount: r.userId !== null,
       notes: r.notes,
       tags: r.tags,
+      blockedAt: r.blockedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
       ...(includeContact ? { email: r.email, phone: r.phone } : {}),
     };
+  }
+
+  /**
+   * Stops this person booking online (BookingGuard matches the record's
+   * account and email, and only once the person has proven them) and cancels
+   * their upcoming bookings in the same transaction, which is what a business dealing with someone filling its
+   * calendar needs in one tap. No email goes out: someone abusing the booking
+   * page does not need telling, and for anyone else the business decides what
+   * to say. Managers only, like the contact fields the match relies on.
+   */
+  async block(tenant: TenantContext, id: string, actorUserId: string): Promise<CustomerDetail> {
+    if (!isManager(tenant)) throw new ForbiddenException('Only managers can block a client');
+    await this.findInSalon(tenant.salonId, id);
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.customer.update({ where: { id }, data: { blockedAt: now } }),
+      this.prisma.appointment.updateMany({
+        where: { customerId: id, status: { in: [...BLOCKING_STATUSES] }, startAt: { gte: now } },
+        data: { status: 'CANCELLED', cancelledAt: now, cancelledByUserId: actorUserId, cancelReason: 'Client blocked' },
+      }),
+    ]);
+    return this.detail(tenant, id);
+  }
+
+  /** Online booking works again. Bookings cancelled by the block stay cancelled. */
+  async unblock(tenant: TenantContext, id: string): Promise<CustomerDetail> {
+    if (!isManager(tenant)) throw new ForbiddenException('Only managers can unblock a client');
+    await this.findInSalon(tenant.salonId, id);
+    await this.prisma.customer.update({ where: { id }, data: { blockedAt: null } });
+    return this.detail(tenant, id);
   }
 }

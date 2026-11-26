@@ -61,6 +61,8 @@ services:
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_INTRO_COUPON_ID: ${STRIPE_INTRO_COUPON_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Bot check on booking; pairs with the web build arg NEXT_PUBLIC_TURNSTILE_SITE_KEY.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +77,8 @@ services:
       args:
         # Inlined into the browser bundle at build time, so changing it needs a rebuild.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL to the public API origin}
+        # Optional bot check on booking; pairs with the API's TURNSTILE_SECRET_KEY.
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
     environment:
       NODE_ENV: production
       # Server components call the API over the internal network.

@@ -1,5 +1,15 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateSalonInput, MySalon, PublicSalon, Salon, SalonRole, UpdateSalonInput } from '@reserivo/shared';
+import {
+  addressColumns,
+  formatAddress,
+  storedAddress,
+  type CreateSalonInput,
+  type MySalon,
+  type PublicSalon,
+  type Salon,
+  type SalonRole,
+  type UpdateSalonInput,
+} from '@reserivo/shared';
 import { BillingService } from '../billing/billing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RatingsService } from '../ratings/ratings.service.js';
@@ -30,7 +40,13 @@ export class SalonsService {
 
     const salon = await this.prisma.$transaction(async (tx) => {
       const created = await tx.salon.create({
-        data: { name: input.name, slug: input.slug, timezone: input.timezone },
+        data: {
+          name: input.name,
+          slug: input.slug,
+          timezone: input.timezone,
+          phone: input.phone ?? null,
+          ...addressColumns(input.address ?? null),
+        },
       });
       const membership = await tx.salonMembership.create({
         data: { salonId: created.id, userId: creator.id, roles, displayName: creator.name },
@@ -97,7 +113,10 @@ export class SalonsService {
 
   /** Managers edit identity and booking policies. Saving counts as the setup guide's "business details" step. */
   async update(salonId: string, input: UpdateSalonInput, membershipId?: string): Promise<Salon> {
-    const salon = await this.prisma.salon.update({ where: { id: salonId }, data: input });
+    const { address, ...rest } = input;
+    // Absent leaves the address alone; null clears all four parts.
+    const data = address === undefined ? rest : { ...rest, ...addressColumns(address) };
+    const salon = await this.prisma.salon.update({ where: { id: salonId }, data });
     await markSetupStep(this.prisma, membershipId, 'business');
     return this.toSalon(salon);
   }
@@ -108,12 +127,17 @@ export class SalonsService {
     slug: string;
     timezone: string;
     phone: string | null;
-    address: string | null;
+    addressLine: string | null;
+    addressCity: string | null;
+    addressState: string | null;
+    addressZip: string | null;
     slotIntervalMin: number;
     leadTimeMin: number;
     maxAdvanceDays: number;
     cancelWindowHours: number;
     reminderHoursBefore: number[];
+    bookingMode: 'PUBLIC' | 'INVITE_ONLY';
+    maxUpcomingPerClient: number | null;
     createdAt: Date;
   }): Salon {
     return {
@@ -122,12 +146,15 @@ export class SalonsService {
       slug: s.slug,
       timezone: s.timezone,
       phone: s.phone,
-      address: s.address,
+      address: formatAddress(storedAddress(s)),
+      addressParts: storedAddress(s),
       slotIntervalMin: s.slotIntervalMin,
       leadTimeMin: s.leadTimeMin,
       maxAdvanceDays: s.maxAdvanceDays,
       cancelWindowHours: s.cancelWindowHours,
       reminderHoursBefore: s.reminderHoursBefore,
+      bookingMode: s.bookingMode,
+      maxUpcomingPerClient: s.maxUpcomingPerClient,
       createdAt: s.createdAt.toISOString(),
     };
   }

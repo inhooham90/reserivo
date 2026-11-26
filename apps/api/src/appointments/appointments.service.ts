@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import {
   addDays,
+  ADDRESS_COLUMNS,
+  BOOKING_CONFIRM_MINUTES,
+  formatAddress,
+  storedAddress,
   BLOCKING_STATUSES,
   localToUtc,
   type AnyAvailabilityQuery,
@@ -19,13 +23,18 @@ import {
   type AvailabilityResponse,
   type BookAppointmentInput,
   type CustomerAppointment,
+  type PublicBookingInvite,
   type StaffAppointment,
   type StaffAppointmentsQuery,
   type StaffBookAppointmentInput,
   type UpdateAppointmentInput,
 } from '@reserivo/shared';
+import { ConfigService } from '@nestjs/config';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { SlotsService } from '../availability/slots.service.js';
+import type { Env } from '../config/env.js';
+import { BookingGuard, type Admission } from './booking-guard.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -34,6 +43,13 @@ import { assertCanManageMember, isManager } from '../tenancy/access.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 
 const DOUBLE_BOOKING_CONSTRAINT = 'appointments_no_double_booking';
+
+/** cancelReason written by the release sweep, so the confirm page can say why. */
+export const UNCONFIRMED_REASON = 'Not confirmed in time';
+/** cancelReason when the confirmation click was refused by the block list or the per-client cap. */
+export const REFUSED_REASON = 'Refused at confirmation (blocked or over the booking limit)';
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /**
  * Which customer records belong to this person. Matching by email requires a
@@ -45,7 +61,7 @@ function formatLocalTime(at: Date, timezone: string): string {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: timezone }).format(at);
 }
 
-export function ownedBy(user: AuthenticatedUser) {
+export function ownedBy(user: Pick<AuthenticatedUser, 'id' | 'email' | 'emailVerified'>) {
   return user.emailVerified ? { OR: [{ userId: user.id }, { email: user.email }] } : { userId: user.id };
 }
 
@@ -74,16 +90,17 @@ type ApptRow = {
   notes: string | null;
   internalNotes: string | null;
   cancelReason: string | null;
+  confirmBy: Date | null;
   createdAt: Date;
   customer: { id: string; name: string; email: string | null; phone: string | null; userId: string | null };
   designer: { displayName: string };
-  salon: { id: string; name: string; slug: string; timezone: string; cancelWindowHours: number; phone: string | null; address: string | null };
+  salon: { id: string; name: string; slug: string; timezone: string; cancelWindowHours: number; phone: string | null; addressLine: string | null; addressCity: string | null; addressState: string | null; addressZip: string | null };
 };
 
 const APPT_INCLUDE = {
   customer: { select: { id: true, name: true, email: true, phone: true, userId: true } },
   designer: { select: { displayName: true } },
-  salon: { select: { id: true, name: true, slug: true, timezone: true, cancelWindowHours: true, phone: true, address: true } },
+  salon: { select: { id: true, name: true, slug: true, timezone: true, cancelWindowHours: true, phone: true, ...ADDRESS_COLUMNS } },
 } as const;
 
 @Injectable()
@@ -94,12 +111,22 @@ export class AppointmentsService {
     private readonly customers: CustomersService,
     private readonly notifications: NotificationsService,
     private readonly billing: BillingService,
+    private readonly guard: BookingGuard,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   // ---------- Public ----------
 
+  /** The booking page reads an invitation before showing the form, to pre-fill it or say it no longer works. */
+  async publicInvite(slug: string, token: string): Promise<PublicBookingInvite> {
+    const salon = await this.salonBySlug(slug);
+    const invite = await this.guard.validInvite(salon.id, token);
+    return { kind: invite.kind, email: invite.email, name: invite.name };
+  }
+
   async publicAvailability(slug: string, query: AvailabilityQuery): Promise<AvailabilityResponse> {
     const salon = await this.salonBySlug(slug);
+    await this.guard.assertCanView(salon, query.invite);
     const service = await this.bookableService(salon.id, query.serviceId, query.designerId);
     return this.slots.compute({ salon, designerId: query.designerId, service, from: query.from, days: query.days, mode: 'public' });
   }
@@ -110,8 +137,15 @@ export class AppointmentsService {
    * lead time, max advance, grid alignment and known conflicts. The DB
    * constraint then catches anything that slipped in concurrently.
    */
-  async bookPublic(slug: string, input: BookAppointmentInput, user: AuthenticatedUser | null): Promise<CustomerAppointment> {
+  async bookPublic(
+    slug: string,
+    input: BookAppointmentInput,
+    user: AuthenticatedUser | null,
+    ip?: string,
+  ): Promise<CustomerAppointment> {
     const salon = await this.salonBySlug(slug);
+    // Before anything is read or written for this person: see BookingGuard.
+    const admission = await this.guard.admit(salon, input, user, ip);
     const service = await this.bookableService(salon.id, input.serviceId, input.designerId);
     const startAt = new Date(input.startAt);
     const local = utcToLocal(startAt, salon.timezone);
@@ -130,19 +164,120 @@ export class AppointmentsService {
     }
 
     const customer = await this.customers.resolveForBooking(salon.id, user, input.customer);
-    const row = await this.insert({
+    return this.insertOnline(admission, {
       salonId: salon.id,
       designerId: input.designerId,
       customerId: customer.id,
       service,
       startAt,
-      source: 'ONLINE',
       notes: input.notes ?? null,
       createdByUserId: user?.id ?? null,
     });
+  }
 
+  /**
+   * Writes an online booking that has passed the guard: uses up the
+   * invitation, holds the slot PENDING with an emailed confirmation link when
+   * the inbox is not yet proven, and otherwise confirms it outright.
+   */
+  private async insertOnline(
+    admission: Admission,
+    args: Omit<Parameters<AppointmentsService['insert']>[0], 'source' | 'status' | 'confirm' | 'bookingInviteId'>,
+  ): Promise<CustomerAppointment> {
+    if (admission.invite) await this.guard.consume(admission.invite);
+    const token = admission.needsConfirmation ? randomBytes(32).toString('base64url') : null;
+    let row: ApptRow;
+    try {
+      row = await this.insert({
+        ...args,
+        source: 'ONLINE',
+        status: token ? 'PENDING' : 'CONFIRMED',
+        confirm: token
+          ? { tokenHash: hashToken(token), by: new Date(Date.now() + BOOKING_CONFIRM_MINUTES * 60_000) }
+          : undefined,
+        bookingInviteId: admission.invite?.id ?? null,
+      });
+    } catch (err) {
+      if (admission.invite) await this.guard.release(admission.invite);
+      throw err;
+    }
+
+    if (token) {
+      this.notifications.emit({
+        type: 'appointment.confirm_request',
+        to: { email: row.customer.email, name: row.customer.name },
+        data: {
+          salonName: row.salon.name,
+          designerName: row.designer.displayName,
+          serviceName: row.serviceNameSnapshot,
+          startAt: row.startAt.toISOString(),
+          timezone: row.salon.timezone,
+          link: `${this.config.get('WEB_URL')}/confirm/${token}`,
+          expiresInMinutes: BOOKING_CONFIRM_MINUTES,
+        },
+      });
+    } else {
+      this.notify('appointment.booked', row);
+    }
+    return this.toCustomerView(row);
+  }
+
+  /**
+   * The emailed link. Idempotent: a second click (or a mail scanner's) finds
+   * the booking already confirmed. The status and the deadline are both in
+   * the update's filter, so a click racing the release sweep cannot revive a
+   * booking whose slot was already given up.
+   */
+  async confirmByToken(token: string): Promise<CustomerAppointment> {
+    const found = await this.prisma.appointment.findUnique({ where: { confirmTokenHash: hashToken(token) }, include: APPT_INCLUDE });
+    if (!found) throw new NotFoundException('This confirmation link isn’t valid.');
+    if (found.status !== 'PENDING') {
+      if (found.status === 'CANCELLED') {
+        throw new ConflictException(
+          found.cancelReason === UNCONFIRMED_REASON
+            ? 'This booking was released because it wasn’t confirmed in time. Please book again.'
+            : 'This booking was cancelled.',
+        );
+      }
+      return this.toCustomerView(found);
+    }
+
+    const now = new Date();
+    // The click proves the inbox, so this is where a guest meets the block
+    // list and the per-client cap (BookingGuard.admit explains why not sooner).
+    // A refusal gives the held slot back at once rather than in 30 minutes.
+    const salon = await this.salonById(found.salonId);
+    try {
+      await this.guard.assertConfirmable(salon, found);
+    } catch (err) {
+      await this.prisma.appointment.updateMany({
+        where: { id: found.id, status: 'PENDING' },
+        data: { status: 'CANCELLED', cancelledAt: now, cancelReason: REFUSED_REASON },
+      });
+      throw err;
+    }
+
+    const { count } = await this.prisma.appointment.updateMany({
+      where: { id: found.id, status: 'PENDING', confirmBy: { gt: now } },
+      data: { status: 'CONFIRMED', confirmBy: null },
+    });
+    if (!count) throw new ConflictException('This booking was released because it wasn’t confirmed in time. Please book again.');
+    const row = await this.prisma.appointment.findUniqueOrThrow({ where: { id: found.id }, include: APPT_INCLUDE });
     this.notify('appointment.booked', row);
     return this.toCustomerView(row);
+  }
+
+  /**
+   * Releases online bookings nobody confirmed in time. `now` is a parameter so
+   * tests can move the clock. A single UPDATE, so two instances running the
+   * sweep at once release each row exactly once.
+   */
+  async releaseUnconfirmed(now = new Date()): Promise<number> {
+    const { count } = await this.prisma.appointment.updateMany({
+      where: { status: 'PENDING', source: 'ONLINE', confirmBy: { lte: now } },
+      data: { status: 'CANCELLED', cancelledAt: now, cancelReason: UNCONFIRMED_REASON },
+    });
+    return count;
   }
 
   /**
@@ -153,6 +288,7 @@ export class AppointmentsService {
    */
   async publicAvailabilityAny(slug: string, query: AnyAvailabilityQuery): Promise<AvailabilityResponse> {
     const salon = await this.salonBySlug(slug);
+    await this.guard.assertCanView(salon, query.invite);
     const services = await this.bookableServices(salon.id, query.serviceIds);
     const each = await Promise.all(
       services.map((service) =>
@@ -181,8 +317,14 @@ export class AppointmentsService {
    * first; ties keep the page's order. If the chosen person is taken in the
    * instant between the check and the insert, the next one is tried.
    */
-  async bookPublicAny(slug: string, input: BookAnyAppointmentInput, user: AuthenticatedUser | null): Promise<CustomerAppointment> {
+  async bookPublicAny(
+    slug: string,
+    input: BookAnyAppointmentInput,
+    user: AuthenticatedUser | null,
+    ip?: string,
+  ): Promise<CustomerAppointment> {
     const salon = await this.salonBySlug(slug);
+    const admission = await this.guard.admit(salon, input, user, ip);
     const services = await this.bookableServices(salon.id, input.serviceIds);
     const startAt = new Date(input.startAt);
     const iso = startAt.toISOString();
@@ -215,18 +357,15 @@ export class AppointmentsService {
     const customer = await this.customers.resolveForBooking(salon.id, user, input.customer);
     for (const { service } of ranked) {
       try {
-        const row = await this.insert({
+        return await this.insertOnline(admission, {
           salonId: salon.id,
           designerId: service.designerId,
           customerId: customer.id,
           service,
           startAt,
-          source: 'ONLINE',
           notes: input.notes ?? null,
           createdByUserId: user?.id ?? null,
         });
-        this.notify('appointment.booked', row);
-        return this.toCustomerView(row);
       } catch (err) {
         // Taken a moment ago by someone else: try the next free person.
         if (!(err instanceof ConflictException)) throw err;
@@ -430,6 +569,10 @@ export class AppointmentsService {
     };
     startAt: Date;
     source: 'ONLINE' | 'STAFF';
+    /** CONFIRMED unless an online booking is waiting on its email confirmation. */
+    status?: 'PENDING' | 'CONFIRMED';
+    confirm?: { tokenHash: string; by: Date };
+    bookingInviteId?: string | null;
     notes?: string | null;
     internalNotes?: string | null;
     createdByUserId: string | null;
@@ -445,7 +588,10 @@ export class AppointmentsService {
           endAt: new Date(args.startAt.getTime() + args.service.durationMin * 60_000),
           blockEndAt: new Date(args.startAt.getTime() + (args.service.durationMin + args.service.bufferMin) * 60_000),
           bufferMin: args.service.bufferMin,
-          status: 'CONFIRMED',
+          status: args.status ?? 'CONFIRMED',
+          confirmTokenHash: args.confirm?.tokenHash ?? null,
+          confirmBy: args.confirm?.by ?? null,
+          bookingInviteId: args.bookingInviteId ?? null,
           source: args.source,
           serviceNameSnapshot: args.service.name,
           priceCentsSnapshot: args.service.priceCents,
@@ -529,7 +675,7 @@ export class AppointmentsService {
         startAt: row.startAt.toISOString(),
         timezone: row.salon.timezone,
         salonPhone: row.salon.phone,
-        salonAddress: row.salon.address,
+        salonAddress: formatAddress(storedAddress(row.salon)),
       },
     });
   }
@@ -545,9 +691,10 @@ export class AppointmentsService {
       priceCents: r.priceCentsSnapshot,
       designerId: r.designerId,
       designerName: r.designer.displayName,
-      salon: { id: r.salon.id, name: r.salon.name, slug: r.salon.slug, timezone: r.salon.timezone, phone: r.salon.phone, address: r.salon.address },
+      salon: { id: r.salon.id, name: r.salon.name, slug: r.salon.slug, timezone: r.salon.timezone, phone: r.salon.phone, address: formatAddress(storedAddress(r.salon)) },
       cancellableUntil: until && until > new Date() ? until.toISOString() : null,
       notes: r.notes,
+      confirmBy: r.status === 'PENDING' && r.confirmBy ? r.confirmBy.toISOString() : null,
     };
   }
 

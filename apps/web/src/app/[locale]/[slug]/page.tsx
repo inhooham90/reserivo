@@ -13,7 +13,7 @@ import { LEGAL } from "@/lib/legal";
 import { summarizeHours } from "@/lib/format";
 import { cn } from "cn";
 
-type Props = { params: Promise<{ locale: string; slug: string }> };
+type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ invite?: string | string[] }> };
 
 const container = "mx-auto w-full max-w-[calc(1200px+5rem)] px-6 md:px-10";
 
@@ -24,13 +24,18 @@ const container = "mx-auto w-full max-w-[calc(1200px+5rem)] px-6 md:px-10";
  * token so a salon's own accent can override --primary later, and there is no
  * stock photography: a picture that is not of this salon would misrepresent it.
  */
-export default async function SalonPublicPage({ params }: Props) {
+export default async function SalonPublicPage({ params, searchParams }: Props) {
   // A server component has no hooks, so `useFormat()` is unavailable here: the
   // locale comes off the route and goes to the pure formatter explicitly.
   const { locale, slug } = await params;
+  const raw = (await searchParams).invite;
+  const invite = (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
   const salon = await serverApi<PublicSalon>(`/salons/by-slug/${encodeURIComponent(slug)}`);
   if (!salon) notFound();
   const t = await getTranslations({ locale, namespace: "storefront" });
+  // Invitation only and no invitation in the link: the page stays a business
+  // card (name, hours, how to reach them) and says how booking works here.
+  const uninvited = salon.bookingMode === "INVITE_ONLY" && !invite;
 
   return (
     <div className="theme-morrri flex flex-1 flex-col">
@@ -54,15 +59,21 @@ export default async function SalonPublicPage({ params }: Props) {
             {/* Same test as BookingFlow's: with more than one team member the flow opens on choosing one. */}
             {!salon.acceptingBookings
               ? t("pausedLead")
-              : t(salon.designers.filter((d) => d.services.length > 0).length > 1 ? "chooseMember" : "chooseService")}
+              : uninvited
+                ? t("inviteOnlyLead")
+                : t(salon.designers.filter((d) => d.services.length > 0).length > 1 ? "chooseMember" : "chooseService")}
           </p>
           {/* Most useful when booking is paused: the page still says how to reach them. */}
           <BusinessContact phone={salon.phone} address={salon.address} className="text-base" />
         </section>
         <div className="pt-10 md:pt-14">
           {/* No subscription: the page stays up (the link on their card keeps working), but takes no bookings. */}
-          {salon.acceptingBookings ? (
-            <BookingFlow salon={salon} />
+          {salon.acceptingBookings && uninvited ? (
+            <p data-component="BookingInviteOnly" className="max-w-[56ch] text-lg text-body">
+              {t("inviteOnlyBody", { name: salon.name })}
+            </p>
+          ) : salon.acceptingBookings ? (
+            <BookingFlow salon={salon} invite={invite} />
           ) : (
             <p data-component="BookingPaused" className="max-w-[56ch] text-lg text-body">
               {t("pausedBody", { name: salon.name })}

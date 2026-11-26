@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createSalonSchema, type CreateSalonInput, type MySalon } from "@reserivo/shared";
+import { createSalonSchema, type BusinessAddress, type CreateSalonInput, type MySalon } from "@reserivo/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -19,7 +19,18 @@ import { api, ApiError } from "@/lib/api";
  * Used in two places: the first-run screen for someone with no salon yet, and
  * Settings → Your salons for anyone opening another.
  */
-export function CreateSalonCard({ title, description, onCancel }: { title?: string; description?: string; onCancel?: () => void }) {
+export function CreateSalonCard({
+  title,
+  description,
+  onCancel,
+  prefill,
+}: {
+  title?: string;
+  description?: string;
+  onCancel?: () => void;
+  /** From an approved business request: the name to start from, and contact details saved with the business. */
+  prefill?: { name: string; phone: string; address: BusinessAddress };
+}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const t = useTranslations("settings.createSalon");
@@ -31,7 +42,14 @@ export function CreateSalonCard({ title, description, onCancel }: { title?: stri
   // takesAppointments has a schema default, so the input type is looser than the output.
   const form = useForm<z.input<typeof createSalonSchema>, unknown, CreateSalonInput>({
     resolver: zodResolver(createSalonSchema),
-    defaultValues: { name: "", slug: "", timezone: browserZone, takesAppointments: true },
+    defaultValues: {
+      name: prefill?.name ?? "",
+      slug: prefill ? slugify(prefill.name) : "",
+      timezone: browserZone,
+      takesAppointments: true,
+      phone: prefill?.phone,
+      address: prefill?.address,
+    },
   });
 
   const create = useMutation({
@@ -99,6 +117,9 @@ export function CreateSalonCard({ title, description, onCancel }: { title?: stri
               <span className="block text-xs text-muted-foreground">{t("takesHint")}</span>
             </span>
           </label>
+          {prefill && (
+            <p className="text-sm text-muted-foreground">{t("contactFromRequest", { phone: prefill.phone })}</p>
+          )}
           <FieldError message={serverError ?? undefined} />
           <div className="flex gap-2">
             <Button type="submit" disabled={create.isPending}>

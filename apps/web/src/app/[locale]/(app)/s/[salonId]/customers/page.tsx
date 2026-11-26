@@ -114,6 +114,7 @@ function CustomerRecord({ id }: { id: string }) {
             <CardTitle className="flex items-center gap-2">
               {c.name}
               {c.hasAccount ? <Badge variant="secondary">Has account</Badge> : <Badge variant="outline">No account</Badge>}
+              {c.blockedAt && <Badge variant="destructive">Blocked</Badge>}
             </CardTitle>
             <CardDescription>
               {isManager ? [c.email, c.phone].filter(Boolean).join(" · ") || "No contact details on file" : "Contact details are visible to managers only."}
@@ -158,6 +159,7 @@ function CustomerRecord({ id }: { id: string }) {
           </dl>
           <NotesAndTags customer={c} onSave={(input) => save.mutate(input)} saving={save.isPending} error={save.error instanceof ApiError ? save.error.message : undefined} />
           {isManager && <ContactForm customer={c} onSave={(input) => save.mutate(input)} saving={save.isPending} />}
+          {isManager && <BlockClient customer={c} salonId={salon.id} />}
         </CardContent>
       </Card>
 
@@ -187,6 +189,51 @@ function CustomerRecord({ id }: { id: string }) {
           </ul>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * Managers only. Blocking refuses online booking by this client's account,
+ * or email and cancels their upcoming bookings in one step, without
+ * emailing them (see CustomersService.block).
+ */
+function BlockClient({ customer: c, salonId }: { customer: CustomerDetail; salonId: string }) {
+  const f = useFormat();
+  const queryClient = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () => api<CustomerDetail>(`/salons/${salonId}/customers/${c.id}/block`, { method: c.blockedAt ? "DELETE" : "POST" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salonId), "customers"] });
+      // Their cancelled bookings leave the schedule too.
+      void queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salonId), "appointments"] });
+    },
+  });
+
+  return (
+    <div data-component="BlockClient" className="grid gap-2 border-t pt-4">
+      <p className="text-sm font-medium">Online booking</p>
+      <p className="text-xs text-muted-foreground">
+        {c.blockedAt
+          ? `Blocked ${f.inTz(c.blockedAt, Intl.DateTimeFormat().resolvedOptions().timeZone, "dateWithYear")}. They can't book online with this account or email. Bookings you make for them still work.`
+          : "Blocking stops this person booking online with their account or email, and cancels their upcoming bookings. They aren't emailed. If they come back with a new email, block that record too."}
+      </p>
+      <div>
+        <Button
+          size="sm"
+          variant={c.blockedAt ? "outline" : "destructive"}
+          disabled={toggle.isPending}
+          onClick={() => {
+            const ask = c.blockedAt
+              ? `Let ${c.name} book online again? Bookings cancelled by the block stay cancelled.`
+              : `Block ${c.name}? Their ${c.stats.upcoming === 1 ? "upcoming booking" : `${c.stats.upcoming} upcoming bookings`} will be cancelled.`;
+            if (confirm(ask)) toggle.mutate();
+          }}
+        >
+          {c.blockedAt ? "Unblock" : "Block from booking online"}
+        </Button>
+      </div>
+      <FieldError message={toggle.error instanceof ApiError ? toggle.error.message : undefined} />
     </div>
   );
 }

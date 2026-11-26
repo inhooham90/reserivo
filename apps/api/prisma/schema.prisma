@@ -45,6 +45,10 @@ model User {
   auditActions  AuditLog[]        @relation("AuditActor")
   auditSubject  AuditLog[]        @relation("AuditImpersonated")
   emailCampaigns EmailCampaign[]
+  calendarFeeds  CalendarFeed[]
+  businessRequests        BusinessRequest[] @relation("BusinessRequester")
+  businessRequestsDecided BusinessRequest[] @relation("BusinessRequestDecider")
+  bookingInvitesCreated   BookingInvite[]
 
   @@map("users")
 }
@@ -103,11 +107,23 @@ model Salon {
   cancelWindowHours Int      @default(24)
   /// Hours before the start to send a reminder. Empty turns reminders off.
   reminderHoursBefore Int[]  @default([24])
+  /// Who may book online. INVITE_ONLY refuses online booking without a
+  /// booking invitation; staff booking is unaffected either way.
+  bookingMode         BookingMode @default(PUBLIC)
+  /// Most upcoming bookings one client may hold online here at once, matched
+  /// by account or email. Null is no limit; staff bookings ignore it.
+  maxUpcomingPerClient Int?   @default(2)
   /// Public contact details, entered by a manager, shown to clients on the
   /// booking page, on their reservations and in emails. The business's, not a
   /// person's: a manager's own phone and email are never exposed.
   phone             String?
-  address           String?
+  /// Street line. Rows from before the address was split hold the whole
+  /// address here, with the other three null; formatAddress() reads both.
+  addressLine       String?
+  addressCity       String?
+  /// Two-letter USPS code (US_STATES in packages/shared/src/address.ts).
+  addressState      String?
+  addressZip        String?
 
   /// Billing: one Stripe subscription per business, mirrored here by the
   /// webhook. Stripe is the source of truth; these columns are a cache that
@@ -138,6 +154,8 @@ model Salon {
   hoursExceptions SalonHoursException[]
   conversations   Conversation[]
   auditLogs       AuditLog[]
+  calendarFeeds   CalendarFeed[]
+  bookingInvites  BookingInvite[]
 
   @@map("salons")
   designerRatings DesignerRating[]
@@ -303,6 +321,9 @@ model Customer {
   /// (CAN-SPAM), so the two fields cannot share a shape without one of them
   /// lying about the law it encodes. Set the instant someone unsubscribes.
   emailOptOutAt DateTime? @db.Timestamptz(6)
+  /// Set by a manager: online booking is refused for this person (matched by
+  /// account or email) and their upcoming bookings were cancelled.
+  blockedAt     DateTime? @db.Timestamptz(6)
   /// Addresses the unsubscribe link in every campaign. Stable and reusable,
   /// unlike UserToken and Invitation, because CAN-SPAM requires an unsubscribe
   /// to keep working for at least 30 days after the message was sent.
@@ -415,18 +436,29 @@ model Appointment {
   cancelledAt         DateTime?         @db.Timestamptz(6)
   cancelledByUserId   String?           @db.Uuid
   cancelReason        String?
+  /// A guest's online booking is PENDING until they click the emailed link.
+  /// Only the SHA-256 of that link's token is stored; it is kept after
+  /// confirming so a second click finds the booking instead of an error.
+  confirmTokenHash    String?           @unique
+  /// When an unconfirmed booking is released (status CANCELLED) by the sweep.
+  confirmBy           DateTime?         @db.Timestamptz(6)
+  /// The booking invitation it was made through, if any.
+  bookingInviteId     String?           @db.Uuid
   createdAt           DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt           DateTime          @updatedAt @db.Timestamptz(6)
 
-  salon     Salon                 @relation(fields: [salonId], references: [id], onDelete: Cascade)
-  designer  SalonMembership       @relation(fields: [designerId], references: [id], onDelete: Restrict)
-  customer  Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  service   Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  reminders AppointmentReminder[]
+  salon         Salon                 @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  designer      SalonMembership       @relation(fields: [designerId], references: [id], onDelete: Restrict)
+  customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  service       Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  bookingInvite BookingInvite?        @relation(fields: [bookingInviteId], references: [id], onDelete: SetNull)
+  reminders     AppointmentReminder[]
 
   @@index([designerId, startAt])
   @@index([salonId, startAt])
   @@index([customerId, startAt])
+  /// The release sweep: PENDING rows past their confirmBy.
+  @@index([status, confirmBy])
   @@map("appointments")
 }
 
@@ -674,4 +706,110 @@ model DesignerRating {
   @@unique([designerId, customerId])
   @@index([designerId])
   @@map("designer_ratings")
+}
+
+// ---------- Calendar sync ----------
+
+/// See CalendarFeedKind in packages/shared/src/calendar.ts.
+enum CalendarFeedKind {
+  PERSONAL
+  MINE
+  BUSINESS
+}
+
+/// A private iCalendar subscribe link. The URL is a bearer credential that a
+/// calendar app holds for years, so like Invitation only the SHA-256 of its
+/// token is stored and the raw link is shown once. Access is re-checked on
+/// every read, so leaving a business ends its feeds without touching this row.
+/// One per (user, kind, salon): issuing again deletes the old row in the same
+/// transaction. Not a unique index because salonId is null for PERSONAL.
+model CalendarFeed {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  kind          CalendarFeedKind
+  salonId       String?          @db.Uuid
+  tokenHash     String           @unique
+  lastFetchedAt DateTime?        @db.Timestamptz(6)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salon Salon? @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("calendar_feeds")
+}
+
+// ---------- Business requests ----------
+
+enum BusinessRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// An account asking to become a business account. A site admin approves it
+/// (which sets User.businessApprovedAt in the same transaction) or declines
+/// it. At most one PENDING row per user, enforced in BusinessRequestsService;
+/// a declined person may ask again, so history is kept rather than overwritten.
+model BusinessRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  userId          String                @db.Uuid
+  status          BusinessRequestStatus @default(PENDING)
+  businessName    String
+  addressLine     String
+  addressCity     String
+  addressState    String
+  addressZip      String
+  phone           String
+  decidedAt       DateTime?             @db.Timestamptz(6)
+  decidedByUserId String?               @db.Uuid
+  createdAt       DateTime              @default(now()) @db.Timestamptz(6)
+
+  user      User  @relation("BusinessRequester", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("BusinessRequestDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("business_requests")
+}
+
+// ---------- Booking invitations ----------
+
+enum BookingMode {
+  PUBLIC
+  INVITE_ONLY
+}
+
+enum BookingInviteKind {
+  PERSONAL
+  LINK
+}
+
+/// A link that lets someone book online, needed when the business books by
+/// invitation only. PERSONAL is emailed, single use and bound to that address;
+/// LINK is shared by hand and reusable until revoked or expired. The raw token
+/// is stored (unlike team invitations) because a share link must be copyable
+/// again, and all it unlocks is the booking form. See booking-invite.ts.
+model BookingInvite {
+  id              String            @id @default(uuid()) @db.Uuid
+  salonId         String            @db.Uuid
+  kind            BookingInviteKind
+  token           String            @unique
+  label           String?
+  email           String?
+  name            String?
+  /// 1 for PERSONAL; null (unlimited) for LINK.
+  maxUses         Int?
+  useCount        Int               @default(0)
+  expiresAt       DateTime?         @db.Timestamptz(6)
+  revokedAt       DateTime?         @db.Timestamptz(6)
+  createdByUserId String?           @db.Uuid
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+
+  salon        Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  createdBy    User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  appointments Appointment[]
+
+  @@index([salonId, createdAt])
+  @@map("booking_invites")
 }

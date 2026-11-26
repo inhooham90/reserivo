@@ -1,5 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Request } from 'express';
 import {
+  confirmBookingSchema,
+  type ConfirmBookingInput,
+  type PublicBookingInvite,
   anyAvailabilityQuerySchema,
   availabilityQuerySchema,
   bookAnyAppointmentSchema,
@@ -27,6 +32,14 @@ import { SalonRoles, Tenant } from '../tenancy/salon-roles.decorator.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 import { AppointmentsService } from './appointments.service.js';
 
+/**
+ * Online bookings per IP. Ten an hour, not the five first proposed: a salon's
+ * own wifi, an office or a family share one address, and the per-client cap
+ * (BookingGuard) is what stops one person filling a calendar. This only slows
+ * a script down.
+ */
+const BOOKING_LIMIT = { default: { ttl: 3_600_000, limit: 10 } };
+
 /** Customer-facing booking on the salon's public page. */
 @Controller('public/salons/:slug')
 export class PublicBookingController {
@@ -53,24 +66,49 @@ export class PublicBookingController {
 
   /** "Anyone available": the business's side picks who; the response says who it was. */
   @OptionalAuth()
+  @Throttle(BOOKING_LIMIT)
   @Post('appointments/any')
   bookAny(
     @Param('slug') slug: string,
     @Body(new ZodValidationPipe(bookAnyAppointmentSchema)) body: BookAnyAppointmentInput,
     @CurrentUser() user: AuthenticatedUser | null,
+    @Req() req: Request,
   ): Promise<CustomerAppointment> {
-    return this.appointments.bookPublicAny(slug, body, user);
+    return this.appointments.bookPublicAny(slug, body, user, req.ip);
   }
 
   /** Guests may book; a signed-in customer's booking is linked to their account. */
   @OptionalAuth()
+  @Throttle(BOOKING_LIMIT)
   @Post('appointments')
   book(
     @Param('slug') slug: string,
     @Body(new ZodValidationPipe(bookAppointmentSchema)) body: BookAppointmentInput,
     @CurrentUser() user: AuthenticatedUser | null,
+    @Req() req: Request,
   ): Promise<CustomerAppointment> {
-    return this.appointments.bookPublic(slug, body, user);
+    return this.appointments.bookPublic(slug, body, user, req.ip);
+  }
+
+  /** What an invitation link pre-fills. 403 for one that is unknown, used up, expired or revoked. */
+  @Public()
+  @Get('invites/:token')
+  invite(@Param('slug') slug: string, @Param('token') token: string): Promise<PublicBookingInvite> {
+    return this.appointments.publicInvite(slug, token);
+  }
+}
+
+/** The link in the confirmation email. A POST from a button, never a GET, so a mail scanner opening links cannot confirm. */
+@Controller('public/appointments')
+export class BookingConfirmController {
+  constructor(private readonly appointments: AppointmentsService) {}
+
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @HttpCode(200)
+  @Post('confirm')
+  confirm(@Body(new ZodValidationPipe(confirmBookingSchema)) body: ConfirmBookingInput): Promise<CustomerAppointment> {
+    return this.appointments.confirmByToken(body.token);
   }
 }
 

@@ -1,6 +1,10 @@
 "use client";
 
+import type { AdminBusinessRequest } from "@reserivo/shared";
+import { useQuery } from "@tanstack/react-query";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { adminRequestsKey } from "@/lib/admin-queries";
+import { api } from "@/lib/api";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +13,7 @@ import { cn } from "cn";
 
 const TABS = [
   { href: "/admin", label: "overview" },
+  { href: "/admin/requests", label: "requestsTab" },
   { href: "/admin/audit", label: "audit" },
 ] as const;
 
@@ -24,6 +29,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const t = useTranslations("admin");
   const nav = useTranslations("nav");
   const common = useTranslations("common");
+
+  const isAdmin = status === "authenticated" && !!user?.isSiteAdmin && !user.actorUserId;
+  // Same query (and key) as the Requests page's default view, so approving there updates the count here.
+  const pending = useQuery({
+    queryKey: adminRequestsKey("PENDING"),
+    queryFn: () => api<AdminBusinessRequest[]>("/admin/business-requests?status=PENDING"),
+    enabled: isAdmin,
+  });
+  const pendingCount = pending.data?.length ?? 0;
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login?next=/admin");
@@ -52,6 +66,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 )}
               >
                 {t(tab.label)}
+                {tab.label === "requestsTab" && pendingCount > 0 && (
+                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground tabular-nums">
+                    <span aria-hidden>{pendingCount}</span>
+                    <span className="sr-only">{t("requests.pendingCount", { count: pendingCount })}</span>
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

@@ -50,7 +50,8 @@ heroku container:release web -a "$API_APP"
 
 echo "==> WEB  -> $WEB_APP  (API_URL=$API_ORIGIN)"
 push_image "registry.heroku.com/$WEB_APP/web" apps/web/Dockerfile \
-  --build-arg "NEXT_PUBLIC_API_URL=$API_ORIGIN"
+  --build-arg "NEXT_PUBLIC_API_URL=$API_ORIGIN" \
+  --build-arg "NEXT_PUBLIC_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}"
 heroku container:release web -a "$WEB_APP"
 
 echo

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessAddressSchema } from './address';
 import { designerRatingSchema } from './rating';
 import { salonRolesSchema } from './roles';
 
@@ -16,6 +17,7 @@ const RESERVED_SLUGS = new Set([
   'admin',
   'api',
   'appointments',
+  'confirm',
   'dashboard',
   'en',
   'es',
@@ -59,6 +61,14 @@ export const timezoneSchema = z.string().refine(
 );
 
 /** Booking policies, editable by managers. Defaults match the Prisma schema. */
+/** PUBLIC: anyone with the booking page. INVITE_ONLY: only a booking invitation link (personal or shared). */
+export const BOOKING_MODES = ['PUBLIC', 'INVITE_ONLY'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
+/** New businesses start here: enough for a regular, too few to fill a calendar. */
+export const DEFAULT_MAX_UPCOMING_PER_CLIENT = 2;
+export const MAX_UPCOMING_PER_CLIENT_CEILING = 20;
+
 export const salonPoliciesSchema = z.object({
   /** Slot grid in minutes. */
   slotIntervalMin: z.number().int().min(5).max(60).multipleOf(5),
@@ -73,17 +83,15 @@ export const salonPoliciesSchema = z.object({
     .array(z.number().int().min(1).max(168))
     .max(3)
     .transform((hours) => Array.from(new Set(hours)).sort((a, b) => b - a)),
+  /** Who may book online: anyone with the page, or only people holding a booking invitation. */
+  bookingMode: z.enum(BOOKING_MODES),
+  /**
+   * Most upcoming bookings one client may hold online at once (matched by
+   * account or email). Null is no limit. Staff bookings ignore it.
+   */
+  maxUpcomingPerClient: z.number().int().min(1).max(MAX_UPCOMING_PER_CLIENT_CEILING).nullable(),
 });
 export type SalonPolicies = z.infer<typeof salonPoliciesSchema>;
-
-export const createSalonSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  slug: salonSlugSchema,
-  timezone: timezoneSchema,
-  /** Solo operators and owner-stylists: the creator is also a bookable designer. */
-  takesAppointments: z.boolean().default(true),
-});
-export type CreateSalonInput = z.infer<typeof createSalonSchema>;
 
 /** An empty field clears the value rather than storing "". */
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -104,8 +112,18 @@ export const businessPhoneSchema = z.preprocess(
     .nullable(),
 );
 
-/** The business's street address, as it should be printed. Line breaks allowed. */
-export const businessAddressSchema = z.preprocess(blankToNull, z.string().trim().max(300).nullable());
+export const createSalonSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  slug: salonSlugSchema,
+  timezone: timezoneSchema,
+  /** Solo operators and owner-stylists: the creator is also a bookable designer. */
+  takesAppointments: z.boolean().default(true),
+  /** Pre-filled from an approved business request; editable later under Contact details. */
+  phone: businessPhoneSchema.optional(),
+  address: businessAddressSchema.optional(),
+});
+
+export type CreateSalonInput = z.infer<typeof createSalonSchema>;
 
 /** `tel:` link for a number written however the business wrote it. */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
@@ -119,7 +137,8 @@ export const updateSalonSchema = z
     name: z.string().trim().min(1).max(120),
     timezone: timezoneSchema,
     phone: businessPhoneSchema,
-    address: businessAddressSchema,
+    /** All four parts, or null to clear. */
+    address: businessAddressSchema.nullable(),
   })
   .extend(salonPoliciesSchema.shape)
   .partial();
@@ -134,7 +153,15 @@ export const salonSchema = z
     timezone: z.string(),
     /** Public contact details, shown to clients on the booking page, their reservations and in emails. */
     phone: z.string().nullable(),
+    /** One line, composed by `formatAddress`: what every reader shows. */
     address: z.string().nullable(),
+    /** The same address in parts, for the settings form. Parts are null when unset or saved before the split. */
+    addressParts: z.object({
+      line: z.string().nullable(),
+      city: z.string().nullable(),
+      state: z.string().nullable(),
+      zip: z.string().nullable(),
+    }),
     createdAt: z.string(),
   })
   .extend(salonPoliciesSchema.shape);

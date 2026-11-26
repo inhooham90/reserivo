@@ -158,6 +158,8 @@ export class AuthService {
         data: { passwordHash, emailVerifiedAt: { set: new Date() } },
       });
       await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      // Calendar links are standing read access too; whoever had the account may have made one.
+      await tx.calendarFeed.deleteMany({ where: { userId } });
       await tx.customer.updateMany({ where: { email: updated.email, userId: null }, data: { userId: updated.id } });
       return updated;
     });

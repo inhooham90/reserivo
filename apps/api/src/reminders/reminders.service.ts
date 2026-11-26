@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BLOCKING_STATUSES } from '@reserivo/shared';
+import { ADDRESS_COLUMNS, BLOCKING_STATUSES, formatAddress, storedAddress } from '@reserivo/shared';
 import type { Env } from '../config/env.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SMS_UNSUBSCRIBED, SmsPermanentError, SmsService } from '../notifications/sms.service.js';
@@ -42,7 +42,7 @@ export class RemindersService {
         startAt: { gt: now, lte: new Date(now.getTime() + maxLead * 3_600_000) },
       },
       include: {
-        salon: { select: { id: true, name: true, slug: true, timezone: true, reminderHoursBefore: true, phone: true, address: true } },
+        salon: { select: { id: true, name: true, slug: true, timezone: true, reminderHoursBefore: true, phone: true, ...ADDRESS_COLUMNS } },
         designer: { select: { displayName: true } },
         customer: { select: { name: true, email: true, phone: true, smsConsentAt: true } },
         reminders: { select: { hoursBefore: true, channel: true } },
@@ -98,7 +98,7 @@ export class RemindersService {
       customerId: string;
       startAt: Date;
       serviceNameSnapshot: string;
-      salon: { id: string; name: string; slug: string; timezone: string; phone: string | null; address: string | null };
+      salon: { id: string; name: string; slug: string; timezone: string; phone: string | null; addressLine: string | null; addressCity: string | null; addressState: string | null; addressZip: string | null };
       designer: { displayName: string };
       customer: { name: string; email: string | null; phone: string | null };
     },
@@ -127,7 +127,7 @@ export class RemindersService {
             startAt: appt.startAt.toISOString(),
             timezone: appt.salon.timezone,
             salonPhone: appt.salon.phone,
-            salonAddress: appt.salon.address,
+            salonAddress: formatAddress(storedAddress(appt.salon)),
             hoursBefore,
             link,
           },

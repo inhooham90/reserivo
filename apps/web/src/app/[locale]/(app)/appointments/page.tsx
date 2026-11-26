@@ -4,8 +4,11 @@ import type { CustomerAppointment, Thread } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BusinessContact } from "@/components/business-contact";
+import { AddToCalendar } from "@/components/calendar/add-to-calendar";
+import { CalendarFeedPanel } from "@/components/calendar/calendar-feed";
 import { FieldError } from "@/components/field-error";
 import { RateDesigner } from "@/components/rating/rate-designer";
 import { Badge } from "@/components/ui/badge";
@@ -97,6 +100,8 @@ export default function MyAppointmentsPage() {
           {past.map((a) => row(a, true))}
         </section>
       )}
+
+      <CalendarSync />
     </div>
   );
 }
@@ -124,6 +129,22 @@ function ConfirmEmailNotice({ email }: { email: string }) {
         </Button>
         <FieldError message={resend.error instanceof ApiError ? resend.error.message : undefined} />
       </div>
+    </section>
+  );
+}
+
+/** Every booking, with every business, kept in the client's own calendar app. */
+function CalendarSync() {
+  const t = useTranslations("calendar.feed.personal");
+  return (
+    <section data-component="CalendarSync" aria-labelledby="calendar-sync-title" className="grid gap-3 rounded-lg border bg-card p-5">
+      <div className="grid gap-1">
+        <h2 id="calendar-sync-title" className="font-sans text-base font-semibold tracking-normal">
+          {t("title")}
+        </h2>
+        <p className="max-w-[62ch] text-sm text-body">{t("hint")}</p>
+      </div>
+      <CalendarFeedPanel kind="PERSONAL" />
     </section>
   );
 }
@@ -170,6 +191,11 @@ function Reservation({
           <span className="text-sm text-muted-foreground">
             {a.serviceName} with {a.designerName} · {a.salon.name}
           </span>
+          {a.status === "PENDING" && a.confirmBy && (
+            <span className="text-sm font-medium">
+              Not booked yet: confirm it from the email we sent by {f.inTz(a.confirmBy, a.salon.timezone)}, or the time is released.
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {(past || a.status !== "CONFIRMED") && <Badge variant="outline">{f.status(a.status)}</Badge>}
@@ -209,6 +235,11 @@ function Reservation({
             )}
           </div>
 
+          {!past && a.status !== "CANCELLED" && (
+            <div className="md:col-span-2">
+              <AddToCalendar appt={a} />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 md:col-span-2">
             {past && a.status === "COMPLETED" && <RateDesigner designerId={a.designerId} designerName={a.designerName} />}
             <Button size="sm" variant="secondary" disabled={messaging} onClick={onMessage}>

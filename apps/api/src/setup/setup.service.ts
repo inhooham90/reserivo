@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { setupStepsFor, type SetupProgress, type SetupStep, type UpdateSetupInput } from '@reserivo/shared';
+import { ADDRESS_COLUMNS, formatAddress, setupStepsFor, storedAddress, type SetupProgress, type SetupStep, type UpdateSetupInput } from '@reserivo/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 
@@ -38,7 +38,7 @@ export class SetupService {
         select: { setupSteps: true },
       }),
       keys.includes('contact')
-        ? this.prisma.salon.findUnique({ where: { id: tenant.salonId }, select: { phone: true, address: true } })
+        ? this.prisma.salon.findUnique({ where: { id: tenant.salonId }, select: { phone: true, ...ADDRESS_COLUMNS } })
         : null,
     ]);
     // The business's own steps are done once anyone has done them: a second
@@ -51,7 +51,7 @@ export class SetupService {
       business: stored.has('business'),
       businessHours: stored.has('businessHours'),
       // Derived, and shared like the business's other steps: either detail counts.
-      contact: Boolean(salon?.phone || salon?.address),
+      contact: Boolean(salon?.phone || (salon && formatAddress(storedAddress(salon)))),
       myHours: stored.has('myHours'),
       services: services > 0,
       profile: Boolean(member.bio?.trim()),

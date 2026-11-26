@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import {
   createCustomerSchema,
   customersQuerySchema,
@@ -33,6 +35,18 @@ export class CustomersController {
   @Get(':id')
   detail(@Tenant() tenant: TenantContext, @Param('id') id: string): Promise<CustomerDetail> {
     return this.customers.detail(tenant, id);
+  }
+
+  /** Managers only (checked in the service): stops online booking and cancels upcoming bookings. */
+  @HttpCode(200)
+  @Post(':id/block')
+  block(@Tenant() tenant: TenantContext, @Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<CustomerDetail> {
+    return this.customers.block(tenant, id, user.id);
+  }
+
+  @Delete(':id/block')
+  unblock(@Tenant() tenant: TenantContext, @Param('id') id: string): Promise<CustomerDetail> {
+    return this.customers.unblock(tenant, id);
   }
 
   @Patch(':id')

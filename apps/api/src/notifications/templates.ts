@@ -122,6 +122,51 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         html: wrap('Reset your password', lines, cta),
       };
     }
+    case 'appointment.confirm_request': {
+      const d = event.data;
+      const lines = [
+        `Hi ${event.to.name},`,
+        `Please confirm your booking for ${d.serviceName} with ${d.designerName} at ${d.salonName}.`,
+        when(d.startAt, d.timezone),
+        `We're holding this time for ${d.expiresInMinutes} minutes. If it isn't confirmed by then, it's released for someone else.`,
+        "If you didn't make this booking, ignore this email and nothing will happen.",
+      ];
+      const cta = { label: 'Confirm my booking', href: d.link };
+      return {
+        subject: `Confirm your booking at ${d.salonName}`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap('Confirm your booking', lines, cta),
+      };
+    }
+    case 'booking.invite': {
+      const d = event.data;
+      const lines = [
+        `Hi ${event.to.name},`,
+        `${d.salonName} has invited you to book an appointment online.`,
+        d.expiresAt
+          ? `This invitation is just for you and works once, until ${new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: d.timezone }).format(new Date(d.expiresAt))}.`
+          : 'This invitation is just for you and works once.',
+      ];
+      const cta = { label: 'Book an appointment', href: d.link };
+      return {
+        subject: `${d.salonName} invited you to book`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap(`Book with ${d.salonName}`, lines, cta),
+      };
+    }
+    case 'business.approved': {
+      const lines = [
+        `Hi ${event.to.name},`,
+        `You're approved to set up ${event.data.businessName} on Morrri.`,
+        'The details you sent are filled in already. Choose a booking link and a time zone, and your booking page is ready to share.',
+      ];
+      const cta = { label: 'Set up my business', href: event.data.link };
+      return {
+        subject: `${event.data.businessName} is approved · Morrri`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap("You're approved", lines, cta),
+      };
+    }
     case 'message.received': {
       const d = event.data;
       // Deliberately no message body: the email is a nudge, the conversation lives in the app.

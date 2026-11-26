@@ -50,6 +50,35 @@ export type NotificationEvent =
       };
     }
   | {
+      /**
+       * A guest's online booking, held until they click. `link` carries a
+       * single-use token and is never logged.
+       */
+      type: 'appointment.confirm_request';
+      to: Recipient;
+      data: {
+        salonName: string;
+        designerName: string;
+        serviceName: string;
+        startAt: string;
+        timezone: string;
+        link: string;
+        expiresInMinutes: number;
+      };
+    }
+  | {
+      /** A business invited this person to book online. */
+      type: 'booking.invite';
+      to: Recipient;
+      data: { salonName: string; link: string; expiresAt: string | null; timezone: string };
+    }
+  | {
+      /** A site admin approved this account's business request. */
+      type: 'business.approved';
+      to: Recipient;
+      data: { businessName: string; link: string };
+    }
+  | {
       type: 'message.received';
       to: Recipient;
       data: {

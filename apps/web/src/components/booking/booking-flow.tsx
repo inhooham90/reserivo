@@ -8,10 +8,12 @@ import {
   type BookAnyAppointmentInput,
   type BookAppointmentInput,
   type CustomerAppointment,
+  type PublicBookingInvite,
   type PublicSalon,
 } from "@reserivo/shared";
+import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, ChevronRight, UsersRound } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Mail, UsersRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
@@ -26,6 +28,7 @@ import { useAuth } from "@/lib/auth";
 import { RatingSummary } from "@/components/rating/stars";
 import { SmsConsent } from "@/components/booking/sms-consent";
 import { BusinessContact } from "@/components/business-contact";
+import { AddToCalendar } from "@/components/calendar/add-to-calendar";
 import { useFormat } from "@/lib/use-format";
 import { outlinePillSm, pillButton, pillInput, textLink } from "@/lib/v3";
 import { cn } from "cn";
@@ -52,6 +55,9 @@ type Step =
   | { kind: "time"; who?: Who; offer: Offer }
   | { kind: "details"; who?: Who; offer: Offer; startAt: string }
   | { kind: "done"; appt: CustomerAppointment };
+/** A checked invitation: the token goes on every request, the details pre-fill the form. Null without one. */
+type Access = { token: string; invited: PublicBookingInvite } | null;
+const inviteParam = (access: Access) => (access ? `&invite=${encodeURIComponent(access.token)}` : "");
 
 const offerOf = (designer: Designer, service: Service): Offer => ({
   key: service.id,
@@ -116,13 +122,35 @@ type StepKey = (typeof STEPS_WITH_MEMBER)[number];
  * step: the menu merges everyone's services, the times are everyone's free
  * times, and the server picks who when the booking is made.
  */
-export function BookingFlow({ salon }: { salon: PublicSalon }) {
+export function BookingFlow({ salon, invite }: { salon: PublicSalon; invite?: string }) {
+  const t = useTranslations("booking.invite");
   const withServices = salon.designers.filter((d) => d.services.length > 0);
   const pickMember = withServices.length > 1;
   const steps: readonly StepKey[] = pickMember ? STEPS_WITH_MEMBER : STEPS;
   const [step, setStep] = useState<Step>(pickMember ? { kind: "member" } : { kind: "pick" });
+  const [bookedAs, setBookedAs] = useState("");
 
-  if (step.kind === "done") return <Confirmation appt={step.appt} />;
+  // An invitation is read once, up front: a personal one pre-fills the form,
+  // and a dead one is said plainly instead of failing at the last step.
+  const invitation = useQuery({
+    queryKey: ["public-invite", salon.slug, invite],
+    queryFn: () => api<PublicBookingInvite>(`/public/salons/${salon.slug}/invites/${encodeURIComponent(invite!)}`),
+    enabled: Boolean(invite),
+    retry: false,
+    staleTime: Infinity,
+  });
+  if (invite && invitation.isPending) return <p className="text-muted-foreground">{t("checking")}</p>;
+  // A dead link on an open page just books without it; on an invitation-only page it is the end of the road.
+  if (invite && invitation.isError && salon.bookingMode === "INVITE_ONLY") {
+    return (
+      <p data-component="BookingInviteInvalid" className="max-w-[56ch] text-lg text-body">
+        {t("invalid", { name: salon.name })}
+      </p>
+    );
+  }
+  const access: Access = invitation.data ? { token: invite!, invited: invitation.data } : null;
+
+  if (step.kind === "done") return <Confirmation appt={step.appt} email={bookedAs} />;
 
   const current = steps.indexOf(step.kind === "member" ? "member" : step.kind === "pick" ? "service" : step.kind);
   const chosen = step.kind === "member" ? null : step;
@@ -135,14 +163,19 @@ export function BookingFlow({ salon }: { salon: PublicSalon }) {
         who={step.who}
         offer={step.offer}
         startAt={step.startAt}
+        access={access}
         onBack={() => setStep({ kind: "time", who: step.who, offer: step.offer })}
-        onDone={(appt) => setStep({ kind: "done", appt })}
+        onDone={(appt, email) => {
+          setBookedAs(email);
+          setStep({ kind: "done", appt });
+        }}
       />
     );
   } else if (step.kind === "time") {
     body = (
       <TimePicker
         salon={salon}
+        access={access}
         who={step.who}
         offer={step.offer}
         onBack={() => setStep({ kind: "pick", who: step.who })}
@@ -559,12 +592,14 @@ const serviceIdsOf = (offer: Offer) => offer.options.map((o) => o.service.id);
 
 function TimePicker({
   salon,
+  access,
   who,
   offer,
   onBack,
   onPick,
 }: {
   salon: PublicSalon;
+  access: Access;
   who?: Who;
   offer: Offer;
   onBack: () => void;
@@ -581,8 +616,8 @@ function TimePicker({
     queryFn: () =>
       api<AvailabilityResponse>(
         offer.options.length === 1
-          ? `/public/salons/${salon.slug}/availability?designerId=${only.designer.id}&serviceId=${only.service.id}&from=${from}&days=${DAYS_SHOWN}`
-          : `/public/salons/${salon.slug}/availability/any?serviceIds=${serviceIdsOf(offer).join(",")}&from=${from}&days=${DAYS_SHOWN}`,
+          ? `/public/salons/${salon.slug}/availability?designerId=${only.designer.id}&serviceId=${only.service.id}&from=${from}&days=${DAYS_SHOWN}${inviteParam(access)}`
+          : `/public/salons/${salon.slug}/availability/any?serviceIds=${serviceIdsOf(offer).join(",")}&from=${from}&days=${DAYS_SHOWN}${inviteParam(access)}`,
       ),
     staleTime: 15_000,
   });
@@ -677,6 +712,7 @@ function Details({
   who,
   offer,
   startAt,
+  access,
   onBack,
   onDone,
 }: {
@@ -684,16 +720,23 @@ function Details({
   who?: Who;
   offer: Offer;
   startAt: string;
+  access: Access;
   onBack: () => void;
-  onDone: (appt: CustomerAppointment) => void;
+  onDone: (appt: CustomerAppointment, email: string) => void;
 }) {
   const { user } = useAuth();
   const t = useTranslations("booking");
-  const [name, setName] = useState(user?.name ?? "");
-  const [email, setEmail] = useState(user?.email ?? "");
+  // A personal invitation was sent to one address and only books with it, so that address is fixed here.
+  const invitedEmail = access?.invited.kind === "PERSONAL" ? access.invited.email : null;
+  const [name, setName] = useState(user?.name ?? access?.invited.name ?? "");
+  const [email, setEmail] = useState(user?.email ?? invitedEmail ?? "");
   const [phone, setPhone] = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
   const [notes, setNotes] = useState("");
+  const [robotToken, setRobotToken] = useState<string | null>(null);
+  // Remounting the widget gives a fresh check: Turnstile tokens are single use, so any failed attempt needs one.
+  const [robotKey, setRobotKey] = useState(0);
+  const accountMismatch = Boolean(user && invitedEmail && user.email.toLowerCase() !== invitedEmail.toLowerCase());
 
   // One option books that person; several ask the server to pick whoever is free.
   const book = useMutation({
@@ -709,7 +752,11 @@ function Details({
             json: { ...input, serviceIds: serviceIdsOf(offer) } satisfies BookAnyAppointmentInput,
           });
     },
-    onSuccess: onDone,
+    onSuccess: (appt) => onDone(appt, user?.email ?? email.trim()),
+    onError: () => {
+      setRobotToken(null);
+      setRobotKey((k) => k + 1);
+    },
   });
 
   const err = book.error instanceof ApiError ? book.error : null;
@@ -739,9 +786,12 @@ function Details({
                 smsConsent: SMS_PROGRAM_ENABLED && phone.trim() ? smsConsent : undefined,
               },
               notes: notes.trim() || undefined,
+              invite: access?.token,
+              turnstileToken: robotToken ?? undefined,
             });
           }}
         >
+          {accountMismatch && <p className="rounded-lg bg-butter p-4 text-sm">{t("invite.wrongAccount", { email: invitedEmail ?? "" })}</p>}
           <div className="grid gap-2">
             <Label htmlFor="bk-name">{t("details.name")}</Label>
             <Input
@@ -765,7 +815,7 @@ function Details({
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 required
-                disabled={Boolean(user)}
+                disabled={Boolean(user) || Boolean(invitedEmail)}
               />
               <FieldError message={fieldError("email")} />
             </div>
@@ -795,8 +845,14 @@ function Details({
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
+          {TURNSTILE_SITE_KEY && <Turnstile key={robotKey} siteKey={TURNSTILE_SITE_KEY} onToken={setRobotToken} />}
           {err && !err.issues.length && <FieldError message={err.message} />}
-          <Button type="submit" size="lg" className={cn(pillButton, "w-full text-base")} disabled={book.isPending}>
+          <Button
+            type="submit"
+            size="lg"
+            className={cn(pillButton, "w-full text-base")}
+            disabled={book.isPending || accountMismatch || Boolean(TURNSTILE_SITE_KEY && !robotToken)}
+          >
             {book.isPending ? t("details.submitting") : t("details.submit")}
           </Button>
           <p className="text-xs text-muted-foreground">{t("summary.cancellation", { hours: salon.cancelWindowHours })}</p>
@@ -806,10 +862,36 @@ function Details({
   );
 }
 
-function Confirmation({ appt }: { appt: CustomerAppointment }) {
+function Confirmation({ appt, email }: { appt: CustomerAppointment; email: string }) {
   const f = useFormat();
   const { user } = useAuth();
   const t = useTranslations("booking.done");
+  const pending = useTranslations("booking.pending");
+  // Held, not booked: the slot is the guest's for BOOKING_CONFIRM_MINUTES, until they click the emailed link.
+  if (appt.status === "PENDING") {
+    return (
+      <div data-component="BookingPending" className="grid max-w-2xl gap-6 rounded-lg bg-lavender px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:p-16">
+        <span className="grid size-12 place-items-center rounded-full bg-foreground text-background">
+          <Mail aria-hidden className="size-6" />
+        </span>
+        <div className="grid gap-2">
+          <h2 className="text-4xl leading-[1.2] md:text-5xl">{pending("title")}</h2>
+          <p className="text-lg text-body">
+            {pending("summary", { service: appt.serviceName, designer: appt.designerName, salon: appt.salon.name })}
+          </p>
+        </div>
+        <p className="text-3xl font-semibold tracking-[-0.02em]">{f.inTz(appt.startAt, appt.salon.timezone, "dateTimeLong")}</p>
+        <p className="text-body">
+          {pending.rich("body", {
+            email,
+            time: appt.confirmBy ? f.inTz(appt.confirmBy, appt.salon.timezone) : "",
+            b: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+          })}
+        </p>
+        <p className="text-sm text-muted-foreground">{pending("spam")}</p>
+      </div>
+    );
+  }
   return (
     <div className="grid items-center gap-6 rounded-lg bg-butter px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:grid-cols-[minmax(0,1fr)_auto] md:gap-12 md:p-16">
       <div className="grid max-w-2xl gap-6">
@@ -839,6 +921,7 @@ function Confirmation({ appt }: { appt: CustomerAppointment }) {
             </>
           )}
         </p>
+        <AddToCalendar appt={appt} />
         {(appt.salon.phone || appt.salon.address) && (
           <div className="grid gap-2">
             <p className="text-body">{t("toChange", { salon: appt.salon.name })}</p>

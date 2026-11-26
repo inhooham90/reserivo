@@ -33,7 +33,7 @@ const SUBSCRIPTION_EVENTS = new Set([
  * webhook, so the public booking page can decide without a network call.
  *
  * The first subscription gets a discount: either the intro coupon ($1/month
- * for six months) applied automatically, or — when the manager types one — a
+ * for three months) applied automatically, or — when the manager types one — a
  * promotion code in its place. Stripe Checkout cannot both pre-apply a
  * discount and show its own code box, so the code is entered on our page and
  * looked up here.

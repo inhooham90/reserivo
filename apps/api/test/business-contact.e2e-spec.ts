@@ -61,13 +61,27 @@ describe('Business contact details (e2e)', () => {
     await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ phone: '12' }).expect(400);
   });
 
+  it('takes the address only whole, with a real state and ZIP', async () => {
+    const send = (address: object) => api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ address });
+    await send({ line: '12 Main St', city: 'Springfield', state: 'IL' }).expect(400);
+    await send({ line: '12 Main St', city: 'Springfield', state: 'XX', zip: '62701' }).expect(400);
+    await send({ line: '12 Main St', city: 'Springfield', state: 'IL', zip: '627' }).expect(400);
+    await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ address: '12 Main St' }).expect(400);
+  });
+
   it('only managers set it, and it reaches the public booking page', async () => {
-    const contact = { phone: ' (555) 010-2030 ', address: '12 Main St\nSpringfield, IL 62701' };
+    const contact = { phone: ' (555) 010-2030 ', address: { line: '12 Main St', city: 'Springfield', state: 'IL', zip: '62701' } };
     await api().patch(`/salons/${salonId}`).set(auth(stylistToken)).send(contact).expect(403);
     const saved = (await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send(contact).expect(200)).body;
     expect(saved.phone).toBe('(555) 010-2030');
+    expect(saved.addressParts).toEqual(contact.address);
     const salon = (await api().get(`/salons/by-slug/${slug}`).expect(200)).body;
-    expect(salon).toMatchObject({ phone: '(555) 010-2030', address: '12 Main St\nSpringfield, IL 62701' });
+    expect(salon).toMatchObject({ phone: '(555) 010-2030', address: '12 Main St, Springfield, IL 62701' });
+  });
+
+  it('leaves the address alone when a save does not mention it', async () => {
+    const saved = (await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ name: 'Contact Salon' }).expect(200)).body;
+    expect(saved.address).toBe('12 Main St, Springfield, IL 62701');
   });
 
   it("is on the client's booking confirmation and in their reservations", async () => {
@@ -77,15 +91,16 @@ describe('Business contact details (e2e)', () => {
       .set(auth(clientToken))
       .send({ serviceId, designerId: ownerMemberId, startAt: localToUtc(day, 600, LA).toISOString(), customer: { name: client.name, email: client.email } })
       .expect(201);
-    expect(booked.body.salon).toMatchObject({ phone: '(555) 010-2030', address: '12 Main St\nSpringfield, IL 62701' });
+    expect(booked.body.salon).toMatchObject({ phone: '(555) 010-2030', address: '12 Main St, Springfield, IL 62701' });
 
     const mine = (await api().get('/me/appointments').set(auth(clientToken)).expect(200)).body;
     expect(mine.find((a: { id: string }) => a.id === booked.body.id).salon.phone).toBe('(555) 010-2030');
   });
 
-  it('an emptied field clears it rather than storing a blank', async () => {
-    const saved = (await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ phone: '   ', address: '' }).expect(200)).body;
+  it('an emptied phone and a null address clear them rather than storing blanks', async () => {
+    const saved = (await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ phone: '   ', address: null }).expect(200)).body;
     expect(saved.phone).toBeNull();
     expect(saved.address).toBeNull();
+    expect(saved.addressParts).toEqual({ line: null, city: null, state: null, zip: null });
   });
 });

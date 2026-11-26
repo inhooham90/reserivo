@@ -126,6 +126,7 @@ describe('Phase 2 (e2e)', () => {
   // ---------- Online booking ----------
 
   it('a guest books 10:00 and the slot disappears', async () => {
+    const spy = vi.spyOn(app.get(NotificationsService), 'emit');
     const res = await api()
       .post(`/public/salons/${slug}/appointments`)
       .send({
@@ -136,8 +137,11 @@ describe('Phase 2 (e2e)', () => {
         notes: 'First visit',
       })
       .expect(201);
+    // A guest has proven nothing about the address yet: the slot is held,
+    // and the booking waits for the emailed link (see BookingGuard).
     expect(res.body).toMatchObject({
-      status: 'CONFIRMED',
+      status: 'PENDING',
+      confirmBy: expect.any(String),
       startAt: at(600),
       endAt: at(660),
       serviceName: 'Cut',
@@ -149,9 +153,20 @@ describe('Phase 2 (e2e)', () => {
     expect(res.body.cancellableUntil).toEqual(expect.any(String));
     guestApptId = res.body.id;
 
+    // Held, not free, while it waits.
     const slots = (await publicSlots()).days[0].slots.map((s: { startMinutes: number }) => s.startMinutes);
     expect(slots).not.toContain(600);
     expect(slots).toContain(540); // 9:00–10:00 touches but does not overlap
+
+    // The guest clicks the link in the email, and it becomes an ordinary booking.
+    const sent = spy.mock.calls.map((c) => c[0]).find((e) => e.type === 'appointment.confirm_request');
+    spy.mockRestore();
+    if (!sent || !('link' in sent.data)) throw new Error('no confirmation email was sent');
+    const token = new URL(sent.data.link).pathname.split('/').pop();
+    const confirmed = await api().post('/public/appointments/confirm').send({ token }).expect(200);
+    expect(confirmed.body).toMatchObject({ id: guestApptId, status: 'CONFIRMED', confirmBy: null });
+    // A second click (or a mail scanner) is harmless.
+    await api().post('/public/appointments/confirm').send({ token }).expect(200);
   });
 
   it('refuses the same slot again, and any start not on the offered grid', async () => {

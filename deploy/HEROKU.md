@@ -156,7 +156,7 @@ before the live keys.
 In the Stripe dashboard:
 
 1. **Product** "Morrri" with a recurring **Price** of $29.00 / month → `STRIPE_PRICE_ID` (`price_…`). Give the product the **tax code** `txcd_10103001` (Software as a service, business use). New accounts have *Managed Payments* on by default, and without a tax code every checkout is refused with "the product tax code is missing"; the app surfaces that as a 502 "Checkout could not be started".
-2. **Coupon** for the intro offer: amount off $28.00 USD, duration *Repeating*, 6 months → `STRIPE_INTRO_COUPON_ID`. It makes the first six invoices $1. Leave the variable unset to drop the offer; the billing page stops mentioning it.
+2. **Coupon** for the intro offer: amount off $28.00 USD, duration *Repeating*, 3 months → `STRIPE_INTRO_COUPON_ID`. It makes the first three invoices $1. Stripe coupons cannot be edited after creation, so changing the length means a new coupon and a new ID. Leave the variable unset to drop the offer; the billing page stops mentioning it.
 3. **Coupon** for the free six months: 100% off, *Repeating*, 6 months. Give it a **Promotion code** customers type (e.g. `FREE6`), with *first-time order only* and an expiry or redemption limit as you like. No config var: the API looks codes up by name.
 4. **Customer portal** (Settings → Billing → Customer portal): save it once, allowing card updates, invoice history and cancellation at period end. Until it is saved the Manage billing button fails.
 5. **Webhook** endpoint `https://api.morrri.com/billing/webhook` (or the current API host) with the events
@@ -168,6 +168,15 @@ In the Stripe dashboard:
 ```powershell
 heroku config:set -a reserivo-api STRIPE_SECRET_KEY=sk_live_... STRIPE_PRICE_ID=price_... STRIPE_INTRO_COUPON_ID=... STRIPE_WEBHOOK_SECRET=whsec_...
 ```
+
+### Bot check on booking (Cloudflare Turnstile, optional)
+
+Off until both keys are set. In the Cloudflare dashboard → Turnstile → Add widget: hostname `morrri.com` (plus any old hosts that still serve the booking page), mode **Managed**. It gives a public **site key** and a **secret key**.
+
+- The secret goes on the API: `heroku config:set -a reserivo-api TURNSTILE_SECRET_KEY=0x...`
+- The site key is compiled into the web bundle, so it is a build argument: `$env:TURNSTILE_SITE_KEY = "0x..."` before `.\deploy\heroku-deploy.ps1` (or `TURNSTILE_SITE_KEY=0x... ./deploy/heroku-deploy.sh`), then redeploy the web image.
+
+Set the secret and ship the web build with the site key in the same release. A secret without a site key in the page refuses every online booking ("complete the check"); a site key without the secret is harmless but checks nothing. If Cloudflare itself is unreachable, the API logs it and lets bookings through.
 
 ## 3. Configure the web app
 

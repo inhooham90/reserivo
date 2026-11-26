@@ -148,7 +148,9 @@
     "chooseService": "选择服务项目即可查看可预约时间。",
     "chooseMember": "选择团队成员即可查看其服务和可预约时间。",
     "pausedLead": "在线预约暂时关闭。",
-    "pausedBody": "{name} 目前不接受在线预约。请直接联系商家预约。"
+    "pausedBody": "{name} 目前不接受在线预约。请直接联系商家预约。",
+    "inviteOnlyLead": "此处的在线预约仅限受邀者。",
+    "inviteOnlyBody": "{name} 仅接受受邀者在线预约。如果您收到了邀请，请打开邀请中的链接；否则请直接联系商家预约。"
   },
   "booking": {
     "steps": {
@@ -208,7 +210,8 @@
       "phone": "电话（选填）",
       "notes": "有什么想告诉团队成员的吗？（选填）",
       "submit": "确认预约",
-      "submitting": "正在预约…"
+      "submitting": "正在预约…",
+      "robotCheck": "确认您不是机器人"
     },
     "done": {
       "title": "预约成功",
@@ -219,6 +222,17 @@
       "createAccount": "用同一邮箱<link>创建账号</link>并完成邮箱确认后，即可在线管理或取消这笔预约。",
       "toChange": "如需更改时间，请联系 {salon}：",
       "confirmToSee": "确认 {email} 后，这笔预约会显示在“我的预约”中。请查看收件箱中的链接。"
+    },
+    "invite": {
+      "checking": "正在核对您的邀请…",
+      "invalid": "此邀请链接已失效。请向 {name} 索取新链接。",
+      "wrongAccount": "此邀请发送至 {email}。请退出登录并使用该邮箱预约。"
+    },
+    "pending": {
+      "title": "请查收邮件",
+      "summary": "{salon} · {designer} · {service}",
+      "body": "我们已将链接发送至 <b>{email}</b>。请在 {time} 前确认以保留此时段，否则将释放给其他人。",
+      "spam": "没找到？请检查垃圾邮件文件夹。"
     }
   },
   "rating": {
@@ -578,6 +592,14 @@
         "label": "营业时间",
         "hint": "商家营业时间和每位团队成员的周排班"
       },
+      "booking": {
+        "label": "在线预约",
+        "hint": "谁可以预约、限制和邀请"
+      },
+      "calendar": {
+        "label": "日历同步",
+        "hint": "在 Google、Apple 或 Outlook 中查看预约"
+      },
       "yourSalons": {
         "label": "我的商家",
         "hint": "在商家之间切换，或新建一个"
@@ -619,7 +641,8 @@
       "phone": "电话",
       "phoneHint": "客户应拨打的号码，将公开显示。",
       "address": "地址",
-      "addressHint": "客户前来赴约的地点，将连同路线链接公开显示。"
+      "addressHint": "客户前来赴约的地点，将连同路线链接公开显示。",
+      "addressInvalid": "请检查地址：街道、城市、州和邮政编码都必须填写。"
     },
     "roles": {
       "managerHint": "团队、商家营业时间、设置、客户联系方式",
@@ -856,9 +879,7 @@
       "settings": "设置",
       "open": "打开",
       "createAnother": "再创建一个商家",
-      "notApprovedTitle": "商家账户由 Morrri 审核批准",
-      "notApprovedBody": "如需在 Morrri 上经营您的商家，请发送邮件至 <link>{email}</link>，我们会为您开通账户。",
-      "createNeedsApproval": "创建更多商家需要 Morrri 批准。<link>联系我们</link>。"
+      "createNeedsApproval": "开设自己的商家需要 Morrri 批准。<link>提交申请</link>。"
     },
     "createSalon": {
       "title": "创建商家",
@@ -869,7 +890,8 @@
       "takesAppointments": "我自己也接受预约",
       "takesHint": "适用于个人经营者和亲自接受预约的店主。之后可在 设置 → 团队 中更改。",
       "create": "创建商家",
-      "creating": "正在创建…"
+      "creating": "正在创建…",
+      "contactFromRequest": "申请中的电话（{phone}）和地址将保存为商家的联系方式，之后可在设置中修改。"
     },
     "billing": {
       "managersOnly": "只有管理员可以查看和更改账单。",
@@ -940,12 +962,82 @@
       "offerThen": "之后每月 {price}。",
       "included": "整个商家一个价格：所有团队成员，预约不限。",
       "redirecting": "正在打开 Stripe…"
+    },
+    "businessRequest": {
+      "title": "申请商家账户",
+      "body": "告诉我们您的商家信息，我们会为您开通账户。通常在一个工作日内回复。",
+      "declinedBody": "您上次的申请未获批准。如有变化，欢迎重新申请。",
+      "businessName": "商家名称",
+      "address": "商家地址",
+      "phone": "商家电话",
+      "whatNext": "账户获批后我们会发邮件通知您，之后即可设置预约页面。",
+      "send": "提交申请",
+      "sending": "正在提交…",
+      "pendingTitle": "已收到您的申请",
+      "pendingBody": "提交于 {date}。审核完成后我们会立即发邮件通知您。"
+    },
+    "booking": {
+      "managersOnly": "只有管理员可以更改在线预约对象和每位客户的限制。团队中任何人都可以发送邀请。",
+      "whoTitle": "谁可以在线预约",
+      "whoHint": "您自己安排的预约不受影响。",
+      "mode": {
+        "PUBLIC": {
+          "label": "任何拥有预约页面的人",
+          "hint": "您在 morrri.com/{slug} 的页面接受任何人的预约。"
+        },
+        "INVITE_ONLY": {
+          "label": "仅限您邀请的人",
+          "hint": "页面仍显示您的信息，但只通过邀请链接接受预约。"
+        }
+      },
+      "capTitle": "每位客户的限制",
+      "capHint": "一个人同时可持有的未来在线预约数量上限，按账户或邮箱识别。您自己安排的预约不计入。",
+      "capLabel": "每位客户的未来预约",
+      "capValue": "{count, plural, other {# 个预约}}",
+      "capNone": "不限",
+      "recommended": "推荐",
+      "save": "保存",
+      "saving": "正在保存…",
+      "saved": "已保存",
+      "linksTitle": "分享链接",
+      "linksHint": "持有分享链接的任何人都可以预约，即使预约仅限受邀者。通过它的预约仍需邮件确认，并计入每位客户的限制。",
+      "linkLabel": "名称（可选）",
+      "linkLabelPlaceholder": "例如 Instagram",
+      "expiryLabel": "有效期",
+      "expiryNever": "永不过期",
+      "expiryDays": "{days} 天后",
+      "newLink": "创建链接",
+      "noLinks": "还没有分享链接。",
+      "untitledLink": "分享链接",
+      "personalTitle": "通过邮件邀请",
+      "personalHint": "对方会收到一封含专属链接的邮件。链接在 {days} 天内可用一次，预约会直接确认。",
+      "email": "邮箱",
+      "name": "姓名（可选）",
+      "send": "发送邀请",
+      "sending": "正在发送…",
+      "sent": "已向 {email} 发送邀请。",
+      "invitedTitle": "已发送的邀请",
+      "noInvites": "还没有发送过邀请。",
+      "state": {
+        "active": "有效",
+        "used": "已使用",
+        "expired": "已过期",
+        "revoked": "已关闭"
+      },
+      "uses": "{count, plural, =0 {尚未使用} other {已使用 # 次}}",
+      "expires": "{date} 过期",
+      "createdBy": "由 {name} 创建",
+      "copy": "复制",
+      "copied": "已复制",
+      "revoke": "关闭",
+      "revokeConfirm": "关闭此链接？它将立即失效。已通过它完成的预约会保留。"
     }
   },
   "admin": {
     "brand": "管理后台",
     "overview": "概览",
     "audit": "审计日志",
+    "requestsTab": "申请",
     "backToApp": "返回应用",
     "siteAdmin": "站点管理员",
     "stats": {
@@ -1037,6 +1129,37 @@
       "personal": "个人账户。批准后即可创建商家。",
       "approve": "批准为商家",
       "revoke": "撤销批准"
+    },
+    "requests": {
+      "title": "商家申请",
+      "filterLabel": "显示申请",
+      "filter": {
+        "PENDING": "待处理",
+        "APPROVED": "已批准",
+        "DECLINED": "已拒绝"
+      },
+      "hint": {
+        "PENDING": "最早的在前。批准后该账户即可创建商家，并会收到邮件。",
+        "APPROVED": "最新的在前。",
+        "DECLINED": "最新的在前。拒绝不会发送邮件。"
+      },
+      "empty": {
+        "PENDING": "没有待处理的申请。",
+        "APPROVED": "还没有已批准的申请。",
+        "DECLINED": "没有已拒绝的申请。"
+      },
+      "submitted": "提交于 {date}",
+      "emailConfirmed": "邮箱已验证",
+      "emailUnconfirmed": "邮箱未验证",
+      "accountSince": "注册于 {date}",
+      "approve": "批准",
+      "decline": "拒绝",
+      "declineConfirm": "拒绝 {name} 的申请？不会发送邮件，对方可以重新申请。",
+      "decided": {
+        "APPROVED": "{name} 于 {date} 批准",
+        "DECLINED": "{name} 于 {date} 拒绝"
+      },
+      "pendingCount": "{count, plural, other {# 个待处理}}"
     }
   },
   "unsubscribe": {
@@ -1140,5 +1263,62 @@
     "label": "联系这家商家",
     "call": "拨打电话",
     "directions": "查看路线"
+  },
+  "calendar": {
+    "add": {
+      "google": "添加到 Google 日历",
+      "ics": "Apple 或 Outlook (.ics)",
+      "eventTitle": "{salon}：{service}",
+      "eventDetails": "服务人员：{designer}"
+    },
+    "feed": {
+      "personal": {
+        "title": "把预约放进您的日历",
+        "hint": "一个私密链接，可将您在所有商家的预约同步到 Google 日历、Apple 日历或 Outlook，并保持更新。"
+      },
+      "loading": "加载中…",
+      "create": "创建链接",
+      "creating": "正在创建…",
+      "newLink": "获取新链接",
+      "newLinkConfirm": "要创建新链接吗？旧链接将失效，使用它的日历将停止更新。",
+      "turnOff": "关闭",
+      "turnOffConfirm": "要关闭此链接吗？使用它的日历将停止更新。请同时在日历应用中删除它。",
+      "urlLabel": "您的私密日历链接",
+      "copy": "复制链接",
+      "copied": "已复制",
+      "subscribeGoogle": "添加到 Google 日历",
+      "subscribeOther": "Apple 日历或 Outlook",
+      "showOnce": "此链接只显示一次。任何拥有它的人都能看到这些预约，请勿分享。如果链接泄露，请获取新链接。",
+      "lastRead": "运行正常。您的日历上次检查时间：{time}。",
+      "notReadYet": "链接创建于 {time}，尚未有日历读取。",
+      "delay": "Google 日历每隔几小时检查一次更新，刚刚的预约可能需要一段时间才会显示。"
+    },
+    "settings": {
+      "intro": "订阅链接可将本商家的日程放入 Google 日历、Apple 日历或 Outlook。每个日程显示客户姓名和服务项目，绝不包含电话、邮箱或备注。",
+      "mineTitle": "您的预约",
+      "mineHint": "您在这里负责的预约。",
+      "businessTitle": "整个商家",
+      "businessHint": "团队所有人的全部预约。",
+      "noMembership": "日历同步仅供本商家的成员使用。",
+      "personal": "您作为客户的预约可在<link>我的预约</link>中同步。"
+    }
+  },
+  "address": {
+    "line": "街道地址",
+    "city": "城市",
+    "state": "州",
+    "statePlaceholder": "选择州",
+    "zip": "邮政编码 (ZIP)"
+  },
+  "confirmBooking": {
+    "metaTitle": "确认预约 · {product}",
+    "title": "确认您的预约",
+    "body": "点一下即可完成预约。",
+    "confirm": "确认预约",
+    "confirming": "正在确认…",
+    "failed": "出了点问题，请重试。",
+    "doneTitle": "预约成功",
+    "summary": "{salon} · {designer} · {service}",
+    "account": "要在一处查看或取消预约，请使用同一邮箱<link>登录或创建账户</link>。"
   }
 }

@@ -83,7 +83,8 @@ describe('Phase 3 (e2e)', () => {
     expect(asOwner.body).toMatchObject({ name: client.name, email: client.email, phone: '555-000-1111', hasAccount: true, tags: [] });
     expect(asOwner.body.stats).toMatchObject({ visits: 0, upcoming: 1, spentCents: 0 });
     expect(asOwner.body.history).toHaveLength(1);
-    expect(asOwner.body.history[0]).toMatchObject({ serviceName: 'Cut', designerName: designer.name, status: 'CONFIRMED' });
+    // Cleo's address isn't confirmed, so her online booking waits for its email link.
+    expect(asOwner.body.history[0]).toMatchObject({ serviceName: 'Cut', designerName: designer.name, status: 'PENDING' });
 
     await api().patch(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(ownToken)).send({ notes: 'Sensitive scalp — patch test first', tags: ['vip', 'color'] }).expect(200);
 

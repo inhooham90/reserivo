@@ -1,0 +1,166 @@
+# CODEMAP: where things are, what's next, what to watch
+
+A working map for Claude sessions, so a task starts from the right file instead of a search. **CLAUDE.md holds the rules and the reasons; this file holds locations, plans and open risks.** Don't copy rules here: link to the CLAUDE.md section instead.
+
+Last updated 2026-11-25. Check a path before relying on it; update this file in the same change as a move, a new module, or a finished plan.
+
+---
+
+## 1. Layout
+
+```
+apps/api            NestJS 11, ESM (.js import suffixes), Prisma 7 + pg adapter
+  prisma/           schema.prisma, migrations/ (25, hand-written when destructive)
+  src/<module>/     one folder per domain, see §2
+  src/generated/    Prisma client (regenerate, never edit)
+  test/             e2e specs, *.e2e-spec.ts; helper business.ts (approveBusiness)
+apps/web            Next.js (read apps/web/AGENTS.md: APIs differ from training data)
+  messages/         en, ko, zh, es .json: must stay key-for-key identical
+  src/app/[locale]/ routes, see §4
+  src/components/   see §5
+  src/lib/          see §5
+packages/shared/src zod schemas + pure helpers used by both apps, see §3
+deploy/             HEROKU.md (runbook), A2P-10DLC.md, heroku-deploy.ps1/.sh
+scripts/third-party-notices/   generates apps/web/public/third-party-notices.txt
+DESIGN.md           Morrri v3 visual spec    compose.yaml / compose.prod.yaml
+```
+
+Biggest files (read with offset/limit or grep first):
+`web …/s/[salonId]/calendar/page.tsx` 1274 · `components/booking/booking-flow.tsx` 882 · `api appointments/appointments.service.ts` 587 · `components/settings/service-setup.tsx` 539 · `web [locale]/page.tsx` (home) 417 · `messaging.service.ts` 397 · `campaigns.service.ts` 389.
+
+## 2. API modules (`apps/api/src`)
+
+| Module | Owns | Start at |
+|---|---|---|
+| `auth` | register/login/refresh, verify email, reset, JWT, business flags | `auth.service.ts`, `business-account.ts`, `user-tokens.service.ts` |
+| `tenancy` | `:salonId` guard, `@SalonRoles`, `@Tenant`, isManager | `salon-membership.guard.ts`, `access.ts` |
+| `salons` | create/update business, public `/salons/by-slug` | `salons.service.ts` (`toSalon`) |
+| `members` | team, roles, `findDesigner`, hours seeding on role change | `members.service.ts` |
+| `invitations` | invite links (hash-only) | |
+| `services` | services + bulk create | `services.service.ts` |
+| `salon-hours` | business opening hours, `seedDefaults/seedMemberHours` | |
+| `availability` | personal hours/exceptions; **pure slot engine** | `slot-engine.ts`, `slots.service.ts` |
+| `appointments` | public + staff booking, "anyone", cancel, reschedule, `ownedBy()`, email confirmation + release sweep | `appointments.service.ts`, `booking-guard.service.ts` (all online-booking checks), `pending-bookings.scheduler.ts` |
+| `booking-invites` | personal (emailed) and share-link booking invitations | `booking-invites.service.ts` |
+| `customers` | CRM, contact visibility, block/unblock | `customers.service.ts` |
+| `messaging` | relay threads, SSE live events, 5-min email nudges | `messaging.service.ts`, `live-events.service.ts` |
+| `notifications` | email transport (Resend/Log), SMS (Twilio), templates | `templates.ts`, `notifications.types.ts` |
+| `reminders` | cron sweep for reminders | `reminders.service.ts` |
+| `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
+| `ratings` | designer ratings (under `me/`) | |
+| `billing` | Stripe over fetch, webhook, checkout/portal | `billing.service.ts`, `stripe-signature.ts` |
+| `setup` | setup-guide progress | `setup.service.ts`, `mark-setup-step.ts` |
+| `calendar` | iCal subscribe feeds (`/calendar/{token}.ics`) | `calendar-feeds.service.ts` |
+| `business-requests` | "become a business" requests + admin review | `business-requests.service.ts` |
+| `admin` | site-admin console API, impersonation, bootstrap | `admin.service.ts`, `site-admin.guard.ts` |
+| `audit` | interceptor logging every mutation | `audit.interceptor.ts` |
+| `config` | env schema (empty string = absent) | `env.ts` |
+| `common` | `@Public`, `@OptionalAuth`, `@CurrentUser`, `ZodValidationPipe` | |
+
+## 3. Shared (`packages/shared/src`)
+
+`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts`. New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
+
+## 4. Web routes (`apps/web/src/app/[locale]`)
+
+- Public: `page.tsx` (home), `[slug]` (booking page), `pricing`, `terms`, `privacy`, `accessibility`, `sms`, `invite/[token]`, `u/[token]` (unsubscribe)
+- `(auth)`: login, register, forgot-password, reset-password, verify-email
+- `(app)`: `dashboard` (redirector only), `appointments` (client's bookings + personal calendar feed), `messages[/id]`, `settings` (account: your businesses, create, **business request**)
+- Public also: `confirm/[token]` (guest booking confirmation, button press). `[slug]` reads `?invite=` and shows an invitation-only notice without one.
+- `(app)/s/[salonId]`: `calendar` (the schedule), `customers[/campaigns]` (block/unblock on a record), `messages`, `settings/{,team,services,hours,booking,calendar,billing}`, each mirrored under `@modal/(.)settings/*` as one-line re-exports of `components/settings/*`
+- `(admin)/admin`: overview, `requests` (business requests), `audit`, `users/[userId]`, `salons/[salonId]`
+
+## 5. Web components and lib
+
+- `components/settings/`: one file per settings section + `settings-dialog.tsx` (rail: `SECTIONS`, `MANAGER_ONLY`) + `settings-ui.tsx` (`SettingsSection/Rows/Row`)
+- `components/booking/booking-flow.tsx`: whole public booking flow (invitation check, `Confirmation` incl. the PENDING "check your email" state) · `turnstile.tsx` (bot check widget)
+- `components/settings/booking-settings.tsx`: Online booking (mode, cap, share links, personal invites)
+- `components/calendar/`: `add-to-calendar.tsx`, `calendar-feed.tsx` (`CalendarFeedPanel`)
+- `components/salon/`: `create-salon-card.tsx` (prefill from request), `business-request-card.tsx`
+- `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx`
+- `lib/api.ts` (fetch wrapper, `ApiError`) · `auth.tsx` · `format.ts` + `use-format.ts` (all Intl) · `live.ts` (SSE) · `salon-context.tsx` (`useSalon`, `salonKeys`) · `v3.ts` (pill classes) · `legal.ts` · `admin-queries.ts` · `service-templates.ts`
+- `i18n/navigation.ts`: the only source of `Link`/`useRouter`/`usePathname`/`redirect`
+
+## 6. Recipes
+
+- **New API feature**: module folder (`*.module.ts`, `*.controller.ts`, `*.service.ts`) → register in `app.module.ts` → zod schema in shared → e2e spec in `apps/api/test` (call `approveBusiness` before `POST /salons`).
+- **New business settings section**: component in `components/settings/` → two one-line `page.tsx` re-exports (`settings/<x>` and `@modal/(.)settings/<x>`) → add to `SECTIONS` → `settings.sections.<x>.{label,hint}` in all four languages.
+- **Copy in four languages**: write a Node script that edits all of `messages/*.json` at once (preserve indent and EOL), then check key parity (§7). Past scripts lived in the session scratchpad; they're throwaway.
+- **Schema change**: edit `schema.prisma` → new folder `migrations/<timestamp>_<name>/migration.sql` written by hand → `npm run -w api prisma:generate` → apply (§7) → `migrate diff … --exit-code`. **Never edit a migration once the container has booted**: see §8.
+- **New email**: add to the `NotificationEvent` union (`notifications.types.ts`) → `case` in `templates.ts` → `notifications.emit(...)`.
+- **New root page**: add its path to `RESERVED_SLUGS`.
+
+## 7. Commands that work on this machine
+
+```powershell
+# API: types, unit, e2e (run from S:\ uppercase, see CLAUDE.md Gotchas)
+Set-Location S:\ReservationsApp\apps\api; npx tsc --noEmit -p tsconfig.json
+npx vitest run                                        # unit, ~4 s
+npx vitest run --config ./vitest.config.e2e.ts        # e2e, needs Docker, ~20 s
+npm run lint                                          # oxlint (1 old warning in ratings spec)
+# Web: types and lint (ignore errors under .next/: stale generated route types)
+Set-Location S:\ReservationsApp\apps\web; npx tsc --noEmit -p tsconfig.json; npm run lint
+# Shared
+Set-Location S:\ReservationsApp; npm run -w @reserivo/shared build
+```
+```bash
+docker compose exec -T api npx prisma migrate deploy
+docker compose exec -T api npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+docker compose logs api --tail 80
+# message key parity (from apps/web)
+node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).map(x=>k+'.'+x):[k]);const en=new Set(f(require('./messages/en.json')));for(const l of ['ko','zh','es']){const s=new Set(f(require('./messages/'+l+'.json')));console.log(l,[...en].filter(k=>!s.has(k)).concat([...s].filter(k=>!en.has(k))))}"
+```
+
+## 8. Tooling traps (cost real time before)
+
+- `python` is the Windows Store stub: it prints "Python" and does nothing. Use Node for scripts.
+- Many source files are **CRLF**. Exact multi-line matches in Node/sed scripts fail silently; use the Edit tool, or single-line sed.
+- `npx prisma format` realigns the whole schema (80-line diff). Don't run it; `prisma validate` is enough.
+- **Migrations apply whenever the `api` container boots.** If Docker has been up since a migration was written, treat it as applied and add a new one. Editing an applied migration caused the 2026-11-25 500 ("column does not exist").
+- Prisma `select` objects held in constants skip TypeScript's excess-property check, so a removed column can compile and fail at runtime. Grep for the column name after a rename.
+- Next page files must export only the page: shared helpers go in `lib/`.
+- **Sweeps are global.** Calling `releaseUnconfirmed()` or a reminder sweep with a future `now` in an e2e spec cancels other specs' rows mid-run (random failures in unrelated files, 2026-11-26). Backdate your own row instead.
+- An intermittent e2e failure: rerun the full suite 3–4 times and capture the error to a file before concluding anything.
+
+## 9. Open plans (not built)
+
+| Plan | Status / notes |
+|---|---|
+| **Mona assistant** (chat bubble, Claude tool use) | Designed, paused 2026-11-25. Messages API + tool loop inside the Nest API (not Managed Agents); tools wrap existing services under the user's own tenancy; reads run freely, writes need an in-UI Confirm; audit as "via Mona"; stream replies; Claude Opus 5.5 default with cached system + tools; per-business monthly cap + kill switch. Install `@anthropic-ai/sdk` inside the container (host npm can't). Phases: read-only Q&A → block dates + add services with Confirm → more tools + eval set. User to choose the first 3–4 actions. |
+| Google Calendar two-way busy sync | Not built. One-way iCal feed exists. Needs OAuth (free/busy scope), Google verification (weeks, privacy update, demo video), encrypted token storage, sync job; busy blocks public slots only. |
+| Admin email on new business request | Not built: only the console badge. Offered. |
+| Booking abuse, layer 3 | "Account required to book" toggle and deposits (Stripe Connect). Not built; layers 1–2 are. |
+| "Invite to book" from a customer record | Not built: invitations are sent from Settings → Online booking. Natural next step. |
+| Stripe deposits, written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
+| Translations still hardcoded English | customers, campaigns, messages, `appointments` page, invite pages, `/sms`, consent text, legal prose, every API message and email. Zod messages are English. |
+| SMS | Off (`SMS_PROGRAM_ENABLED=false`) until A2P 10DLC re-filed. |
+| Railway | Not needed for AI; move only for cost/tooling reasons (checklist given 2026-11-25: DB dump, env, domains incl. `api.reserivo.com`, Stripe webhook URL, web rebuild if API URL changes). |
+
+## 10. Security and risk register
+
+Each is either a deliberate trade-off (keep) or a to-do. Details of the rules live in CLAUDE.md.
+
+**Open / to-do**
+- **Booking abuse: layers 1–2 built 2026-11-26** (throttle 10/h/IP, per-client cap default 2, block list, email confirmation with 30-min release, optional Turnstile, invitation-only mode; see CLAUDE.md "Booking protection"). Still open: Turnstile keys not configured anywhere yet; a determined person with many real inboxes can still hold 2 slots each; deposits (needs Stripe Connect) not built; the two public booking routes (`appointments`, `appointments/any`) each have their own 10/hour budget, so one IP gets 20.
+- **Security review 2026-11-26** (independent subagent over the whole uncommitted tree): two findings, both fixed and tested. (1) Block/cap answered on typed, unproven email/phone: a client-status oracle. Now proven identities only, phone never matched. (2) Non-managers could list personal booking invitations with client emails. Now scoped. Everything else was checked and found sound (feed tokens, tenancy on new routes, iCal and email-HTML escaping, confirm flow, business-request approval).
+- **Throttling assumes exactly one proxy hop** (`trust proxy 1`, Heroku's router; DNS is Namecheap → Heroku direct). Putting Cloudflare or any proxy in front of `api.morrri.com` without changing that setting would put every visitor in one bucket, and at 10 bookings/hour that stops booking for everyone.
+- Guest booking confirmation depends on email delivery: if Resend is down or the dev key refuses the recipient (dev keys only send to the account owner), the guest never gets the link and the hold expires. No fallback exists.
+- Privacy policy doesn't mention calendar feeds (data sent to a calendar provider at the user's choice). Add before launch; legal copy needs the user's sign-off.
+- Calendar feed URLs are bearer links with no expiry (by design, calendars hold them for years). Mitigations exist: hash-only, revocable, re-checked per read, deleted on password reset, no contact fields. A per-feed "last read from IP" is not recorded.
+- Business-request form: throttled 5/hour/user, no CAPTCHA, email confirmation not required (admin sees "Email not confirmed" badge).
+- Live events bus and boot-time migrations are correct at **one dyno only**; scaling to two needs Redis/LISTEN-NOTIFY and a release-phase migration.
+- Staff can book in the past via the raw API (kept for a future walk-in admin path).
+- Rate limiting is skipped under `NODE_ENV=test`; verified by hand only.
+- Mona (when built): prompt injection through client names/notes/messages. Mitigation planned: writes need user Confirm, tenancy enforced server-side, no tool takes a `salonId` from the model.
+
+**Deliberate (don't "fix")**
+- `/auth/forgot-password` always 204 (no enumeration).
+- Nothing matched by email until the email is verified (`ownedBy()`).
+- Designers never receive customer phone/email anywhere, including feeds and notifications.
+- Impersonation tokens have no refresh cookie; admin routes refuse while impersonating; feeds can't be issued while impersonating.
+- Billing fails open when Stripe is misconfigured.
+- `api.reserivo.com` stays attached unredirected (one-click unsubscribe POSTs).
+
+## 11. Work in progress
+
+Committed and deployed 2026-11-26 (one commit after `cfb3419`): calendar feeds, business requests, 4-part addresses, $1-for-3-months intro, booking protection + invitations, the security-review fixes, this file. Migrations through `20261126120000_booking_protection`. Full API e2e suite at that commit: 212/212, three consecutive runs. `ReservationsApp.code-workspace` is the user's own untracked file: leave it out of commits. Stripe still needs the new 3-month coupon (`STRIPE_INTRO_COUPON_ID`) before the intro change is true in checkout.

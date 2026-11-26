@@ -48,7 +48,7 @@ const envSchema = z.object({
    * webhook secret must be too, or a business could subscribe and never be
    * recorded as paid.
    *   STRIPE_PRICE_ID          — the $29/month recurring Price.
-   *   STRIPE_INTRO_COUPON_ID   — $28 off, duration "repeating", 6 months. Optional;
+   *   STRIPE_INTRO_COUPON_ID   — $28 off, duration "repeating", 3 months. Optional;
    *                              without it the first subscription pays full price.
    *   STRIPE_WEBHOOK_SECRET    — whsec_… of the endpoint pointing at /billing/webhook.
    */
@@ -56,6 +56,12 @@ const envSchema = z.object({
   STRIPE_PRICE_ID: optionalString,
   STRIPE_INTRO_COUPON_ID: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  /**
+   * Cloudflare Turnstile, the bot check on online booking. Unset → no check
+   * (development and tests). Set it together with the web build's
+   * NEXT_PUBLIC_TURNSTILE_SITE_KEY, or every online booking is refused.
+   */
+  TURNSTILE_SECRET_KEY: optionalString,
   EMAIL_FROM: z.string().default('Morrri <onboarding@resend.dev>'),
   /**
    * Comma-separated emails that always hold site admin. Applied on boot to

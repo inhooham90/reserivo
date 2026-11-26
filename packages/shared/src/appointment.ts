@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema } from './auth';
 import { localDateSchema } from './availability';
+import { inviteTokenSchema } from './booking-invite';
 
 export const AppointmentStatus = {
   PENDING: 'PENDING',
@@ -92,6 +93,8 @@ export const availabilityQuerySchema = z.object({
    * ignores it, so it can never be used to surface someone else's slot.
    */
   excludeAppointmentId: z.uuid().optional(),
+  /** Public only: a booking invitation token. Required when the business books by invitation only. */
+  invite: inviteTokenSchema.optional(),
 });
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 
@@ -135,8 +138,22 @@ export const bookAppointmentSchema = z.object({
     smsConsent: z.boolean().optional(),
   }),
   notes: z.string().trim().max(500).optional(),
+  /** A booking invitation token, from `?invite=` on the booking page. */
+  invite: inviteTokenSchema.optional(),
+  /** Cloudflare Turnstile response, when bot checking is configured (TURNSTILE_SECRET_KEY). */
+  turnstileToken: z.string().max(2048).optional(),
 });
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
+
+/**
+ * How long a guest has to click the confirmation link before the held slot is
+ * released. Long enough to find the email, short enough that fake addresses
+ * cannot keep a calendar full.
+ */
+export const BOOKING_CONFIRM_MINUTES = 30;
+
+export const confirmBookingSchema = z.object({ token: z.string().min(20).max(200) });
+export type ConfirmBookingInput = z.infer<typeof confirmBookingSchema>;
 
 /**
  * "Anyone available". Every team member owns their own copy of a service, so
@@ -182,6 +199,11 @@ export const customerAppointmentSchema = z.object({
   /** Latest instant the customer may still self-cancel; null when the window has passed. */
   cancellableUntil: z.string().nullable(),
   notes: z.string().nullable(),
+  /**
+   * Set while a guest booking waits for its email confirmation (status
+   * PENDING): the moment the slot is released if nobody clicks the link.
+   */
+  confirmBy: z.string().nullable(),
 });
 export type CustomerAppointment = z.infer<typeof customerAppointmentSchema>;
 

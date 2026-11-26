@@ -50,7 +50,13 @@ export class ResendTransport implements NotificationTransport {
  * these a moment ago, and withholding a password reset from someone who has
  * unsubscribed would lock them out of their own account.
  */
-const ALWAYS_SENT: ReadonlySet<NotificationEvent['type']> = new Set(['auth.verify_email', 'auth.password_reset']);
+// A booking confirmation is the same kind of email: asked for a moment ago,
+// and without it the booking is released.
+const ALWAYS_SENT: ReadonlySet<NotificationEvent['type']> = new Set([
+  'auth.verify_email',
+  'auth.password_reset',
+  'appointment.confirm_request',
+]);
 
 @Injectable()
 export class NotificationsService {

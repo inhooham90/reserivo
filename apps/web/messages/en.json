@@ -148,7 +148,9 @@
     "chooseService": "Choose a service to see available times.",
     "chooseMember": "Choose a team member to see their services and available times.",
     "pausedLead": "Online booking is paused for now.",
-    "pausedBody": "{name} isn’t taking online bookings right now. Please contact them directly to book."
+    "pausedBody": "{name} isn’t taking online bookings right now. Please contact them directly to book.",
+    "inviteOnlyLead": "Online booking here is by invitation.",
+    "inviteOnlyBody": "{name} takes online bookings by invitation. If you were invited, open the link from your invitation. Otherwise, contact the business to book."
   },
   "booking": {
     "steps": {
@@ -208,7 +210,8 @@
       "phone": "Phone (optional)",
       "notes": "Anything your team member should know? (optional)",
       "submit": "Confirm booking",
-      "submitting": "Booking…"
+      "submitting": "Booking…",
+      "robotCheck": "Check that you’re not a robot"
     },
     "done": {
       "title": "You’re booked",
@@ -219,6 +222,17 @@
       "createAccount": "<link>Create an account</link> with the same email, then confirm it, to manage or cancel this booking online.",
       "toChange": "To change your time, contact {salon}:",
       "confirmToSee": "It appears under My appointments once you confirm {email}. Check your inbox for the link."
+    },
+    "invite": {
+      "checking": "Checking your invitation…",
+      "invalid": "This invitation link isn’t valid any more. Ask {name} for a new one.",
+      "wrongAccount": "This invitation was sent to {email}. Sign out and book with that address to use it."
+    },
+    "pending": {
+      "title": "Check your email",
+      "summary": "{service} with {designer} at {salon}",
+      "body": "We sent a link to <b>{email}</b>. Confirm by {time} to keep this time. After that it’s released for someone else.",
+      "spam": "Can’t find it? Check your spam or junk folder."
     }
   },
   "rating": {
@@ -578,6 +592,14 @@
         "label": "Hours",
         "hint": "Opening hours and each team member's week"
       },
+      "booking": {
+        "label": "Online booking",
+        "hint": "Who can book, limits and invitations"
+      },
+      "calendar": {
+        "label": "Calendar sync",
+        "hint": "Your appointments in Google, Apple or Outlook"
+      },
       "yourSalons": {
         "label": "Your businesses",
         "hint": "Switch between them, or start another"
@@ -619,7 +641,8 @@
       "phone": "Phone",
       "phoneHint": "The number clients should call. Shown publicly.",
       "address": "Address",
-      "addressHint": "Where clients come for their appointment. Shown publicly with a directions link."
+      "addressHint": "Where clients come for their appointment. Shown publicly with a directions link.",
+      "addressInvalid": "Check the address: street, city, state and ZIP are all needed."
     },
     "roles": {
       "managerHint": "Team, business hours, settings, customer contact details",
@@ -856,9 +879,7 @@
       "settings": "Settings",
       "open": "Open",
       "createAnother": "Create another business",
-      "notApprovedTitle": "Business accounts are approved by Morrri",
-      "notApprovedBody": "To run your business on Morrri, email <link>{email}</link> and we will set up your account.",
-      "createNeedsApproval": "Creating another business needs approval from Morrri. <link>Contact us</link>."
+      "createNeedsApproval": "Opening your own business needs approval from Morrri. <link>Request it</link>."
     },
     "createSalon": {
       "title": "Create a business",
@@ -869,7 +890,8 @@
       "takesAppointments": "I also take appointments myself",
       "takesHint": "Solo operators and owners who take appointments. You can change this later under Settings → Team.",
       "create": "Create business",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "contactFromRequest": "The phone number ({phone}) and address from your request are saved as the business’s contact details. You can change them later in Settings."
     },
     "billing": {
       "managersOnly": "Only managers can see and change billing.",
@@ -940,12 +962,82 @@
       "offerThen": "Then {price}/month.",
       "included": "One price for the whole business: every team member, unlimited bookings.",
       "redirecting": "Opening Stripe…"
+    },
+    "businessRequest": {
+      "title": "Request a business account",
+      "body": "Tell us about your business and we’ll set up your account. We usually reply within a business day.",
+      "declinedBody": "We couldn’t approve your last request. If something has changed, you’re welcome to send a new one.",
+      "businessName": "Business name",
+      "address": "Business address",
+      "phone": "Business phone",
+      "whatNext": "We’ll email you when your account is approved. Then you can set up your booking page.",
+      "send": "Send request",
+      "sending": "Sending…",
+      "pendingTitle": "Your request is in",
+      "pendingBody": "Sent {date}. We’ll email you as soon as it’s reviewed."
+    },
+    "booking": {
+      "managersOnly": "Only managers can change who books online and the limit per client. Anyone on the team can send invitations.",
+      "whoTitle": "Who can book online",
+      "whoHint": "Bookings you make yourself are never affected.",
+      "mode": {
+        "PUBLIC": {
+          "label": "Anyone with your booking page",
+          "hint": "Your page at morrri.com/{slug} takes bookings from anyone."
+        },
+        "INVITE_ONLY": {
+          "label": "Only people you invite",
+          "hint": "Your page still shows your details, but takes bookings only through an invitation link."
+        }
+      },
+      "capTitle": "Limit per client",
+      "capHint": "The most upcoming online bookings one person can hold at once, matched by account or email. Bookings you make don’t count.",
+      "capLabel": "Upcoming bookings per client",
+      "capValue": "{count, plural, one {# booking} other {# bookings}}",
+      "capNone": "No limit",
+      "recommended": "recommended",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "linksTitle": "Share links",
+      "linksHint": "Anyone with a share link can book, even when booking is by invitation only. Bookings through it still need email confirmation and count toward the limit per client.",
+      "linkLabel": "Label (optional)",
+      "linkLabelPlaceholder": "e.g. Instagram",
+      "expiryLabel": "Expires",
+      "expiryNever": "Never",
+      "expiryDays": "In {days} days",
+      "newLink": "Create link",
+      "noLinks": "No share links yet.",
+      "untitledLink": "Share link",
+      "personalTitle": "Invite someone by email",
+      "personalHint": "They get an email with a link just for them. It works once, for {days} days, and their booking is confirmed straight away.",
+      "email": "Email",
+      "name": "Name (optional)",
+      "send": "Send invitation",
+      "sending": "Sending…",
+      "sent": "Invitation sent to {email}.",
+      "invitedTitle": "Sent invitations",
+      "noInvites": "No invitations sent yet.",
+      "state": {
+        "active": "Active",
+        "used": "Used",
+        "expired": "Expired",
+        "revoked": "Turned off"
+      },
+      "uses": "{count, plural, =0 {Not used yet} one {Used once} other {Used # times}}",
+      "expires": "expires {date}",
+      "createdBy": "by {name}",
+      "copy": "Copy",
+      "copied": "Copied",
+      "revoke": "Turn off",
+      "revokeConfirm": "Turn off this link? It stops working right away. Bookings already made through it stay."
     }
   },
   "admin": {
     "brand": "admin",
     "overview": "Overview",
     "audit": "Audit log",
+    "requestsTab": "Requests",
     "backToApp": "Back to app",
     "siteAdmin": "Site admin",
     "stats": {
@@ -1037,6 +1129,37 @@
       "personal": "Personal account. Approve it to let them create a business.",
       "approve": "Approve as business",
       "revoke": "Withdraw approval"
+    },
+    "requests": {
+      "title": "Business requests",
+      "filterLabel": "Show requests",
+      "filter": {
+        "PENDING": "Waiting",
+        "APPROVED": "Approved",
+        "DECLINED": "Declined"
+      },
+      "hint": {
+        "PENDING": "Oldest first. Approving lets the account create a business and emails them.",
+        "APPROVED": "Newest first.",
+        "DECLINED": "Newest first. Declining sends no email."
+      },
+      "empty": {
+        "PENDING": "Nothing waiting.",
+        "APPROVED": "No approved requests yet.",
+        "DECLINED": "No declined requests."
+      },
+      "submitted": "Sent {date}",
+      "emailConfirmed": "Email confirmed",
+      "emailUnconfirmed": "Email not confirmed",
+      "accountSince": "Account since {date}",
+      "approve": "Approve",
+      "decline": "Decline",
+      "declineConfirm": "Decline the request for {name}? They will not be emailed; they can send a new request.",
+      "decided": {
+        "APPROVED": "Approved by {name}, {date}",
+        "DECLINED": "Declined by {name}, {date}"
+      },
+      "pendingCount": "{count, plural, one {# waiting} other {# waiting}}"
     }
   },
   "unsubscribe": {
@@ -1140,5 +1263,62 @@
     "label": "How to reach this business",
     "call": "Call",
     "directions": "Get directions"
+  },
+  "calendar": {
+    "add": {
+      "google": "Add to Google Calendar",
+      "ics": "Apple or Outlook (.ics)",
+      "eventTitle": "{service} at {salon}",
+      "eventDetails": "With {designer}"
+    },
+    "feed": {
+      "personal": {
+        "title": "Keep your bookings in your calendar",
+        "hint": "A private link that puts your bookings with every business into Google Calendar, Apple Calendar or Outlook, and keeps them up to date."
+      },
+      "loading": "Loading…",
+      "create": "Create link",
+      "creating": "Creating…",
+      "newLink": "Get a new link",
+      "newLinkConfirm": "Make a new link? The old one stops working, so any calendar using it stops updating.",
+      "turnOff": "Turn off",
+      "turnOffConfirm": "Turn off this link? Any calendar using it stops updating. Remove it from your calendar app too.",
+      "urlLabel": "Your private calendar link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "subscribeGoogle": "Add to Google Calendar",
+      "subscribeOther": "Apple Calendar or Outlook",
+      "showOnce": "This link is shown only once. Anyone who has it can see these appointments, so keep it private. If it gets out, get a new link.",
+      "lastRead": "Working. Your calendar last checked it {time}.",
+      "notReadYet": "Link made {time}. No calendar has read it yet.",
+      "delay": "Google Calendar checks for changes every few hours, so a booking made just now can take a while to appear."
+    },
+    "settings": {
+      "intro": "Subscribe links put this business’s schedule into Google Calendar, Apple Calendar or Outlook. Each event shows the client’s name and the service. Phone numbers, emails and notes are never included.",
+      "mineTitle": "Your appointments",
+      "mineHint": "The appointments you take here.",
+      "businessTitle": "The whole business",
+      "businessHint": "Every appointment here, for everyone on the team.",
+      "noMembership": "Calendar sync is for members of this business.",
+      "personal": "Your own bookings as a client sync from <link>My appointments</link>."
+    }
+  },
+  "address": {
+    "line": "Street address",
+    "city": "City",
+    "state": "State",
+    "statePlaceholder": "Choose a state",
+    "zip": "ZIP code"
+  },
+  "confirmBooking": {
+    "metaTitle": "Confirm your booking · {product}",
+    "title": "Confirm your booking",
+    "body": "One tap and your appointment is booked.",
+    "confirm": "Confirm my booking",
+    "confirming": "Confirming…",
+    "failed": "Something went wrong. Please try again.",
+    "doneTitle": "You’re booked",
+    "summary": "{service} with {designer} at {salon}",
+    "account": "To see or cancel your bookings in one place, <link>sign in or create an account</link> with the same email."
   }
 }

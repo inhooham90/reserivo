@@ -11,6 +11,8 @@ export const customerSchema = z.object({
   hasAccount: z.boolean(),
   notes: z.string().nullable().optional(),
   tags: z.array(z.string()),
+  /** Blocked by a manager: online booking is refused for this person's account, email and phone. */
+  blockedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type Customer = z.infer<typeof customerSchema>;

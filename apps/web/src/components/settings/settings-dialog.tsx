@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Clock, CreditCard, LayoutGrid, Scissors, Search, Store, UsersRound, X, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarSync, Clock, CreditCard, LayoutGrid, Scissors, Search, Store, UsersRound, X, type LucideIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
@@ -11,7 +11,7 @@ import { useSalon } from "@/lib/salon-context";
 import { pillInputSm } from "@/lib/v3";
 import { cn } from "cn";
 
-type SectionKey = "salon" | "team" | "services" | "hours" | "billing";
+type SectionKey = "salon" | "team" | "services" | "hours" | "booking" | "calendar" | "billing";
 
 /** The salon's own sections, in rail order. "Your salons" is an account page and sits apart. */
 const SECTIONS: { key: SectionKey; href: string; icon: LucideIcon }[] = [
@@ -19,6 +19,8 @@ const SECTIONS: { key: SectionKey; href: string; icon: LucideIcon }[] = [
   { key: "team", href: "/team", icon: UsersRound },
   { key: "services", href: "/services", icon: Scissors },
   { key: "hours", href: "/hours", icon: Clock },
+  { key: "booking", href: "/booking", icon: CalendarCheck },
+  { key: "calendar", href: "/calendar", icon: CalendarSync },
   { key: "billing", href: "/billing", icon: CreditCard },
 ];
 

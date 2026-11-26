@@ -15,6 +15,10 @@ COPY apps/web apps/web
 # origin is baked in here — not read from the environment at runtime.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# Cloudflare Turnstile site key (public). Empty = no bot check on booking; set it
+# together with the API's TURNSTILE_SECRET_KEY.
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 RUN npm run build -w @reserivo/shared && npm run build -w web
 
 FROM node:24-bookworm-slim AS runtime

@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 /** The plan: $29 a month. */
 export const PLAN_PRICE_CENTS = 2900;
-/** The introductory offer: $1 a month for the first six months (a $28-off repeating coupon). */
+/** The introductory offer: $1 a month for the first three months (a $28-off repeating coupon). */
 export const INTRO_PRICE_CENTS = 100;
-export const INTRO_MONTHS = 6;
+export const INTRO_MONTHS = 3;
 /**
  * Whether the public site advertises the intro offer (the promo banner and
  * the pricing page). Turn it off together with removing STRIPE_INTRO_COUPON_ID

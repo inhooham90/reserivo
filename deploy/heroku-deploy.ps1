@@ -15,6 +15,8 @@ param(
   # Baked into the browser bundle at build time, so the web image is tied to
   # one API origin and changing it means rebuilding, not just a config var.
   [string]$ApiOrigin,
+  # Cloudflare Turnstile site key (public). Empty: no bot check on booking.
+  [string]$TurnstileSiteKey = $env:TURNSTILE_SITE_KEY,
   [string]$ApiApp = "reserivo-api",
   [string]$WebApp = "reserivo-web"
 )
@@ -79,7 +81,7 @@ Invoke-Step "Releasing the API" { heroku container:release web -a $ApiApp }
 
 Push-Image "Building and pushing the web image (API_URL=$ApiOrigin)" `
   "registry.heroku.com/$WebApp/web" "apps/web/Dockerfile" `
-  @("--build-arg", "NEXT_PUBLIC_API_URL=$ApiOrigin")
+  @("--build-arg", "NEXT_PUBLIC_API_URL=$ApiOrigin", "--build-arg", "NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TurnstileSiteKey")
 Invoke-Step "Releasing the web app" { heroku container:release web -a $WebApp }
 
 Write-Host ""

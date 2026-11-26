@@ -148,7 +148,9 @@
     "chooseService": "Elige un servicio para ver los horarios disponibles.",
     "chooseMember": "Elige a un miembro del equipo para ver sus servicios y horarios disponibles.",
     "pausedLead": "Las reservas en línea están en pausa por ahora.",
-    "pausedBody": "{name} no acepta reservas en línea en este momento. Comunícate directamente para reservar."
+    "pausedBody": "{name} no acepta reservas en línea en este momento. Comunícate directamente para reservar.",
+    "inviteOnlyLead": "Aquí las reservas en línea son solo con invitación.",
+    "inviteOnlyBody": "{name} acepta reservas en línea solo con invitación. Si te invitaron, abre el enlace de tu invitación. Si no, contacta al negocio para reservar."
   },
   "booking": {
     "steps": {
@@ -208,7 +210,8 @@
       "phone": "Teléfono (opcional)",
       "notes": "¿Algo que deba saber quien te atienda? (opcional)",
       "submit": "Confirmar reserva",
-      "submitting": "Reservando…"
+      "submitting": "Reservando…",
+      "robotCheck": "Comprueba que no eres un robot"
     },
     "done": {
       "title": "¡Reserva confirmada!",
@@ -219,6 +222,17 @@
       "createAccount": "<link>Crea una cuenta</link> con el mismo correo y confírmalo para gestionar o cancelar esta reserva en línea.",
       "toChange": "Para cambiar la hora, contacta con {salon}:",
       "confirmToSee": "Aparecerá en Mis citas cuando confirmes {email}. Revisa tu bandeja de entrada para encontrar el enlace."
+    },
+    "invite": {
+      "checking": "Comprobando tu invitación…",
+      "invalid": "Este enlace de invitación ya no es válido. Pide uno nuevo a {name}.",
+      "wrongAccount": "Esta invitación se envió a {email}. Cierra sesión y reserva con esa dirección para usarla."
+    },
+    "pending": {
+      "title": "Revisa tu correo",
+      "summary": "{service} con {designer} en {salon}",
+      "body": "Enviamos un enlace a <b>{email}</b>. Confírmalo antes de las {time} para conservar este horario. Después, se libera para otra persona.",
+      "spam": "¿No lo encuentras? Revisa la carpeta de spam o correo no deseado."
     }
   },
   "rating": {
@@ -578,6 +592,14 @@
         "label": "Horario",
         "hint": "Horario del negocio y la semana de cada miembro del equipo"
       },
+      "booking": {
+        "label": "Reservas en línea",
+        "hint": "Quién puede reservar, límites e invitaciones"
+      },
+      "calendar": {
+        "label": "Sincronizar calendario",
+        "hint": "Tus citas en Google, Apple u Outlook"
+      },
       "yourSalons": {
         "label": "Tus negocios",
         "hint": "Cambia entre ellos o crea otro"
@@ -619,7 +641,8 @@
       "phone": "Teléfono",
       "phoneHint": "El número al que deben llamar los clientes. Se muestra públicamente.",
       "address": "Dirección",
-      "addressHint": "Dónde acuden los clientes a su cita. Se muestra públicamente con un enlace para llegar."
+      "addressHint": "Dónde acuden los clientes a su cita. Se muestra públicamente con un enlace para llegar.",
+      "addressInvalid": "Revisa la dirección: se necesitan la calle, la ciudad, el estado y el código postal."
     },
     "roles": {
       "managerHint": "Equipo, horario del negocio, ajustes, datos de contacto de clientes",
@@ -856,9 +879,7 @@
       "settings": "Ajustes",
       "open": "Abrir",
       "createAnother": "Crear otro negocio",
-      "notApprovedTitle": "Morrri aprueba las cuentas de negocio",
-      "notApprovedBody": "Para gestionar tu negocio en Morrri, escribe a <link>{email}</link> y configuraremos tu cuenta.",
-      "createNeedsApproval": "Crear otro negocio requiere la aprobación de Morrri. <link>Contáctanos</link>."
+      "createNeedsApproval": "Abrir tu propio negocio requiere la aprobación de Morrri. <link>Solicítala</link>."
     },
     "createSalon": {
       "title": "Crear un negocio",
@@ -869,7 +890,8 @@
       "takesAppointments": "Yo también acepto citas",
       "takesHint": "Para quienes trabajan solos o son propietarios y atienden citas. Puedes cambiarlo más adelante en Ajustes → Equipo.",
       "create": "Crear negocio",
-      "creating": "Creando…"
+      "creating": "Creando…",
+      "contactFromRequest": "El teléfono ({phone}) y la dirección de tu solicitud se guardan como datos de contacto del negocio. Puedes cambiarlos después en Configuración."
     },
     "billing": {
       "managersOnly": "Solo los administradores pueden ver y cambiar la facturación.",
@@ -940,12 +962,82 @@
       "offerThen": "Luego {price}/mes.",
       "included": "Un solo precio para todo el negocio: todos los miembros del equipo, reservas ilimitadas.",
       "redirecting": "Abriendo Stripe…"
+    },
+    "businessRequest": {
+      "title": "Solicitar una cuenta de negocio",
+      "body": "Cuéntanos sobre tu negocio y prepararemos tu cuenta. Solemos responder en un día hábil.",
+      "declinedBody": "No pudimos aprobar tu última solicitud. Si algo ha cambiado, puedes enviar una nueva.",
+      "businessName": "Nombre del negocio",
+      "address": "Dirección del negocio",
+      "phone": "Teléfono del negocio",
+      "whatNext": "Te avisaremos por correo cuando tu cuenta esté aprobada. Después podrás preparar tu página de reservas.",
+      "send": "Enviar solicitud",
+      "sending": "Enviando…",
+      "pendingTitle": "Recibimos tu solicitud",
+      "pendingBody": "Enviada el {date}. Te escribiremos en cuanto la revisemos."
+    },
+    "booking": {
+      "managersOnly": "Solo los gerentes pueden cambiar quién reserva en línea y el límite por cliente. Cualquiera del equipo puede enviar invitaciones.",
+      "whoTitle": "Quién puede reservar en línea",
+      "whoHint": "Las reservas que haces tú no se ven afectadas.",
+      "mode": {
+        "PUBLIC": {
+          "label": "Cualquiera con tu página de reservas",
+          "hint": "Tu página en morrri.com/{slug} acepta reservas de cualquiera."
+        },
+        "INVITE_ONLY": {
+          "label": "Solo las personas que invites",
+          "hint": "Tu página sigue mostrando tus datos, pero solo acepta reservas mediante un enlace de invitación."
+        }
+      },
+      "capTitle": "Límite por cliente",
+      "capHint": "Cuántas reservas en línea futuras puede tener una persona a la vez, según su cuenta o correo. Las reservas que haces tú no cuentan.",
+      "capLabel": "Reservas futuras por cliente",
+      "capValue": "{count, plural, one {# reserva} other {# reservas}}",
+      "capNone": "Sin límite",
+      "recommended": "recomendado",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "linksTitle": "Enlaces para compartir",
+      "linksHint": "Cualquiera con un enlace para compartir puede reservar, aunque las reservas sean solo con invitación. Esas reservas igual necesitan confirmación por correo y cuentan para el límite por cliente.",
+      "linkLabel": "Nombre (opcional)",
+      "linkLabelPlaceholder": "p. ej. Instagram",
+      "expiryLabel": "Vence",
+      "expiryNever": "Nunca",
+      "expiryDays": "En {days} días",
+      "newLink": "Crear enlace",
+      "noLinks": "Aún no hay enlaces para compartir.",
+      "untitledLink": "Enlace para compartir",
+      "personalTitle": "Invitar a alguien por correo",
+      "personalHint": "Recibe un correo con un enlace solo para esa persona. Funciona una vez, durante {days} días, y su reserva se confirma al instante.",
+      "email": "Correo",
+      "name": "Nombre (opcional)",
+      "send": "Enviar invitación",
+      "sending": "Enviando…",
+      "sent": "Invitación enviada a {email}.",
+      "invitedTitle": "Invitaciones enviadas",
+      "noInvites": "Aún no has enviado invitaciones.",
+      "state": {
+        "active": "Activa",
+        "used": "Usada",
+        "expired": "Vencida",
+        "revoked": "Desactivada"
+      },
+      "uses": "{count, plural, =0 {Sin usar} one {Usada una vez} other {Usada # veces}}",
+      "expires": "vence el {date}",
+      "createdBy": "por {name}",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "revoke": "Desactivar",
+      "revokeConfirm": "¿Desactivar este enlace? Deja de funcionar de inmediato. Las reservas ya hechas con él se mantienen."
     }
   },
   "admin": {
     "brand": "admin",
     "overview": "Resumen",
     "audit": "Registro de auditoría",
+    "requestsTab": "Solicitudes",
     "backToApp": "Volver a la app",
     "siteAdmin": "Admin del sitio",
     "stats": {
@@ -1037,6 +1129,37 @@
       "personal": "Cuenta personal. Apruébala para que pueda crear un negocio.",
       "approve": "Aprobar como negocio",
       "revoke": "Retirar aprobación"
+    },
+    "requests": {
+      "title": "Solicitudes de negocio",
+      "filterLabel": "Mostrar solicitudes",
+      "filter": {
+        "PENDING": "En espera",
+        "APPROVED": "Aprobadas",
+        "DECLINED": "Rechazadas"
+      },
+      "hint": {
+        "PENDING": "Las más antiguas primero. Aprobar permite a la cuenta crear un negocio y le envía un correo.",
+        "APPROVED": "Las más recientes primero.",
+        "DECLINED": "Las más recientes primero. Rechazar no envía correo."
+      },
+      "empty": {
+        "PENDING": "Nada en espera.",
+        "APPROVED": "Aún no hay solicitudes aprobadas.",
+        "DECLINED": "No hay solicitudes rechazadas."
+      },
+      "submitted": "Enviada el {date}",
+      "emailConfirmed": "Correo confirmado",
+      "emailUnconfirmed": "Correo sin confirmar",
+      "accountSince": "Cuenta desde el {date}",
+      "approve": "Aprobar",
+      "decline": "Rechazar",
+      "declineConfirm": "¿Rechazar la solicitud de {name}? No se le enviará correo y podrá enviar una nueva.",
+      "decided": {
+        "APPROVED": "Aprobada por {name}, {date}",
+        "DECLINED": "Rechazada por {name}, {date}"
+      },
+      "pendingCount": "{count, plural, one {# en espera} other {# en espera}}"
     }
   },
   "unsubscribe": {
@@ -1140,5 +1263,62 @@
     "label": "Cómo contactar con este negocio",
     "call": "Llamar",
     "directions": "Cómo llegar"
+  },
+  "calendar": {
+    "add": {
+      "google": "Añadir a Google Calendar",
+      "ics": "Apple u Outlook (.ics)",
+      "eventTitle": "{service} en {salon}",
+      "eventDetails": "Con {designer}"
+    },
+    "feed": {
+      "personal": {
+        "title": "Ten tus reservas en tu calendario",
+        "hint": "Un enlace privado que pone tus reservas con todos los negocios en Google Calendar, Apple Calendar u Outlook y las mantiene al día."
+      },
+      "loading": "Cargando…",
+      "create": "Crear enlace",
+      "creating": "Creando…",
+      "newLink": "Obtener un enlace nuevo",
+      "newLinkConfirm": "¿Crear un enlace nuevo? El anterior deja de funcionar, así que los calendarios que lo usen dejarán de actualizarse.",
+      "turnOff": "Desactivar",
+      "turnOffConfirm": "¿Desactivar este enlace? Los calendarios que lo usen dejarán de actualizarse. Quítalo también de tu aplicación de calendario.",
+      "urlLabel": "Tu enlace privado de calendario",
+      "copy": "Copiar enlace",
+      "copied": "Copiado",
+      "subscribeGoogle": "Añadir a Google Calendar",
+      "subscribeOther": "Apple Calendar u Outlook",
+      "showOnce": "Este enlace se muestra una sola vez. Cualquiera que lo tenga puede ver estas citas, así que mantenlo en privado. Si se filtra, obtén uno nuevo.",
+      "lastRead": "Funciona. Tu calendario lo consultó por última vez el {time}.",
+      "notReadYet": "Enlace creado el {time}. Ningún calendario lo ha leído todavía.",
+      "delay": "Google Calendar busca cambios cada pocas horas, así que una reserva recién hecha puede tardar en aparecer."
+    },
+    "settings": {
+      "intro": "Los enlaces de suscripción ponen la agenda de este negocio en Google Calendar, Apple Calendar u Outlook. Cada cita muestra el nombre del cliente y el servicio. Nunca se incluyen teléfonos, correos ni notas.",
+      "mineTitle": "Tus citas",
+      "mineHint": "Las citas que atiendes aquí.",
+      "businessTitle": "Todo el negocio",
+      "businessHint": "Todas las citas de aquí, de todo el equipo.",
+      "noMembership": "La sincronización de calendario es para los miembros de este negocio.",
+      "personal": "Tus propias reservas como cliente se sincronizan desde <link>Mis citas</link>."
+    }
+  },
+  "address": {
+    "line": "Dirección (calle y número)",
+    "city": "Ciudad",
+    "state": "Estado",
+    "statePlaceholder": "Elige un estado",
+    "zip": "Código postal (ZIP)"
+  },
+  "confirmBooking": {
+    "metaTitle": "Confirma tu reserva · {product}",
+    "title": "Confirma tu reserva",
+    "body": "Un toque y tu cita queda reservada.",
+    "confirm": "Confirmar mi reserva",
+    "confirming": "Confirmando…",
+    "failed": "Algo salió mal. Inténtalo de nuevo.",
+    "doneTitle": "Tienes tu reserva",
+    "summary": "{service} con {designer} en {salon}",
+    "account": "Para ver o cancelar tus reservas en un solo lugar, <link>inicia sesión o crea una cuenta</link> con el mismo correo."
   }
 }
