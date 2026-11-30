@@ -21,6 +21,13 @@ export interface IssuedTokens extends AuthResponse {
   refreshExpiresAt: Date;
 }
 
+/** Prisma's P2002, or Postgres's 23505 if the adapter surfaces the raw error. */
+function isUniqueViolation(err: unknown): boolean {
+  if ((err as { code?: unknown } | null)?.code === 'P2002') return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('23505') || msg.includes('Unique constraint');
+}
+
 type UserRow = {
   id: string;
   email: string;
@@ -49,9 +56,15 @@ export class AuthService {
     // database needs no manual step. emailSchema has already lowercased this.
     const isSiteAdmin = siteAdminEmails(this.config.get('SITE_ADMIN_EMAILS')).includes(input.email);
 
-    const user = await this.prisma.user.create({
-      data: { email: input.email, name: input.name, passwordHash, isSiteAdmin },
-    });
+    // The check above can lose a race: a double tap sends two requests that
+    // both find no account, and the slower insert hits the unique index on
+    // email. That is the same answer as the check, not a server error.
+    const user = await this.prisma.user
+      .create({ data: { email: input.email, name: input.name, passwordHash, isSiteAdmin } })
+      .catch((err: unknown) => {
+        if (isUniqueViolation(err)) throw new ConflictException('An account with that email already exists');
+        throw err;
+      });
     // Nothing is claimed by email here: signing up proves nothing about the
     // address. Guest bookings are linked once the address is confirmed.
     await this.sendVerification(user);

@@ -18,12 +18,26 @@ const intl = createMiddleware(routing);
  */
 const OLD_HOSTS = new Set(["reserivo.com", "www.reserivo.com"]);
 const NEW_ORIGIN = "https://morrri.com";
+const PUBLIC_HOSTS = new Set(["morrri.com", "www.morrri.com"]);
 
 export default function middleware(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0].toLowerCase();
+  const { pathname, search } = request.nextUrl;
   if (host && OLD_HOSTS.has(host)) {
-    const { pathname, search } = request.nextUrl;
     return NextResponse.redirect(`${NEW_ORIGIN}${pathname}${search}`, 301);
+  }
+  /**
+   * Heroku serves plain http as readily as https, and a page loaded over http
+   * cannot reach the API: its origin is not in CORS_ORIGIN (and must never be),
+   * so every POST dies at the preflight and the form says "something went
+   * wrong". A client lost a sign-up to exactly that on 2026-11-29. The router
+   * sets x-forwarded-proto. Next fills the header in from the connection when
+   * it is absent, so it reads "http" on localhost too: the host list is what
+   * keeps local dev and the compose smoke test on http. 308 keeps the method,
+   * should anything POST here.
+   */
+  if (host && PUBLIC_HOSTS.has(host) && request.headers.get("x-forwarded-proto") === "http") {
+    return NextResponse.redirect(`https://${host}${pathname}${search}`, 308);
   }
   return intl(request);
 }

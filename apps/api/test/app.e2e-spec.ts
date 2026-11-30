@@ -52,6 +52,16 @@ describe('Phase 0 (e2e)', () => {
     await api().post('/auth/register').send(owner).expect(409);
   });
 
+  it('POST /auth/register answers a simultaneous duplicate with 409, not 500', async () => {
+    // Both requests pass the "does it exist?" check; the unique index decides.
+    const twin = { ...owner, email: `twin-${stamp}@test.local` };
+    const statuses = (
+      await Promise.all([1, 2, 3].map(() => api().post('/auth/register').send(twin)))
+    ).map((r) => r.status);
+    expect(statuses.filter((s) => s === 201)).toHaveLength(1);
+    expect(statuses.filter((s) => s !== 201)).toEqual([409, 409]);
+  });
+
   it('POST /auth/register validates the body via the shared zod schema', async () => {
     const res = await api().post('/auth/register').send({ email: 'nope', password: 'short', name: '' }).expect(400);
     expect(res.body.issues).toEqual(
