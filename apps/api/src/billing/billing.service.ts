@@ -14,8 +14,12 @@ import { isLiveSubscription, PLAN_PRICE_CENTS, type BillingRedirect, type Billin
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { acceptsOnlineBookings, billingState, type SalonBillingFields } from './billing-state.js';
-import { StripeClient, StripeRequestError, type StripeEvent, type StripeSubscription } from './stripe.client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { discountEnd, StripeClient, StripeRequestError, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 import { verifyStripeSignature } from './stripe-signature.js';
+
+/** How long before a discounted price ends the business is told. */
+const PRICE_NOTICE_DAYS = 7;
 
 /** Every event that can change a subscription. Each one re-reads it from Stripe, so arrival order does not matter. */
 const SUBSCRIPTION_EVENTS = new Set([
@@ -53,6 +57,7 @@ export class BillingService implements OnApplicationBootstrap {
     private readonly prisma: PrismaService,
     private readonly stripe: StripeClient,
     private readonly config: ConfigService<Env, true>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -174,6 +179,15 @@ export class BillingService implements OnApplicationBootstrap {
         // The webhook finds the business through this, on every later event too.
         'subscription_data[metadata][salonId]': salonId,
         'metadata[salonId]': salonId,
+        // Sales tax, once Stripe Tax is set up (STRIPE_AUTOMATIC_TAX): Stripe needs the
+        // billing address to work out the rate, and may save it on a returning customer.
+        ...(this.config.get('STRIPE_AUTOMATIC_TAX') === 'true'
+          ? {
+              'automatic_tax[enabled]': 'true',
+              billing_address_collection: 'required',
+              ...(salon.stripeCustomerId ? { 'customer_update[address]': 'auto' } : {}),
+            }
+          : {}),
         // A free promo still collects a card (Stripe's default), so month seven bills without a second sign-up.
         success_url: `${back}?checkout=done`,
         cancel_url: back,
@@ -240,9 +254,13 @@ export class BillingService implements OnApplicationBootstrap {
     }
 
     const periodEnd = sub.items?.data?.[0]?.current_period_end ?? sub.current_period_end;
+    const discountEndsAt = discountEnd(sub);
     await this.prisma.salon.update({
       where: { id: salon.id },
       data: {
+        discountEndsAt,
+        // A different end date is a different price change, owed its own notice.
+        ...(discountEndsAt?.getTime() !== salon.discountEndsAt?.getTime() ? { priceNoticeSentAt: null } : {}),
         stripeCustomerId: typeof sub.customer === 'string' ? sub.customer : sub.customer.id,
         stripeSubscriptionId: sub.id,
         subscriptionStatus: sub.status,
@@ -252,6 +270,55 @@ export class BillingService implements OnApplicationBootstrap {
       },
     });
     this.logger.log(`business ${salon.id}: subscription ${sub.id} is ${sub.status}`);
+  }
+
+  /**
+   * Emails a business's managers a week before its discounted price ends
+   * (the intro months or a promo), with the new price and how to cancel.
+   * Auto-renewal laws in several states expect that notice before a
+   * promotional price steps up. The `updateMany` is the claim, so two
+   * instances never both send; `now` is a parameter so tests move the clock
+   * on their own rows only.
+   */
+  async sweepPriceNotices(now = new Date()): Promise<number> {
+    const due = await this.prisma.salon.findMany({
+      where: {
+        priceNoticeSentAt: null,
+        discountEndsAt: { gt: now, lte: new Date(now.getTime() + PRICE_NOTICE_DAYS * 86_400_000) },
+        subscriptionStatus: { in: ['active', 'trialing', 'past_due'] },
+        subscriptionCancelAtPeriodEnd: false,
+      },
+      select: {
+        id: true,
+        name: true,
+        timezone: true,
+        discountEndsAt: true,
+        memberships: {
+          where: { status: 'ACTIVE', roles: { has: 'MANAGER' } },
+          select: { user: { select: { email: true, name: true } } },
+        },
+      },
+    });
+    let sent = 0;
+    for (const salon of due) {
+      const claim = await this.prisma.salon.updateMany({ where: { id: salon.id, priceNoticeSentAt: null }, data: { priceNoticeSentAt: now } });
+      if (claim.count === 0) continue;
+      for (const { user } of salon.memberships) {
+        this.notifications.emit({
+          type: 'billing.price_change',
+          to: { email: user.email, name: user.name },
+          data: {
+            businessName: salon.name,
+            endsAt: salon.discountEndsAt!.toISOString(),
+            timezone: salon.timezone,
+            priceCents: PLAN_PRICE_CENTS,
+            link: `${this.config.get('WEB_URL')}/s/${salon.id}/settings/billing`,
+          },
+        });
+      }
+      sent += 1;
+    }
+    return sent;
   }
 
   private async assertEnabled() {

@@ -1358,7 +1358,7 @@
     "inputLabel": "Mona에게 메시지 보내기",
     "placeholder": "Mona에게 메시지 보내기",
     "send": "보내기",
-    "disclaimer": "Mona도 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요.",
+    "disclaimer": "Mona는 AI 어시스턴트이며 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요.",
     "preparing": "변경 사항을 준비하는 중…",
     "confirm": {
       "confirm": "확인",

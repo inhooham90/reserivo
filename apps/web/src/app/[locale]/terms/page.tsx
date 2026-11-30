@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { LegalPage } from "@/components/legal/legal-page";
+import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, PLAN_PRICE_CENTS } from "@reserivo/shared";
 import { LEGAL } from "@/lib/legal";
+
+const dollars = (cents: number) => "$" + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
 
 export const metadata: Metadata = {
   title: `Terms of Service · ${LEGAL.product}`,
@@ -146,11 +149,47 @@ export default function TermsPage() {
         suspend email for an account that generates complaints, and we may refuse a campaign.
       </p>
 
-      <h2>8. Fees</h2>
+      {/*
+        Must match what checkout charges: the numbers come from the same
+        constants as /pricing and the billing page (packages/shared billing.ts).
+      */}
+      <h2>8. Fees and subscriptions</h2>
       <p>
-        {LEGAL.product} is currently provided free of charge while the service is in its early stage. If we introduce
-        fees we will give account holders notice beforehand, and you may stop using the service rather than accept
-        them.
+        Clients never pay {LEGAL.product}: booking through a business’s page is free, and anything a client pays for a
+        service is between them and the business.
+      </p>
+      <p>
+        <strong>Businesses.</strong> Taking bookings online needs a subscription of {dollars(PLAN_PRICE_CENTS)} a month
+        per business, plus any sales tax that applies.
+        {INTRO_OFFER_ADVERTISED && (
+          <>
+            {" "}
+            A business’s first subscription is {dollars(INTRO_PRICE_CENTS)} a month for its first {INTRO_MONTHS} months
+            and {dollars(PLAN_PRICE_CENTS)} a month after that. A promotion code, where we offer one, replaces that
+            introductory price rather than adding to it.
+          </>
+        )}{" "}
+        Without a subscription the schedule, client records and your team’s own bookings keep working; only online
+        booking is paused.
+      </p>
+      <p>
+        <strong>It renews automatically.</strong> The subscription is charged each month, in advance, to the payment
+        method you gave, and continues until you cancel. When a discounted price is about to end, we email the
+        business’s managers about a week beforehand with the date and the price that follows.
+      </p>
+      <p>
+        <strong>Cancelling.</strong> A manager can cancel at any time, online, from Settings, then Billing, then Manage
+        billing. Cancelling stops the next renewal; the subscription stays active until the end of the month already
+        paid for, and online booking pauses after that. We do not refund a month that has already started, except
+        where the law requires it.
+      </p>
+      <p>
+        <strong>Payments</strong> are handled by Stripe; we never see or store your full card number. If a payment
+        fails, Stripe retries it, and online booking pauses if it cannot be collected.
+      </p>
+      <p>
+        <strong>Price changes.</strong> If we change the price of a subscription you already have, we will email the
+        business’s managers at least 30 days before it takes effect, and you may cancel before then.
       </p>
 
       <h2>9. Availability and changes</h2>
@@ -230,6 +269,34 @@ export default function TermsPage() {
         We aim to meet WCAG 2.2 Level AA. Our <Link href="/accessibility">accessibility statement</Link> explains what
         we have done, what we know still falls short, and how to get help if something does not work for you.
       </p>
+
+      <h2>19. Mona, the AI assistant</h2>
+      <p>
+        Business accounts include Mona, an assistant built into {LEGAL.product}. Mona is software powered by artificial
+        intelligence, not a person. She can look up a business’s schedule, clients, services and hours, and can
+        prepare changes such as booking or moving an appointment or setting up services and hours.
+      </p>
+      <ul>
+        <li>
+          <strong>Nothing changes without you.</strong> Mona shows each change she proposes, and it is made only when
+          the person using her confirms it. A confirmed change is that person’s action, with the same effect as making
+          it in the app, and it is recorded against their account.
+        </li>
+        <li>
+          <strong>She can be wrong.</strong> AI can misunderstand a request or state something incorrectly. Check what
+          a confirmation shows before you confirm it, and check anything important in the app itself. Mona does not
+          give legal, tax, medical or other professional advice.
+        </li>
+        <li>
+          <strong>How she works.</strong> Your messages, and the business information needed to answer them, are
+          processed by our AI provider as described in our <Link href="/privacy">Privacy Policy</Link>. Mona sees only
+          what the person using her could already see in {LEGAL.product}.
+        </li>
+        <li>
+          <strong>Fair use.</strong> Mona is for running your business on {LEGAL.product}. We limit how much each
+          person and each business can use her, and we may change, limit or withdraw her.
+        </li>
+      </ul>
 
       <h2>Contact</h2>
       <p>

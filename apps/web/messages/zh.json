@@ -1358,7 +1358,7 @@
     "inputLabel": "给 Mona 发消息",
     "placeholder": "给 Mona 发消息",
     "send": "发送",
-    "disclaimer": "Mona 可能会出错。重要信息请在应用中核实。",
+    "disclaimer": "Mona 是 AI 助手，可能会出错。重要信息请在应用中核实。",
     "preparing": "正在准备更改…",
     "confirm": {
       "confirm": "确认",

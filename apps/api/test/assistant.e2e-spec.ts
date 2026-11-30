@@ -530,6 +530,31 @@ describe('Mona, the assistant (e2e)', () => {
     });
   });
 
+  describe('conversations are not kept longer than they are useful', () => {
+    const make = async (updatedAt?: Date) => {
+      const ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: owner.email } })).id;
+      return prisma.assistantConversation.create({ data: { salonId, userId: ownerId, messages: [], ...(updatedAt ? { updatedAt } : {}) } });
+    };
+    const exists = async (id: string) => (await prisma.assistantConversation.count({ where: { id } })) === 1;
+
+    it('lets a person delete their own conversation, and nobody else’s', async () => {
+      const row = await make();
+      await api().delete(`/salons/${salonId}/assistant/conversations/${row.id}`).set(auth(dsgToken)).expect(204);
+      expect(await exists(row.id)).toBe(true);
+      await api().delete(`/salons/${salonId}/assistant/conversations/${row.id}`).set(auth(ownerToken)).expect(204);
+      expect(await exists(row.id)).toBe(false);
+    });
+
+    it('deletes conversations idle past the retention period, and only those', async () => {
+      // Backdated rather than moving the sweep's clock: the sweep covers the whole shared test database.
+      const old = await make(new Date(Date.now() - 31 * 86_400_000));
+      const recent = await make(new Date(Date.now() - 29 * 86_400_000));
+      await app.get(AssistantService).sweepOldConversations();
+      expect(await exists(old.id)).toBe(false);
+      expect(await exists(recent.id)).toBe(true);
+    });
+  });
+
   describe('tools', () => {
     it('hide client contact details from someone who is not a manager', async () => {
       const asDesigner = JSON.parse((await tools.run(designerTenant, 'get_schedule', { from: D, to: D })).content);

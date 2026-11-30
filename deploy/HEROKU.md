@@ -169,6 +169,20 @@ In the Stripe dashboard:
 heroku config:set -a reserivo-api STRIPE_SECRET_KEY=sk_live_... STRIPE_PRICE_ID=price_... STRIPE_INTRO_COUPON_ID=... STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
+### Sales tax (Stripe Tax)
+
+Subscriptions are charged without sales tax until this is switched on. The company is registered in New Jersey, which generally does not tax software-as-a-service (confirm with an accountant). About twenty other states do, New York among them, but only once the company has a physical presence there or its sales there pass that state's threshold (New York: $500,000 and 100 sales a year; most others: $100,000). The WeWork lease in New York counts as a presence while it runs; ask the accountant about those months. Stripe Tax can monitor the thresholds without charging anything.
+
+1. When a state's threshold is reached (or there is a presence there), register with that state's tax department.
+2. In the Stripe dashboard: **Tax → Get started**, set the origin address, add each registration, and set the product's tax category to *Software as a service (SaaS) – business use*.
+3. Then, and only then: `heroku config:set -a reserivo-api STRIPE_AUTOMATIC_TAX=true`. With the variable on and Stripe Tax off, every checkout fails.
+
+Checkout then asks for a billing address and adds the tax Stripe calculates. Subscriptions that already exist are not changed; turn on automatic tax for each one in the dashboard.
+
+### Price-change notice
+
+A week before a business's discounted price ends (the intro months or a promo), its managers get a `billing.price_change` email with the date, the full price and how to cancel. The date comes from the subscription's discount in Stripe, recorded on each webhook event, so a subscription created before this shipped gets its date at its next monthly renewal event. The restricted Stripe key needs read access to subscriptions including discounts; without it syncing still works and only this email is lost.
+
 ### Bot check on booking (Cloudflare Turnstile, optional)
 
 Off until both keys are set. In the Cloudflare dashboard → Turnstile → Add widget: hostname `morrri.com` (plus any old hosts that still serve the booking page), mode **Managed**. It gives a public **site key** and a **secret key**.

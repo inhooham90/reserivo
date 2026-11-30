@@ -5,7 +5,8 @@ import type { Env } from '../config/env.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { acceptsOnlineBookings, billingState, type SalonBillingFields } from './billing-state.js';
 import { BillingService } from './billing.service.js';
-import { StripeRequestError, type StripeClient } from './stripe.client.js';
+import { discountEnd, StripeRequestError, type StripeClient } from './stripe.client.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 import { verifyStripeSignature } from './stripe-signature.js';
 
 const NOW = new Date('2026-11-13T12:00:00Z');
@@ -76,7 +77,7 @@ describe('BillingService checkout discounts', () => {
       createCheckoutSession: vi.fn().mockResolvedValue({ id: 'cs_1', url: 'https://checkout.stripe.com/x' }),
       findPromotionCode: vi.fn().mockResolvedValue(promo),
     };
-    const service = new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config);
+    const service = new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config, { emit: () => undefined } as unknown as NotificationsService);
     return { service, stripe };
   }
 
@@ -130,7 +131,7 @@ describe('BillingService setup check', () => {
   function make(stripe: Partial<Record<keyof StripeClient, unknown>>, env = base) {
     const config = { get: (k: keyof Env) => env[k] } as unknown as ConfigService<Env, true>;
     const prisma = { salon: { findUnique: vi.fn().mockResolvedValue({ id: 's1', ...blank, stripeCustomerId: null, introOfferUsedAt: null, subscriptionPeriodEnd: null, subscriptionCancelAtPeriodEnd: false }) } };
-    return new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config);
+    return new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config, { emit: () => undefined } as unknown as NotificationsService);
   }
   const notFound = () => Promise.reject(new StripeRequestError(404, 'resource_missing', 'No such price'));
 
@@ -166,5 +167,63 @@ describe('BillingService setup check', () => {
     expect(await service.checkSetup()).toBeNull();
     expect(getPrice).not.toHaveBeenCalled();
     expect(service.enforced).toBe(false);
+  });
+});
+
+describe('price-change notice', () => {
+  const env: Partial<Env> = { STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_ID: 'price_29', WEB_URL: 'https://morrri.com' };
+
+  it('reads when a discount ends from either Stripe API shape, and the earliest of several', () => {
+    expect(discountEnd({ id: 's', status: 'active', customer: 'c' })).toBeNull();
+    expect(discountEnd({ id: 's', status: 'active', customer: 'c', discount: { end: 1_800_000_000 } })?.getTime()).toBe(1_800_000_000_000);
+    expect(discountEnd({ id: 's', status: 'active', customer: 'c', discounts: ['di_1', { end: null }] })).toBeNull();
+    expect(discountEnd({ id: 's', status: 'active', customer: 'c', discounts: [{ end: 200 }, { end: 100 }] })?.getTime()).toBe(100_000);
+  });
+
+  it('emails each manager once, a week ahead, with the full price and the billing link', async () => {
+    const endsAt = new Date('2027-03-01T05:00:00Z');
+    const due = [
+      {
+        id: 's1',
+        name: 'Glow',
+        timezone: 'America/New_York',
+        discountEndsAt: endsAt,
+        memberships: [{ user: { email: 'a@x.test', name: 'Ann' } }, { user: { email: 'b@x.test', name: 'Bo' } }],
+      },
+    ];
+    const prisma = { salon: { findMany: vi.fn().mockResolvedValue(due), updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }) } };
+    const emit = vi.fn();
+    const config = { get: (k: keyof Env) => env[k] } as unknown as ConfigService<Env, true>;
+    const service = new BillingService(prisma as unknown as PrismaService, {} as StripeClient, config, { emit } as unknown as NotificationsService);
+    const now = new Date('2027-02-23T12:00:00Z');
+
+    expect(await service.sweepPriceNotices(now)).toBe(1);
+    const where = prisma.salon.findMany.mock.calls[0][0].where;
+    expect(where.discountEndsAt).toEqual({ gt: now, lte: new Date('2027-03-02T12:00:00Z') });
+    expect(where).toMatchObject({ priceNoticeSentAt: null, subscriptionCancelAtPeriodEnd: false });
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit.mock.calls[0][0]).toMatchObject({
+      type: 'billing.price_change',
+      to: { email: 'a@x.test' },
+      data: { businessName: 'Glow', priceCents: 2900, link: 'https://morrri.com/s/s1/settings/billing' },
+    });
+
+    // Another instance already claimed it: nothing is sent twice.
+    expect(await service.sweepPriceNotices(now)).toBe(0);
+    expect(emit).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds sales tax to checkout only when Stripe Tax is switched on', async () => {
+    const salon = { id: 's1', stripeCustomerId: 'cus_1', introOfferUsedAt: new Date(), subscriptionStatus: 'canceled' };
+    const run = async (tax: 'true' | 'false') => {
+      const config = { get: (k: keyof Env) => ({ ...env, STRIPE_AUTOMATIC_TAX: tax })[k] } as unknown as ConfigService<Env, true>;
+      const stripe = { createCheckoutSession: vi.fn().mockResolvedValue({ id: 'cs', url: 'u' }), getPrice: vi.fn(), getCoupon: vi.fn() };
+      const prisma = { salon: { findUnique: vi.fn().mockResolvedValue(salon) } };
+      const service = new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config, {} as NotificationsService);
+      await service.startCheckout('s1', {}, { email: 'o@x.test' });
+      return stripe.createCheckoutSession.mock.calls[0][0] as Record<string, string>;
+    };
+    expect(await run('false')).not.toHaveProperty('automatic_tax[enabled]');
+    expect(await run('true')).toMatchObject({ 'automatic_tax[enabled]': 'true', billing_address_collection: 'required', 'customer_update[address]': 'auto' });
   });
 });

@@ -140,6 +140,11 @@ model Salon {
   /// codes apply only while it is null, so cancelling and re-subscribing does
   /// not restart the $1 months.
   introOfferUsedAt              DateTime? @db.Timestamptz(6)
+  /// When the subscription's discount (intro price or promo) ends, from Stripe.
+  /// Null when it pays full price already or the discount never ends.
+  discountEndsAt                DateTime? @db.Timestamptz(6)
+  /// The "your price is about to change" email went out for that date.
+  priceNoticeSentAt             DateTime? @db.Timestamptz(6)
   /// Bookable without a subscription until then. Businesses that existed
   /// before billing got 30 days; new ones get none.
   billingGraceUntil             DateTime? @db.Timestamptz(6)

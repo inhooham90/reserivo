@@ -1358,7 +1358,7 @@
     "inputLabel": "Mensaje para Mona",
     "placeholder": "Escribe a Mona",
     "send": "Enviar",
-    "disclaimer": "Mona puede equivocarse. Comprueba lo importante en la app.",
+    "disclaimer": "Mona es una asistente de IA y puede equivocarse. Comprueba lo importante en la app.",
     "preparing": "Preparando el cambio…",
     "confirm": {
       "confirm": "Confirmar",

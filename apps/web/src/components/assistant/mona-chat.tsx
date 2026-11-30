@@ -18,6 +18,7 @@ import { MessageText, TypingDots } from "@/components/assistant/mona-message";
 import { ProposalCard, type ProposalAnswer } from "@/components/assistant/proposal-card";
 import { Button } from "@/components/ui/button";
 import { type AssistantRequest, streamAssistant, useAssistantStatus } from "@/lib/assistant";
+import { api } from "@/lib/api";
 import { ghostPillSm, pillButton } from "@/lib/v3";
 
 /** Each has a message under assistant.errors. cap and daily also lock the composer until the limit resets. */
@@ -110,6 +111,8 @@ export function MonaChat({ salonId }: { salonId: string }) {
 
   const newChat = () => {
     inflight.current?.abort();
+    // The old conversation can't be reopened, so it isn't kept. If this fails, the server's own retention removes it later.
+    if (conversationId) void api(`/salons/${salonId}/assistant/conversations/${conversationId}`, { method: "DELETE" }).catch(() => undefined);
     setEntries([]);
     setConversationId(undefined);
     setBusy(false);

@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ASSISTANT_CHAT_TURNS,
   ASSISTANT_DAILY_MESSAGES,
+  ASSISTANT_RETENTION_DAYS,
   type AssistantChatInput,
   type AssistantConfirmInput,
   type AssistantStatus,
@@ -134,6 +135,21 @@ export class AssistantService {
   async status(salonId: string, userId: string): Promise<AssistantStatus> {
     const reason = (await this.unavailable(salonId)) ?? (await this.dailyLimitReached(salonId, userId));
     return { available: reason === null, reason };
+  }
+
+  /** Deletes one of the person's own conversations: what "New chat" does with the one it leaves. */
+  async forget(tenant: TenantContext, userId: string, id: string): Promise<void> {
+    await this.prisma.assistantConversation.deleteMany({ where: { id, salonId: tenant.salonId, userId } });
+  }
+
+  /**
+   * Deletes conversations nobody has written in for ASSISTANT_RETENTION_DAYS.
+   * They hold client details and cannot be reopened from the panel. `now` is a
+   * parameter so a test backdates its own row instead of moving the clock.
+   */
+  async sweepOldConversations(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - ASSISTANT_RETENTION_DAYS * 86_400_000);
+    return (await this.prisma.assistantConversation.deleteMany({ where: { updatedAt: { lt: cutoff } } })).count;
   }
 
   /**

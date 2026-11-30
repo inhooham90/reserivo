@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   type AssistantChatInput,
@@ -32,6 +32,13 @@ export class AssistantController {
   @Get('status')
   status(@Tenant() tenant: TenantContext, @CurrentUser() user: AuthenticatedUser): Promise<AssistantStatus> {
     return this.assistant.status(tenant.salonId, user.id);
+  }
+
+  /** Deletes the caller's own conversation. Someone else's, or an unknown id, is a silent no-op. */
+  @HttpCode(204)
+  @Delete('conversations/:id')
+  forget(@Tenant() tenant: TenantContext, @CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.assistant.forget(tenant, user.id, id);
   }
 
   /**

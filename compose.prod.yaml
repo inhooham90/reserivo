@@ -61,6 +61,8 @@ services:
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_INTRO_COUPON_ID: ${STRIPE_INTRO_COUPON_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Sales tax via Stripe Tax; leave unset until Stripe Tax is switched on in the dashboard.
+      STRIPE_AUTOMATIC_TAX: ${STRIPE_AUTOMATIC_TAX:-}
       # Bot check on booking; pairs with the web build arg NEXT_PUBLIC_TURNSTILE_SITE_KEY.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Mona, the in-app assistant: off until the key is set.

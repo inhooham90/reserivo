@@ -19,6 +19,12 @@ export const ASSISTANT_MESSAGE_MAX = 2000;
 export const ASSISTANT_DAILY_MESSAGES = 100;
 /** Questions in one conversation before she asks for a new one; the whole history is resent every turn. */
 export const ASSISTANT_CHAT_TURNS = 30;
+/**
+ * Days a conversation is kept after its last message. The panel cannot reopen
+ * an old conversation, so keeping one longer serves nobody; the privacy policy
+ * states this number.
+ */
+export const ASSISTANT_RETENTION_DAYS = 30;
 
 export const assistantChatSchema = z.object({
   /** Omit to start a new conversation. */

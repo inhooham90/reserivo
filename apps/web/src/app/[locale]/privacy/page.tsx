@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
+import { ASSISTANT_RETENTION_DAYS } from "@reserivo/shared";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -33,6 +34,11 @@ export default function PrivacyPage() {
         <li>An optional phone number</li>
         <li>Which businesses you work in and your role in each</li>
         <li>IP address and browser details when you sign in or change something, kept as a security and audit record</li>
+        <li>
+          If you manage a business’s subscription: billing details. Card details are entered on Stripe’s pages and go
+          to Stripe; we keep only a customer reference, the subscription’s status and its dates, never a card number
+        </li>
+        <li>What you type to Mona, our AI assistant, and her replies — see “Mona, the AI assistant” below</li>
       </ul>
       <h3>From business clients</h3>
       <ul>
@@ -145,6 +151,48 @@ export default function PrivacyPage() {
         Because nothing here is used for advertising or tracking, there is nothing to opt out of. Blocking these
         cookies will stop sign-in and the language choice from working.
       </p>
+      <p>
+        <strong>Do Not Track.</strong> Some browsers can send a “Do Not Track” or Global Privacy Control signal.
+        Because we do not track you across websites or sell or share personal information, the service works the same
+        way whether or not your browser sends one.
+      </p>
+
+      <h2>Mona, the AI assistant</h2>
+      <p>
+        Business staff can ask Mona, an assistant built into {LEGAL.product}, to look things up and to prepare changes
+        to their business. Mona is powered by artificial intelligence provided by Anthropic.
+      </p>
+      <ul>
+        <li>
+          <strong>What is processed.</strong> The messages a staff member types, and the business information needed
+          to answer them: the schedule, services, hours, team, and client records. A client’s email address and phone
+          number are included only when the staff member asking is a manager, who can already see them.
+        </li>
+        <li>
+          <strong>Who processes it.</strong> That information is sent to Anthropic to generate the reply. Anthropic
+          acts as our service provider: under its terms for business customers it may use the information only to
+          provide the service to us, not to train its models, and it may keep it for a limited period for safety and
+          abuse monitoring.
+        </li>
+        <li>
+          <strong>How long we keep it.</strong> A conversation is private to the staff member who had it. It is deleted
+          when they start a new chat, and otherwise {ASSISTANT_RETENTION_DAYS} days after its last message.
+        </li>
+        <li>
+          <strong>No automated decisions.</strong> Mona changes nothing by herself. Every change she prepares is shown
+          to the staff member and made only when they confirm it.
+        </li>
+      </ul>
+      <p>Clients of a business do not talk to Mona, and she never contacts them.</p>
+
+      <h2>Calendar subscriptions</h2>
+      <p>
+        You can subscribe to your appointments from a calendar app such as Google Calendar, Apple Calendar or Outlook,
+        using a private link you create in {LEGAL.product}. When you add that link to a calendar app, its provider
+        fetches your appointments from us and holds a copy under its own privacy policy. For business staff the
+        entries carry a client’s name and the service only, never contact details, notes or prices. You can turn a
+        link off at any time, and resetting your password turns off all of them.
+      </p>
 
       <h2>Why we use it</h2>
       <ul>
@@ -186,7 +234,8 @@ export default function PrivacyPage() {
       <p>
         Account and booking records are kept while the business uses {LEGAL.product}, and afterwards only for as long as
         we need them for legal, tax or accounting reasons. Security and audit records are kept so we can investigate
-        problems after the fact.
+        problems after the fact. Conversations with Mona are kept for at most {ASSISTANT_RETENTION_DAYS} days, as
+        described above.
       </p>
 
       <h2>Your choices</h2>

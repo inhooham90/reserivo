@@ -79,6 +79,12 @@ export type NotificationEvent =
       data: { businessName: string; link: string };
     }
   | {
+      /** A week before a business's discounted price ends: the new price, the date, how to cancel. */
+      type: 'billing.price_change';
+      to: Recipient;
+      data: { businessName: string; endsAt: string; timezone: string; priceCents: number; link: string };
+    }
+  | {
       type: 'message.received';
       to: Recipient;
       data: {

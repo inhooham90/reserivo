@@ -15,13 +15,15 @@ export const LEGAL = {
   legalName: 'Akkija',
   address: '500 7th Ave, 8th Floor, New York, NY 10018',
   supportEmail: 'team@morrri.com',
-  jurisdiction: 'the State of New York, United States',
+  jurisdiction: 'the State of New Jersey, United States',
   /** Shown at the top of both documents; bump when the text changes. */
-  lastUpdated: '26 September 2026',
+  lastUpdated: '30 November 2026',
   /** Named in the privacy policy, because a reader is entitled to know. */
   processors: [
     { name: 'Resend', purpose: 'sending email' },
     { name: 'Twilio', purpose: 'sending text messages' },
+    { name: 'Stripe', purpose: 'taking subscription payments from businesses' },
+    { name: 'Anthropic', purpose: 'the AI behind Mona, our assistant for business staff' },
   ],
 } as const;
 

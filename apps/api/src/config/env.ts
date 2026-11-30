@@ -57,6 +57,14 @@ const envSchema = z.object({
   STRIPE_INTRO_COUPON_ID: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   /**
+   * Sales tax through Stripe Tax. Leave unset until Stripe Tax is switched on
+   * in the dashboard and the company is registered in each state where it must
+   * collect (none yet; see deploy/HEROKU.md → Sales tax): with this on and Stripe Tax off, every
+   * checkout fails. 'true' makes checkout collect a billing address and add
+   * the tax Stripe calculates.
+   */
+  STRIPE_AUTOMATIC_TAX: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).default('false')),
+  /**
    * Cloudflare Turnstile, the bot check on online booking. Unset → no check
    * (development and tests). Set it together with the web build's
    * NEXT_PUBLIC_TURNSTILE_SITE_KEY, or every online booking is refused.

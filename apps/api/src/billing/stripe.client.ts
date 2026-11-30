@@ -14,6 +14,19 @@ export interface StripeSubscription {
   current_period_end?: number;
   /** …newer ones on each item. Both are read. */
   items?: { data?: { current_period_end?: number }[] };
+  /** The discount in force, if any: older API versions… */
+  discount?: { end?: number | null } | null;
+  /** …and newer ones, expanded on request. `end` is null for a discount that never ends. */
+  discounts?: (string | { end?: number | null })[];
+}
+
+/** When the subscription's discount ends, or null when there is none or it never ends. */
+export function discountEnd(sub: StripeSubscription): Date | null {
+  const ends = [sub.discount, ...(sub.discounts ?? [])]
+    .map((d) => (d && typeof d === 'object' ? d.end : null))
+    .filter((end): end is number => typeof end === 'number');
+  // With several discounts, the price first rises when the earliest one ends.
+  return ends.length ? new Date(Math.min(...ends) * 1000) : null;
 }
 
 export interface StripePrice {
@@ -76,8 +89,17 @@ export class StripeClient {
     return this.request('GET', `/v1/coupons/${encodeURIComponent(id)}`);
   }
 
-  getSubscription(id: string): Promise<StripeSubscription> {
-    return this.request('GET', `/v1/subscriptions/${encodeURIComponent(id)}`);
+  async getSubscription(id: string): Promise<StripeSubscription> {
+    const path = `/v1/subscriptions/${encodeURIComponent(id)}`;
+    try {
+      // Expanded so a discount's end date comes back, not only its id.
+      return await this.request('GET', path, { 'expand[]': 'discounts' });
+    } catch (err) {
+      // A restricted key without access to discounts must not stop the
+      // subscription itself from syncing; only the price-change email is lost.
+      if (!(err instanceof StripeRequestError)) throw err;
+      return this.request('GET', path);
+    }
   }
 
   private async request<T>(method: 'GET' | 'POST', path: string, params?: Record<string, string>): Promise<T> {

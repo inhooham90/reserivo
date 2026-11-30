@@ -167,6 +167,22 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         html: wrap("You're approved", lines, cta),
       };
     }
+    case 'billing.price_change': {
+      const d = event.data;
+      const date = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: d.timezone }).format(new Date(d.endsAt));
+      const price = `$${(d.priceCents / 100).toFixed(2)}`;
+      const lines = [
+        `Hi ${event.to.name},`,
+        `The discounted price on ${d.businessName}'s Morrri subscription ends on ${date}. From the next renewal after that, the subscription is ${price} a month (plus any sales tax), charged to the card on file, until you cancel.`,
+        'You don’t need to do anything to continue. To cancel before the price changes, or to update your card, open Billing in your business settings and choose Manage billing. If you cancel, the subscription runs to the end of the period already paid for.',
+      ];
+      const cta = { label: 'Open Billing', href: d.link };
+      return {
+        subject: `Your Morrri price changes on ${date}`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap('Your price is about to change', lines, cta),
+      };
+    }
     case 'message.received': {
       const d = event.data;
       // Deliberately no message body: the email is a nudge, the conversation lives in the app.
