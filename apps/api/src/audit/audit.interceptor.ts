@@ -12,6 +12,12 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * persisting, and impersonation writes its own labelled row instead.
  */
 const SKIP_PREFIXES = ['/auth/', '/admin/impersonate/', '/billing/webhook'];
+/**
+ * Talking to Mona changes nothing, and the body is someone's private question.
+ * When her tools start making changes, each change is recorded by the service
+ * that makes it, attributed to the person, not by this interceptor.
+ */
+const SKIP_PATTERNS = [/^\/salons\/[^/]+\/assistant\/chat$/];
 
 type AuditedRequest = Request & { user?: AuthenticatedUser; tenant?: TenantContext };
 
@@ -26,7 +32,11 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = context.switchToHttp().getRequest<AuditedRequest>();
-    if (!MUTATING.has(req.method) || SKIP_PREFIXES.some((p) => req.path.startsWith(p))) {
+    if (
+      !MUTATING.has(req.method) ||
+      SKIP_PREFIXES.some((p) => req.path.startsWith(p)) ||
+      SKIP_PATTERNS.some((p) => p.test(req.path))
+    ) {
       return next.handle();
     }
 

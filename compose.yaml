@@ -80,6 +80,10 @@ services:
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_INTRO_COUPON_ID: ${STRIPE_INTRO_COUPON_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Mona, the in-app assistant: unset locally and the chat button is hidden.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MONA_ENABLED: ${MONA_ENABLED:-}
+      MONA_MONTHLY_CAP_USD: ${MONA_MONTHLY_CAP_USD:-}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me}
       # Bind mounts from Windows deliver no inotify events; tsc must poll.

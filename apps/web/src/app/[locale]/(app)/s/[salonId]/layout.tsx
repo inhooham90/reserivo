@@ -6,6 +6,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
+import { MonaChat } from "@/components/assistant/mona-chat";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { writeCurrentSalon } from "@/lib/current-salon";
@@ -111,6 +112,7 @@ export default function SalonLayout({ children, modal }: { children: ReactNode; 
         {children}
       </div>
       {modal}
+      <MonaChat salonId={salonId} />
     </SalonContext.Provider>
   );
 }

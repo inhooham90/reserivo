@@ -178,6 +178,20 @@ Off until both keys are set. In the Cloudflare dashboard → Turnstile → Add w
 
 Set the secret and ship the web build with the site key in the same release. A secret without a site key in the page refuses every online booking ("complete the check"); a site key without the secret is harmless but checks nothing. If Cloudflare itself is unreachable, the API logs it and lets bookings through.
 
+### Mona, the in-app assistant (optional)
+
+Off until the key is set: the "Ask Mona" button stays hidden and nothing is called. Create a key in the Claude Console (console.anthropic.com → API keys), ideally in a workspace with its own spend limit, then:
+
+```powershell
+heroku config:set -a reserivo-api ANTHROPIC_API_KEY=sk-ant-...
+# Optional: what one business may spend per calendar month (UTC), in dollars. Default 20.
+heroku config:set -a reserivo-api MONA_MONTHLY_CAP_USD=20
+```
+
+Setting a config var restarts the dyno; no rebuild is needed, since the web page asks the API whether Mona is on. **Kill switch:** `heroku config:set -a reserivo-api MONA_ENABLED=false` hides her everywhere without removing the key; `true` (or unsetting it) brings her back. Spend per business per month is in the `assistant_usage` table (`costMicros` is micro-dollars).
+
+After setting the key, ask her one question and watch `heroku logs --tail -a reserivo-api`. A wrong or revoked key shows as "Something went wrong" in the panel and an `AuthenticationError` in the log, while her status still reports available. The tests run against a stub, so that first question is also the first check that the live API accepts her request.
+
 ## 3. Configure the web app
 
 ```powershell

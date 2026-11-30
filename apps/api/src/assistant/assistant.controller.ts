@@ -1,0 +1,66 @@
+import { Body, Controller, Get, Post, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { type AssistantChatInput, type AssistantStatus, type AssistantStreamEvent, assistantChatSchema } from '@reserivo/shared';
+import type { Response } from 'express';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { SalonRoles, Tenant } from '../tenancy/salon-roles.decorator.js';
+import type { TenantContext } from '../tenancy/tenant.types.js';
+import { AssistantService } from './assistant.service.js';
+
+/** Heroku's router closes a connection that is silent for 55 s; a tool round can take a while. */
+const KEEPALIVE_MS = 20_000;
+
+/**
+ * Mona, for anyone on the team. Each person's conversations are their own, and
+ * her tools see what that person could see in the app; see assistant.tools.ts.
+ */
+@Controller('salons/:salonId/assistant')
+@SalonRoles()
+export class AssistantController {
+  constructor(private readonly assistant: AssistantService) {}
+
+  @Get('status')
+  status(@Tenant() tenant: TenantContext): Promise<AssistantStatus> {
+    return this.assistant.status(tenant.salonId);
+  }
+
+  /**
+   * Sends one message and streams the reply as Server-Sent Events
+   * (`AssistantStreamEvent`, one JSON object per `data:` line). A POST rather
+   * than EventSource for the same reason as /me/events: the access token is
+   * sent as a header, and the message is a body.
+   */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('chat')
+  async chat(
+    @Tenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(assistantChatSchema)) body: AssistantChatInput,
+    @Res() res: Response,
+  ): Promise<void> {
+    // Fails as a normal 404 while that is still possible.
+    const turn = await this.assistant.open(tenant, user, body);
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    const abort = new AbortController();
+    res.on('close', () => abort.abort());
+    const keepalive = setInterval(() => res.write(': keepalive\n\n'), KEEPALIVE_MS);
+    const emit = (event: AssistantStreamEvent) => {
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+
+    try {
+      await this.assistant.respond(turn, emit, abort.signal);
+    } finally {
+      clearInterval(keepalive);
+      if (!res.writableEnded) res.end();
+    }
+  }
+}

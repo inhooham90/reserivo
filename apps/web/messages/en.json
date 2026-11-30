@@ -1320,5 +1320,42 @@
     "doneTitle": "You’re booked",
     "summary": "{service} with {designer} at {salon}",
     "account": "To see or cancel your bookings in one place, <link>sign in or create an account</link> with the same email."
+  },
+  "assistant": {
+    "open": "Ask Mona",
+    "title": "Mona",
+    "subtitle": "Ask about your schedule, clients and services",
+    "close": "Close",
+    "newChat": "New chat",
+    "welcomeTitle": "Hi, I'm Mona.",
+    "welcomeBody": "I can look things up for you: who's booked, a client's history, open times, your hours. I can't make changes yet.",
+    "suggestions": {
+      "today": "Who's booked today?",
+      "openTomorrow": "What times are open tomorrow afternoon?",
+      "hours": "What are our opening hours this week?"
+    },
+    "thinking": "Thinking…",
+    "tools": {
+      "get_schedule": "Checking the schedule…",
+      "find_clients": "Looking up clients…",
+      "get_client": "Reading a client record…",
+      "list_team": "Checking the team…",
+      "list_services": "Checking services…",
+      "get_business": "Checking business details…",
+      "get_team_member_hours": "Checking working hours…",
+      "find_open_times": "Finding open times…"
+    },
+    "errors": {
+      "off": "Mona isn't available right now.",
+      "cap": "Mona has reached this month's limit for your business. She'll be back next month.",
+      "declined": "Mona can't help with that one. Try asking another way.",
+      "failed": "Something went wrong. Try again."
+    },
+    "logLabel": "Conversation with Mona",
+    "you": "You",
+    "inputLabel": "Message Mona",
+    "placeholder": "Ask about your schedule, clients or services",
+    "send": "Send",
+    "disclaimer": "Mona can make mistakes. Check anything important in the app."
   }
 }

@@ -7,5 +7,6 @@ import { AvailabilityService } from './availability.service.js';
   imports: [MembersModule],
   controllers: [AvailabilityController],
   providers: [AvailabilityService],
+  exports: [AvailabilityService],
 })
 export class AvailabilityModule {}

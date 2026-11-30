@@ -1320,5 +1320,42 @@
     "doneTitle": "예약이 완료되었습니다",
     "summary": "{salon} · {designer} · {service}",
     "account": "예약을 한곳에서 보고 취소하려면 같은 이메일로 <link>로그인하거나 계정을 만드세요</link>."
+  },
+  "assistant": {
+    "open": "Mona에게 묻기",
+    "title": "Mona",
+    "subtitle": "일정, 고객, 서비스에 대해 물어보세요",
+    "close": "닫기",
+    "newChat": "새 대화",
+    "welcomeTitle": "안녕하세요, Mona예요.",
+    "welcomeBody": "예약 현황, 고객 이력, 빈 시간, 영업시간을 찾아드릴 수 있어요. 아직 변경은 할 수 없어요.",
+    "suggestions": {
+      "today": "오늘 예약한 사람은 누구예요?",
+      "openTomorrow": "내일 오후에 비어 있는 시간은 언제예요?",
+      "hours": "이번 주 영업시간이 어떻게 돼요?"
+    },
+    "thinking": "생각하는 중…",
+    "tools": {
+      "get_schedule": "일정을 확인하는 중…",
+      "find_clients": "고객을 찾는 중…",
+      "get_client": "고객 기록을 보는 중…",
+      "list_team": "팀을 확인하는 중…",
+      "list_services": "서비스를 확인하는 중…",
+      "get_business": "비즈니스 정보를 확인하는 중…",
+      "get_team_member_hours": "근무 시간을 확인하는 중…",
+      "find_open_times": "빈 시간을 찾는 중…"
+    },
+    "errors": {
+      "off": "지금은 Mona를 사용할 수 없어요.",
+      "cap": "이번 달 비즈니스 사용 한도에 도달했어요. 다음 달에 다시 사용할 수 있어요.",
+      "declined": "Mona가 도와드릴 수 없는 요청이에요. 다르게 물어봐 주세요.",
+      "failed": "문제가 발생했어요. 다시 시도해 주세요."
+    },
+    "logLabel": "Mona와의 대화",
+    "you": "나",
+    "inputLabel": "Mona에게 메시지 보내기",
+    "placeholder": "일정, 고객, 서비스에 대해 물어보세요",
+    "send": "보내기",
+    "disclaimer": "Mona도 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요."
   }
 }

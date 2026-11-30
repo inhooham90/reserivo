@@ -63,6 +63,10 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Bot check on booking; pairs with the web build arg NEXT_PUBLIC_TURNSTILE_SITE_KEY.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Mona, the in-app assistant: off until the key is set.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MONA_ENABLED: ${MONA_ENABLED:-}
+      MONA_MONTHLY_CAP_USD: ${MONA_MONTHLY_CAP_USD:-}
     depends_on:
       postgres:
         condition: service_healthy

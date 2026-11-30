@@ -62,6 +62,16 @@ const envSchema = z.object({
    * NEXT_PUBLIC_TURNSTILE_SITE_KEY, or every online booking is refused.
    */
   TURNSTILE_SECRET_KEY: optionalString,
+  /**
+   * Mona, the in-app assistant. Unset ANTHROPIC_API_KEY → she is off and the
+   * chat button is not shown (development and tests). MONA_ENABLED=false is
+   * the kill switch that turns her off without removing the key.
+   * MONA_MONTHLY_CAP_USD is what one business may spend on her per calendar
+   * month (UTC); past it she declines until the month turns over.
+   */
+  ANTHROPIC_API_KEY: optionalString,
+  MONA_ENABLED: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).default('true')),
+  MONA_MONTHLY_CAP_USD: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().positive().default(20)),
   EMAIL_FROM: z.string().default('Morrri <onboarding@resend.dev>'),
   /**
    * Comma-separated emails that always hold site admin. Applied on boot to

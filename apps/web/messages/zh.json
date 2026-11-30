@@ -1320,5 +1320,42 @@
     "doneTitle": "预约成功",
     "summary": "{salon} · {designer} · {service}",
     "account": "要在一处查看或取消预约，请使用同一邮箱<link>登录或创建账户</link>。"
+  },
+  "assistant": {
+    "open": "问问 Mona",
+    "title": "Mona",
+    "subtitle": "询问日程、客户和服务",
+    "close": "关闭",
+    "newChat": "新对话",
+    "welcomeTitle": "你好，我是 Mona。",
+    "welcomeBody": "我可以帮你查询：谁有预约、客户的历史记录、空闲时间、营业时间。目前我还不能修改任何内容。",
+    "suggestions": {
+      "today": "今天有谁预约？",
+      "openTomorrow": "明天下午哪些时间有空？",
+      "hours": "本周的营业时间是什么？"
+    },
+    "thinking": "思考中…",
+    "tools": {
+      "get_schedule": "正在查看日程…",
+      "find_clients": "正在查找客户…",
+      "get_client": "正在查看客户记录…",
+      "list_team": "正在查看团队…",
+      "list_services": "正在查看服务…",
+      "get_business": "正在查看商家信息…",
+      "get_team_member_hours": "正在查看工作时间…",
+      "find_open_times": "正在查找空闲时间…"
+    },
+    "errors": {
+      "off": "Mona 目前无法使用。",
+      "cap": "你的商家本月已达到 Mona 的使用上限，下个月即可恢复。",
+      "declined": "Mona 无法处理这个请求。请换一种方式提问。",
+      "failed": "出了点问题，请重试。"
+    },
+    "logLabel": "与 Mona 的对话",
+    "you": "你",
+    "inputLabel": "给 Mona 发消息",
+    "placeholder": "询问日程、客户或服务",
+    "send": "发送",
+    "disclaimer": "Mona 可能会出错。重要信息请在应用中核实。"
   }
 }

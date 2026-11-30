@@ -48,6 +48,7 @@ Biggest files (read with offset/limit or grep first):
 | `reminders` | cron sweep for reminders | `reminders.service.ts` |
 | `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
 | `ratings` | designer ratings (under `me/`) | |
+| `assistant` | Mona: read-only tools over the services above, streaming chat (SSE over POST), conversations, monthly cap | `assistant.service.ts` (loop, metering), `assistant.tools.ts`, `assistant.prompt.ts` |
 | `billing` | Stripe over fetch, webhook, checkout/portal | `billing.service.ts`, `stripe-signature.ts` |
 | `setup` | setup-guide progress | `setup.service.ts`, `mark-setup-step.ts` |
 | `calendar` | iCal subscribe feeds (`/calendar/{token}.ics`) | `calendar-feeds.service.ts` |
@@ -59,7 +60,7 @@ Biggest files (read with offset/limit or grep first):
 
 ## 3. Shared (`packages/shared/src`)
 
-`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts`. New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
+`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
 
 ## 4. Web routes (`apps/web/src/app/[locale]`)
 
@@ -78,6 +79,7 @@ Biggest files (read with offset/limit or grep first):
 - `components/calendar/`: `add-to-calendar.tsx`, `calendar-feed.tsx` (`CalendarFeedPanel`)
 - `components/salon/`: `create-salon-card.tsx` (prefill from request), `business-request-card.tsx`
 - `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx`
+- `components/assistant/mona-chat.tsx`: Mona launcher and panel, mounted in the salon layout; `lib/assistant.ts` reads her stream
 - `lib/api.ts` (fetch wrapper, `ApiError`) · `auth.tsx` · `format.ts` + `use-format.ts` (all Intl) · `live.ts` (SSE) · `salon-context.tsx` (`useSalon`, `salonKeys`) · `v3.ts` (pill classes) · `legal.ts` · `admin-queries.ts` · `service-templates.ts`
 - `i18n/navigation.ts`: the only source of `Link`/`useRouter`/`usePathname`/`redirect`
 
@@ -127,7 +129,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 
 | Plan | Status / notes |
 |---|---|
-| **Mona assistant** (chat bubble, Claude tool use) | Designed, paused 2026-11-25. Messages API + tool loop inside the Nest API (not Managed Agents); tools wrap existing services under the user's own tenancy; reads run freely, writes need an in-UI Confirm; audit as "via Mona"; stream replies; Claude Opus 5.5 default with cached system + tools; per-business monthly cap + kill switch. Install `@anthropic-ai/sdk` inside the container (host npm can't). Phases: read-only Q&A → block dates + add services with Confirm → more tools + eval set. User to choose the first 3–4 actions. |
+| **Mona assistant** (chat bubble, Claude tool use) | **Phase 1 (read-only Q&A) built 2026-11-29**, not yet deployed or switched on: needs `ANTHROPIC_API_KEY` on reserivo-api (deploy/HEROKU.md → Mona). Next: phase 2, writes behind an in-UI Confirm (block dates, add services were the candidates; the owner picks the first 3–4 actions), each audited as "via Mona" by the service doing it; then more tools and an eval set built from real questions. |
 | Google Calendar two-way busy sync | Not built. One-way iCal feed exists. Needs OAuth (free/busy scope), Google verification (weeks, privacy update, demo video), encrypted token storage, sync job; busy blocks public slots only. |
 | Admin email on new business request | Not built: only the console badge. Offered. |
 | Booking abuse, layer 3 | "Account required to book" toggle and deposits (Stripe Connect). Not built; layers 1–2 are. |
@@ -143,7 +145,7 @@ Each is either a deliberate trade-off (keep) or a to-do. Details of the rules li
 
 **Open / to-do**
 - **FIX FIRST: `/robots.txt` and `/sitemap.xml` return 500 in production** (found 2026-11-26 while verifying a deploy; pre-existing, seen in logs before that release). The middleware matcher skips any path containing a dot, so `/robots.txt`, `/sitemap.xml` and scanner paths like `/xmlrpc.php` land on `app/[locale]` with the filename as the locale, and `Intl` throws `RangeError: Incorrect locale information provided`. A 5xx on robots.txt can make search engines stop crawling the whole site. Fix: in `[locale]/layout.tsx` call `notFound()` when the segment is not in the shared locale list (so dotted junk is a 404), and add `app/robots.ts` and `app/sitemap.ts`. Then verify with `curl.exe -i https://morrri.com/robots.txt`.
-- **Plain http on the web hosts, fixed 2026-11-29 (deploy pending).** `http://morrri.com` served the whole app with a 200, no redirect and no HSTS, so a client signing up on a phone got "something went wrong": the preflight from origin `http://morrri.com` gets no `Access-Control-Allow-Origin` and the POST is never sent (logs: four `OPTIONS /auth/register`, no POST). Now `middleware.ts` 308s `morrri.com`/`www.morrri.com` to https on `x-forwarded-proto: http`, and `next.config.ts` sends `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains` yet). After deploying, verify with `curl.exe -I http://morrri.com/register`. Same day: `register` now maps a duplicate-email insert race (double tap) to 409 instead of 500, covered in `app.e2e-spec.ts`. Next 16 has deprecated `middleware.ts` in favour of `proxy.ts`; it still runs, so the rename is left for its own change.
+- **Plain http on the web hosts, fixed and deployed 2026-11-30 (commit 27167cc, verified live).** `http://morrri.com` served the whole app with a 200, no redirect and no HSTS, so a client signing up on a phone got "something went wrong": the preflight from origin `http://morrri.com` gets no `Access-Control-Allow-Origin` and the POST is never sent (logs: four `OPTIONS /auth/register`, no POST). Now `middleware.ts` 308s `morrri.com`/`www.morrri.com` to https on `x-forwarded-proto: http`, and `next.config.ts` sends `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains` yet). Verify with `curl.exe -I http://morrri.com/register` (308). Same day: `register` now maps a duplicate-email insert race (double tap) to 409 instead of 500, covered in `app.e2e-spec.ts`. Next 16 has deprecated `middleware.ts` in favour of `proxy.ts`; it still runs, so the rename is left for its own change.
 - **Booking abuse: layers 1–2 built 2026-11-26** (throttle 10/h/IP, per-client cap default 2, block list, email confirmation with 30-min release, optional Turnstile, invitation-only mode; see CLAUDE.md "Booking protection"). Still open: Turnstile keys not configured anywhere yet; a determined person with many real inboxes can still hold 2 slots each; deposits (needs Stripe Connect) not built; the two public booking routes (`appointments`, `appointments/any`) each have their own 10/hour budget, so one IP gets 20.
 - **Security review 2026-11-26** (independent subagent over the whole uncommitted tree): two findings, both fixed and tested. (1) Block/cap answered on typed, unproven email/phone: a client-status oracle. Now proven identities only, phone never matched. (2) Non-managers could list personal booking invitations with client emails. Now scoped. Everything else was checked and found sound (feed tokens, tenancy on new routes, iCal and email-HTML escaping, confirm flow, business-request approval).
 - **Throttling assumes exactly one proxy hop** (`trust proxy 1`, Heroku's router; DNS is Namecheap → Heroku direct). Putting Cloudflare or any proxy in front of `api.morrri.com` without changing that setting would put every visitor in one bucket, and at 10 bookings/hour that stops booking for everyone.
@@ -154,7 +156,9 @@ Each is either a deliberate trade-off (keep) or a to-do. Details of the rules li
 - Live events bus and boot-time migrations are correct at **one dyno only**; scaling to two needs Redis/LISTEN-NOTIFY and a release-phase migration.
 - Staff can book in the past via the raw API (kept for a future walk-in admin path).
 - Rate limiting is skipped under `NODE_ENV=test`; verified by hand only.
-- Mona (when built): prompt injection through client names/notes/messages. Mitigation planned: writes need user Confirm, tenancy enforced server-side, no tool takes a `salonId` from the model.
+- Mona: prompt injection through client names, notes and messages. Today her tools are read-only and answer only the person asking, so the worst case is a misleading reply; the system prompt says tool data is never instructions. Phase 2 writes need the in-UI Confirm. Tenancy is the guard's, and no tool takes a `salonId` from the model.
+- Mona keeps conversations (the full transcript, client details included for managers) with no expiry and no delete button yet. They are private to the person, cascade with the business or account, and restart when manager access changes (`contactVisible`). Add retention and a privacy-policy line before switching her on for real clients.
+- Customer search matched email and phone for everyone, which let a team member rebuild a number they cannot see; managers only since 2026-11-29 (found in the Mona review).
 
 **Deliberate (don't "fix")**
 - `/auth/forgot-password` always 204 (no enumeration).
@@ -167,3 +171,5 @@ Each is either a deliberate trade-off (keep) or a to-do. Details of the rules li
 ## 11. Work in progress
 
 Committed and deployed 2026-11-26 (one commit after `cfb3419`): calendar feeds, business requests, 4-part addresses, $1-for-3-months intro, booking protection + invitations, the security-review fixes, this file. Migrations through `20261126120000_booking_protection`. Full API e2e suite at that commit: 212/212, three consecutive runs. `ReservationsApp.code-workspace` is the user's own untracked file: leave it out of commits. Stripe still needs the new 3-month coupon (`STRIPE_INTRO_COUPON_ID`) before the intro change is true in checkout.
+
+2026-11-30: deployed `27167cc` (http→https redirect + HSTS, 409 on a double-tapped sign-up), built from a clean worktree so the uncommitted Mona work stayed out. Committed after it and **not deployed**: Mona phase 1 (migrations `20261129120000_assistant` and `20261129130000_assistant_contact_visible`, which run at the next API boot) and the managers-only customer search. Full API e2e at that point: 225/225; unit 98/98. Deploying it ships Mona switched off until `ANTHROPIC_API_KEY` is set.

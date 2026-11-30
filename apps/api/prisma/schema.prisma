@@ -49,6 +49,7 @@ model User {
   businessRequests        BusinessRequest[] @relation("BusinessRequester")
   businessRequestsDecided BusinessRequest[] @relation("BusinessRequestDecider")
   bookingInvitesCreated   BookingInvite[]
+  assistantConversations  AssistantConversation[]
 
   @@map("users")
 }
@@ -160,6 +161,8 @@ model Salon {
   @@map("salons")
   designerRatings DesignerRating[]
   emailCampaigns  EmailCampaign[]
+  assistantConversations AssistantConversation[]
+  assistantUsage         AssistantUsage[]
 }
 
 /// The shop's opening hours. Shared by every manager; designers' personal
@@ -812,4 +815,46 @@ model BookingInvite {
 
   @@index([salonId, createdAt])
   @@map("booking_invites")
+}
+
+// ---------- Mona (in-app assistant) ----------
+
+/// One chat between a team member and Mona, scoped to one business. `messages`
+/// is the Messages API history exactly as sent and received, thinking blocks
+/// included: the model requires them back unchanged, so they are never edited.
+/// Private to the person who started it; never shown to anyone else.
+model AssistantConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  salonId   String   @db.Uuid
+  userId    String   @db.Uuid
+  messages  Json     @default("[]")
+  /// Whether the person could see client email and phone when it began. Tool
+  /// results are replayed every turn, so a conversation is not continued once
+  /// that changes; see AssistantService.load.
+  contactVisible Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, userId, updatedAt])
+  @@map("assistant_conversations")
+}
+
+/// Token use and its cost per business per calendar month (UTC), so one
+/// business cannot run up an unbounded bill. Cost is in micro-dollars.
+model AssistantUsage {
+  salonId          String @db.Uuid
+  month            String
+  inputTokens      Int    @default(0)
+  outputTokens     Int    @default(0)
+  cacheReadTokens  Int    @default(0)
+  cacheWriteTokens Int    @default(0)
+  costMicros       BigInt @default(0)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@id([salonId, month])
+  @@map("assistant_usage")
 }

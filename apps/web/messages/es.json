@@ -1320,5 +1320,42 @@
     "doneTitle": "Tienes tu reserva",
     "summary": "{service} con {designer} en {salon}",
     "account": "Para ver o cancelar tus reservas en un solo lugar, <link>inicia sesión o crea una cuenta</link> con el mismo correo."
+  },
+  "assistant": {
+    "open": "Pregúntale a Mona",
+    "title": "Mona",
+    "subtitle": "Pregunta por tu agenda, tus clientes y tus servicios",
+    "close": "Cerrar",
+    "newChat": "Nueva conversación",
+    "welcomeTitle": "Hola, soy Mona.",
+    "welcomeBody": "Puedo buscar información por ti: quién tiene cita, el historial de un cliente, horas libres, tu horario. Todavía no puedo hacer cambios.",
+    "suggestions": {
+      "today": "¿Quién tiene cita hoy?",
+      "openTomorrow": "¿Qué horas quedan libres mañana por la tarde?",
+      "hours": "¿Cuál es nuestro horario esta semana?"
+    },
+    "thinking": "Pensando…",
+    "tools": {
+      "get_schedule": "Revisando la agenda…",
+      "find_clients": "Buscando clientes…",
+      "get_client": "Leyendo la ficha del cliente…",
+      "list_team": "Revisando el equipo…",
+      "list_services": "Revisando los servicios…",
+      "get_business": "Revisando los datos del negocio…",
+      "get_team_member_hours": "Revisando el horario de trabajo…",
+      "find_open_times": "Buscando horas libres…"
+    },
+    "errors": {
+      "off": "Mona no está disponible en este momento.",
+      "cap": "Tu negocio alcanzó el límite de Mona de este mes. Volverá el mes que viene.",
+      "declined": "Mona no puede ayudar con eso. Prueba a preguntarlo de otra forma.",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "logLabel": "Conversación con Mona",
+    "you": "Tú",
+    "inputLabel": "Mensaje para Mona",
+    "placeholder": "Pregunta por tu agenda, clientes o servicios",
+    "send": "Enviar",
+    "disclaimer": "Mona puede equivocarse. Comprueba lo importante en la app."
   }
 }

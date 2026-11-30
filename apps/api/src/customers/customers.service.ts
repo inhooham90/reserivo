@@ -66,16 +66,21 @@ export class CustomersService {
 
   async search(tenant: TenantContext, query: CustomersQuery): Promise<Customer[]> {
     const q = query.q?.trim();
+    const manager = isManager(tenant);
     const rows = await this.prisma.customer.findMany({
       where: {
         salonId: tenant.salonId,
         ...(query.tag ? { tags: { has: query.tag } } : {}),
         ...(q
           ? {
+              // Only someone who can read email and phone may search by them:
+              // otherwise a list that narrows as digits are typed would spell
+              // out a number the person is not allowed to see.
               OR: [
                 { name: { contains: q, mode: 'insensitive' } },
-                { email: { contains: q, mode: 'insensitive' } },
-                { phone: { contains: q } },
+                ...(manager
+                  ? [{ email: { contains: q, mode: 'insensitive' as const } }, { phone: { contains: q } }]
+                  : []),
               ],
             }
           : {}),
@@ -83,7 +88,7 @@ export class CustomersService {
       orderBy: { name: 'asc' },
       take: query.limit,
     });
-    return rows.map((r) => this.toCustomer(r, isManager(tenant)));
+    return rows.map((r) => this.toCustomer(r, manager));
   }
 
   /** The record plus the relationship: visit stats and history. Designers see names, not contact fields. */

@@ -11,6 +11,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { AdminModule } from './admin/admin.module.js';
 import { AppointmentsModule } from './appointments/appointments.module.js';
 import { AvailabilityModule } from './availability/availability.module.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 import { BookingInvitesModule } from './booking-invites/booking-invites.module.js';
 import { BusinessRequestsModule } from './business-requests/business-requests.module.js';
 import { CalendarModule } from './calendar/calendar.module.js';
@@ -62,6 +63,7 @@ import { ServicesModule } from './services/services.module.js';
     CalendarModule,
     BusinessRequestsModule,
     BookingInvitesModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [

@@ -16,5 +16,6 @@ import { PendingBookingsScheduler } from './pending-bookings.scheduler.js';
   imports: [CustomersModule, BillingModule],
   controllers: [PublicBookingController, BookingConfirmController, MyAppointmentsController, StaffAppointmentsController],
   providers: [AppointmentsService, SlotsService, BookingGuard, PendingBookingsScheduler],
+  exports: [AppointmentsService],
 })
 export class AppointmentsModule {}
