@@ -2,6 +2,7 @@
 
 import {
   type AssistantChatInput,
+  type AssistantConfirmInput,
   type AssistantStatus,
   type AssistantStreamEvent,
   assistantStreamEventSchema,
@@ -19,21 +20,24 @@ export function useAssistantStatus(salonId: string) {
   });
 }
 
+export type AssistantRequest = { route: "chat"; body: AssistantChatInput } | { route: "confirm"; body: AssistantConfirmInput };
+
 /**
- * Sends one message to Mona and calls `onEvent` for each event of the reply
- * as it streams in. fetch rather than EventSource, as in live.ts: the access
- * token has to travel as a header, and this is a POST with a body. A 401
- * refreshes the token and retries once; any other HTTP failure throws
- * ApiError before a single event arrives.
+ * Sends one message to Mona, or the person's answer to a change she proposed,
+ * and calls `onEvent` for each event of what follows as it streams in. fetch
+ * rather than EventSource, as in live.ts: the access token has to travel as a
+ * header, and this is a POST with a body. A 401 refreshes the token and
+ * retries once; any other HTTP failure throws ApiError before a single event
+ * arrives.
  */
-export async function sendToAssistant(
+export async function streamAssistant(
   salonId: string,
-  body: AssistantChatInput,
+  { route, body }: AssistantRequest,
   onEvent: (event: AssistantStreamEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const post = () =>
-    fetch(`${API_URL}/salons/${salonId}/assistant/chat`, {
+    fetch(`${API_URL}/salons/${salonId}/assistant/${route}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

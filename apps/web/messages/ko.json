@@ -1328,11 +1328,11 @@
     "close": "닫기",
     "newChat": "새 대화",
     "welcomeTitle": "안녕하세요, Mona예요.",
-    "welcomeBody": "예약 현황, 고객 이력, 빈 시간, 영업시간을 찾아드릴 수 있어요. 아직 변경은 할 수 없어요.",
+    "welcomeBody": "정보를 찾아보고, 예약을 잡거나 옮기고, 비즈니스 설정을 도와드릴 수 있어요. 확인하기 전에는 아무것도 바뀌지 않아요.",
     "suggestions": {
       "today": "오늘 예약한 사람은 누구예요?",
       "openTomorrow": "내일 오후에 비어 있는 시간은 언제예요?",
-      "hours": "이번 주 영업시간이 어떻게 돼요?"
+      "setup": "비즈니스 설정을 도와줘"
     },
     "thinking": "생각하는 중…",
     "tools": {
@@ -1348,6 +1348,8 @@
     "errors": {
       "off": "지금은 Mona를 사용할 수 없어요.",
       "cap": "이번 달 비즈니스 사용 한도에 도달했어요. 다음 달에 다시 사용할 수 있어요.",
+      "daily": "오늘 Mona에게 보낼 수 있는 메시지 100개를 모두 사용했어요. 내일 다시 사용할 수 있어요.",
+      "chatFull": "대화가 길어졌어요. 계속하려면 새 대화를 시작하세요.",
       "declined": "Mona가 도와드릴 수 없는 요청이에요. 다르게 물어봐 주세요.",
       "failed": "문제가 발생했어요. 다시 시도해 주세요."
     },
@@ -1356,6 +1358,69 @@
     "inputLabel": "Mona에게 메시지 보내기",
     "placeholder": "일정, 고객, 서비스에 대해 물어보세요",
     "send": "보내기",
-    "disclaimer": "Mona도 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요."
+    "disclaimer": "Mona도 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요.",
+    "preparing": "변경 사항을 준비하는 중…",
+    "confirm": {
+      "confirm": "확인",
+      "cancel": "취소",
+      "answered": {
+        "confirmed": "확인됨",
+        "cancelled": "취소됨",
+        "skipped": "확인하지 않음"
+      },
+      "closed": "휴무",
+      "removed": "삭제됨",
+      "yes": "예",
+      "no": "아니요",
+      "actions": {
+        "book_appointment": "예약 잡기",
+        "update_appointment": "예약 변경",
+        "update_business": "비즈니스 정보 변경",
+        "set_business_hours": "영업시간 설정",
+        "add_business_closure": "특정일 휴무 또는 영업시간 변경",
+        "set_team_member_hours": "근무 시간 설정",
+        "add_time_off": "휴무일 추가",
+        "add_services": "서비스 추가",
+        "update_service": "서비스 변경",
+        "update_profile": "프로필 변경"
+      },
+      "fields": {
+        "client": "고객",
+        "newClient": "새 고객",
+        "teamMember": "팀원",
+        "service": "서비스",
+        "when": "일시",
+        "newTime": "변경할 시간",
+        "duration": "소요 시간",
+        "price": "가격",
+        "internalNotes": "직원 메모",
+        "status": "상태",
+        "cancelReason": "사유",
+        "paymentMethod": "결제 수단",
+        "tip": "팁",
+        "name": "이름",
+        "phone": "전화번호",
+        "address": "주소",
+        "slotInterval": "예약 시작 간격",
+        "minimumNotice": "최소 예약 여유",
+        "bookableDaysAhead": "예약 가능 기간(일)",
+        "cancelWindow": "고객 취소 가능 시점",
+        "weeklyHours": "주간 영업시간",
+        "date": "날짜",
+        "hours": "시간",
+        "note": "메모",
+        "services": "서비스",
+        "buffer": "정리 시간",
+        "description": "설명",
+        "active": "제공 여부",
+        "displayName": "표시 이름",
+        "bio": "소개"
+      },
+      "notices": {
+        "clientEmailed": "고객에게 이메일이 발송돼요.",
+        "notAnOpenTime": "일정표의 예약 가능 시간이 아니에요. 확인하면 그래도 예약돼요.",
+        "replacesWeek": "한 주 전체를 바꿔요. 목록에 없는 요일은 휴무가 돼요."
+      }
+    }
   }
 }

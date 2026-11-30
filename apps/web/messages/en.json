@@ -1328,11 +1328,11 @@
     "close": "Close",
     "newChat": "New chat",
     "welcomeTitle": "Hi, I'm Mona.",
-    "welcomeBody": "I can look things up for you: who's booked, a client's history, open times, your hours. I can't make changes yet.",
+    "welcomeBody": "I can look things up, book and move appointments, and help you set up your business. Nothing changes until you confirm it.",
     "suggestions": {
       "today": "Who's booked today?",
       "openTomorrow": "What times are open tomorrow afternoon?",
-      "hours": "What are our opening hours this week?"
+      "setup": "Help me set up my business"
     },
     "thinking": "Thinking…",
     "tools": {
@@ -1348,6 +1348,8 @@
     "errors": {
       "off": "Mona isn't available right now.",
       "cap": "Mona has reached this month's limit for your business. She'll be back next month.",
+      "daily": "You've reached today's limit of 100 messages to Mona. She'll be available again tomorrow.",
+      "chatFull": "This chat is getting long. Start a new chat to keep going.",
       "declined": "Mona can't help with that one. Try asking another way.",
       "failed": "Something went wrong. Try again."
     },
@@ -1356,6 +1358,69 @@
     "inputLabel": "Message Mona",
     "placeholder": "Ask about your schedule, clients or services",
     "send": "Send",
-    "disclaimer": "Mona can make mistakes. Check anything important in the app."
+    "disclaimer": "Mona can make mistakes. Check anything important in the app.",
+    "preparing": "Preparing the change…",
+    "confirm": {
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "answered": {
+        "confirmed": "Confirmed",
+        "cancelled": "Cancelled",
+        "skipped": "Not confirmed"
+      },
+      "closed": "Closed",
+      "removed": "Removed",
+      "yes": "Yes",
+      "no": "No",
+      "actions": {
+        "book_appointment": "Book an appointment",
+        "update_appointment": "Change an appointment",
+        "update_business": "Update business details",
+        "set_business_hours": "Set opening hours",
+        "add_business_closure": "Close or change hours for a day",
+        "set_team_member_hours": "Set working hours",
+        "add_time_off": "Add time off",
+        "add_services": "Add services",
+        "update_service": "Change a service",
+        "update_profile": "Update a profile"
+      },
+      "fields": {
+        "client": "Client",
+        "newClient": "New client",
+        "teamMember": "Team member",
+        "service": "Service",
+        "when": "When",
+        "newTime": "Move to",
+        "duration": "Duration",
+        "price": "Price",
+        "internalNotes": "Staff note",
+        "status": "Status",
+        "cancelReason": "Reason",
+        "paymentMethod": "Paid by",
+        "tip": "Tip",
+        "name": "Name",
+        "phone": "Phone",
+        "address": "Address",
+        "slotInterval": "Start times every",
+        "minimumNotice": "Minimum notice",
+        "bookableDaysAhead": "Bookable days ahead",
+        "cancelWindow": "Clients can cancel until",
+        "weeklyHours": "Weekly hours",
+        "date": "Date",
+        "hours": "Hours",
+        "note": "Note",
+        "services": "Services",
+        "buffer": "Cleanup time",
+        "description": "Description",
+        "active": "Offered",
+        "displayName": "Display name",
+        "bio": "Bio"
+      },
+      "notices": {
+        "clientEmailed": "The client will be emailed about it.",
+        "notAnOpenTime": "This isn't one of the open times on the schedule. It will still be booked if you confirm.",
+        "replacesWeek": "Replaces the whole week. Days not listed will be closed."
+      }
+    }
   }
 }

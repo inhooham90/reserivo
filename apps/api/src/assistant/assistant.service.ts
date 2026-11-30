@@ -1,8 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  ASSISTANT_CHAT_TURNS,
+  ASSISTANT_DAILY_MESSAGES,
   type AssistantChatInput,
+  type AssistantConfirmInput,
   type AssistantStatus,
   type AssistantStreamEvent,
   type AssistantUnavailable,
@@ -10,16 +13,21 @@ import {
 } from '@reserivo/shared';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { Env } from '../config/env.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonsService } from '../salons/salons.service.js';
 import { isManager } from '../tenancy/access.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 import { SYSTEM_PROMPT, turnContext } from './assistant.prompt.js';
+import { ACTION_TOOLS, AssistantActions, type Proposal } from './assistant.actions.js';
 import { ASSISTANT_TOOLS, AssistantTools } from './assistant.tools.js';
 
-/** Decided in CODEMAP (the Mona plan): the current Opus, nothing cheaper without the owner's say. */
-export const MONA_MODEL = 'claude-opus-5-5';
+/**
+ * The owner's choice (2026-11-30), moved from Opus 5.5 for cost: half the
+ * price per token, and her questions are lookups. Changing it changes every
+ * answer; measure on real questions first.
+ */
+export const MONA_MODEL = 'claude-sonnet-5-5';
 
 /**
  * List prices in micro-dollars per token, input / output. A turn rescued by a
@@ -43,7 +51,12 @@ const CACHE_WRITE_FACTOR = 1.25;
  * effort is the place to start. Raise it only if answers measurably suffer.
  */
 const EFFORT = 'low' as const;
-const MAX_TOKENS = 16_000;
+/**
+ * Deliberately short. Her answers are a few lines, so this only ever bites on
+ * someone trying to get an essay out of her, and it bounds what that costs.
+ * It also covers her (low-effort) thinking, so don't cut it much further.
+ */
+const MAX_TOKENS = 4_096;
 /** Model calls in one turn before giving up; each tool round is one call. */
 const MAX_ROUNDS = 8;
 /** On a policy decline the API re-runs the call on a fallback model it picks. */
@@ -56,20 +69,51 @@ type TokenCounts = Pick<Anthropic.Beta.BetaUsage, 'input_tokens' | 'output_token
   cache_creation_input_tokens?: number | null;
 };
 
+type ToolResult = Anthropic.Beta.BetaToolResultBlockParam;
+
+/** A proposal waits this long for an answer; after that, Confirm does nothing and she asks again. */
+const PENDING_TTL_MS = 30 * 60_000;
+/** Every tool she has, reads first, in one fixed order so the cached prefix never changes. */
+const ALL_TOOLS = [...ASSISTANT_TOOLS, ...ACTION_TOOLS];
+
+/** Changes waiting for the person's answer, with the results of the reads made in the same round. */
+interface Pending {
+  createdAt: string;
+  results: ToolResult[];
+  proposals: Proposal[];
+}
+
 interface StoredConversation {
   id: string;
   updatedAt: Date;
   messages: Messages;
+  pending: Pending | null;
+}
+
+/** Where the conversation stands in the database; each save checks nobody else wrote in between. */
+interface Saved {
+  id: string | null;
+  updatedAt: Date | null;
 }
 
 /** A turn whose conversation has been checked, ready to stream. */
 export interface OpenTurn {
   tenant: TenantContext;
-  userId: string;
+  user: AuthenticatedUser;
   input: AssistantChatInput;
   /** Null for the first turn of a new conversation. */
   conversation: StoredConversation | null;
 }
+
+/** An answer to a proposal, whose conversation has been checked and has one waiting. */
+export interface OpenConfirm {
+  tenant: TenantContext;
+  user: AuthenticatedUser;
+  approve: boolean;
+  conversation: StoredConversation & { pending: Pending };
+}
+
+type TurnOutcome = { status: 'answered' } | { status: 'declined' } | { status: 'awaiting'; pending: Pending };
 
 @Injectable()
 export class AssistantService {
@@ -81,13 +125,14 @@ export class AssistantService {
     private readonly config: ConfigService<Env, true>,
     private readonly salons: SalonsService,
     private readonly tools: AssistantTools,
+    private readonly actions: AssistantActions,
   ) {
     const apiKey = this.config.get('ANTHROPIC_API_KEY', { infer: true });
     this.client = apiKey && this.config.get('MONA_ENABLED', { infer: true }) === 'true' ? new Anthropic({ apiKey }) : null;
   }
 
-  async status(salonId: string): Promise<AssistantStatus> {
-    const reason = await this.unavailable(salonId);
+  async status(salonId: string, userId: string): Promise<AssistantStatus> {
+    const reason = (await this.unavailable(salonId)) ?? (await this.dailyLimitReached(salonId, userId));
     return { available: reason === null, reason };
   }
 
@@ -97,7 +142,15 @@ export class AssistantService {
    * can no longer be answered as one.
    */
   async open(tenant: TenantContext, user: AuthenticatedUser, input: AssistantChatInput): Promise<OpenTurn> {
-    return { tenant, userId: user.id, input, conversation: await this.load(tenant, user.id, input.conversationId) };
+    return { tenant, user, input, conversation: await this.load(tenant, user.id, input.conversationId) };
+  }
+
+  async openConfirm(tenant: TenantContext, user: AuthenticatedUser, input: AssistantConfirmInput): Promise<OpenConfirm> {
+    const conversation = await this.load(tenant, user.id, input.conversationId);
+    // A conversation that had to start over (see load) has nothing to confirm either.
+    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (!conversation.pending) throw new ConflictException('Nothing is waiting for confirmation');
+    return { tenant, user, approve: input.approve, conversation: { ...conversation, pending: conversation.pending } };
   }
 
   /**
@@ -114,6 +167,17 @@ export class AssistantService {
       emit({ type: 'error', code: 'UNAVAILABLE', reason: reason ?? 'OFF' });
       return;
     }
+    // A conversation is resent in full every turn, so its cost grows with its length.
+    if (conversation && questionsIn(conversation.messages) >= ASSISTANT_CHAT_TURNS) {
+      emit({ type: 'error', code: 'CHAT_FULL' });
+      return;
+    }
+    // Counted before the model is called, so a message is spent whether it
+    // succeeds, fails or is abandoned: that is what it cost us.
+    if (!(await this.claimDailyMessage(tenant.salonId, turn.user.id))) {
+      emit({ type: 'error', code: 'UNAVAILABLE', reason: 'DAILY_LIMIT' });
+      return;
+    }
 
     const salon = await this.salons.getById(tenant.salonId);
     // The facts that change from turn to turn travel inside the person's own
@@ -126,81 +190,179 @@ export class AssistantService {
       locale: input.locale ?? DEFAULT_LOCALE,
       member: tenant.membership,
     });
+    // A proposal still waiting when they write again is answered for them:
+    // the model needs a result for every tool call, and nothing was done.
+    const skipped = conversation?.pending
+      ? answerAll(conversation.messages, conversation.pending, 'Not done: the person sent a new message instead of confirming. Propose it again only if they still want it.')
+      : [];
     const messages: Messages = [
       ...(conversation?.messages ?? []),
       {
         role: 'user',
         content: [
+          ...skipped,
           { type: 'text', text: `<context>\n${context}\n</context>` },
           { type: 'text', text: input.message },
         ],
       },
     ];
+    const saved: Saved = { id: conversation?.id ?? null, updatedAt: conversation?.updatedAt ?? null };
+    await this.continueTurn(this.client, tenant, turn.user, saved, messages, emit, signal);
+  }
 
-    try {
-      if ((await this.runTurn(this.client, tenant, messages, emit, signal)) === 'declined') {
-        emit({ type: 'error', code: 'DECLINED' });
-        return;
+  /**
+   * The person's answer to a proposal. The proposal is claimed first, so a
+   * second click cannot run it twice; the changes and their results are then
+   * saved before the model is called again, so what happened is on record
+   * even if her reply fails.
+   */
+  async confirm(turn: OpenConfirm, emit: Emit, signal: AbortSignal): Promise<void> {
+    const { tenant, user, conversation } = turn;
+    const { pending } = conversation;
+    const reason = await this.unavailable(tenant.salonId);
+    if (reason || !this.client) {
+      emit({ type: 'error', code: 'UNAVAILABLE', reason: reason ?? 'OFF' });
+      return;
+    }
+
+    const claimedAt = new Date();
+    const claim = await this.prisma.assistantConversation.updateMany({
+      where: { id: conversation.id, updatedAt: conversation.updatedAt },
+      data: { pending: Prisma.DbNull, updatedAt: claimedAt },
+    });
+    if (claim.count === 0) {
+      emit({ type: 'error', code: 'FAILED' });
+      return;
+    }
+
+    const expired = Date.now() - Date.parse(pending.createdAt) > PENDING_TTL_MS;
+    const results = new Map(pending.results.map((r) => [r.tool_use_id, r]));
+    let changed = false;
+    for (const p of pending.proposals) {
+      let outcome: { content: string; isError: boolean };
+      if (!turn.approve) {
+        outcome = { content: 'Not done: the person cancelled it in the app. Do not propose it again unless they ask.', isError: false };
+      } else if (expired) {
+        outcome = { content: 'Not done: it waited too long for confirmation. Ask whether they still want it.', isError: false };
+      } else {
+        const done = await this.actions.execute(tenant, user, p);
+        changed ||= done.changed;
+        outcome = done;
       }
+      results.set(p.toolUseId, { type: 'tool_result', tool_use_id: p.toolUseId, content: outcome.content, is_error: outcome.isError });
+    }
+    if (changed) emit({ type: 'changed' });
+
+    const messages: Messages = [
+      ...conversation.messages,
+      { role: 'user', content: toolUseIdsOfLastReply(conversation.messages).map((id) => results.get(id)!) },
+    ];
+    const saved = await this.save(tenant, user.id, { id: conversation.id, updatedAt: claimedAt }, messages, null);
+    if (!saved) {
+      emit({ type: 'error', code: 'FAILED' });
+      return;
+    }
+    await this.continueTurn(this.client, tenant, user, saved, messages, emit, signal);
+  }
+
+  /** Runs the model from where `messages` ends, then saves the turn, or a proposal for the person to answer. */
+  private async continueTurn(
+    client: Anthropic,
+    tenant: TenantContext,
+    user: AuthenticatedUser,
+    saved: Saved,
+    messages: Messages,
+    emit: Emit,
+    signal: AbortSignal,
+  ): Promise<void> {
+    let outcome: TurnOutcome;
+    try {
+      outcome = await this.runTurn(client, tenant, messages, emit, signal);
     } catch (err) {
       if (signal.aborted) return; // They closed the panel; nothing to tell anyone.
       this.logger.error(`Mona turn failed for business ${tenant.salonId}`, err instanceof Error ? err.stack : String(err));
       emit({ type: 'error', code: 'FAILED' });
       return;
     }
-
-    const stored = messages as unknown as Prisma.InputJsonValue;
-    let conversationId: string;
-    if (conversation) {
-      // Written only if nobody else saved this conversation since it was read:
-      // two tabs sending at once must not silently drop one side's turn.
-      const saved = await this.prisma.assistantConversation.updateMany({
-        where: { id: conversation.id, updatedAt: conversation.updatedAt },
-        data: { messages: stored, updatedAt: new Date() },
-      });
-      if (saved.count === 0) {
-        emit({ type: 'error', code: 'FAILED' });
-        return;
-      }
-      conversationId = conversation.id;
-    } else {
-      const row = await this.prisma.assistantConversation.create({
-        data: { salonId: tenant.salonId, userId: turn.userId, contactVisible: isManager(tenant), messages: stored },
-      });
-      conversationId = row.id;
+    if (outcome.status === 'declined') {
+      emit({ type: 'error', code: 'DECLINED' });
+      return;
     }
-    emit({ type: 'conversation', conversationId });
+
+    const pending = outcome.status === 'awaiting' ? outcome.pending : null;
+    const result = await this.save(tenant, user.id, saved, messages, pending);
+    if (!result) {
+      emit({ type: 'error', code: 'FAILED' });
+      return;
+    }
+    // Only once it is saved, so a Confirm click can never arrive before the proposal exists.
+    if (pending) emit({ type: 'confirm', actions: pending.proposals.map((p) => p.preview) });
+    emit({ type: 'conversation', conversationId: result.id });
     emit({ type: 'done' });
   }
 
-  private async runTurn(
-    client: Anthropic,
-    tenant: TenantContext,
-    messages: Messages,
-    emit: Emit,
-    signal: AbortSignal,
-  ): Promise<'answered' | 'declined'> {
+  /**
+   * Writes the conversation. An existing one is written only if nobody else
+   * saved it since it was read: two tabs sending at once must not silently
+   * drop one side's turn. Returns null when that check fails.
+   */
+  private async save(tenant: TenantContext, userId: string, saved: Saved, messages: Messages, pending: Pending | null): Promise<Saved & { id: string } | null> {
+    const data = {
+      messages: messages as unknown as Prisma.InputJsonValue,
+      pending: pending ? (pending as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    };
+    if (saved.id && saved.updatedAt) {
+      const updatedAt = new Date();
+      const result = await this.prisma.assistantConversation.updateMany({
+        where: { id: saved.id, updatedAt: saved.updatedAt },
+        data: { ...data, updatedAt },
+      });
+      return result.count === 0 ? null : { id: saved.id, updatedAt };
+    }
+    const row = await this.prisma.assistantConversation.create({
+      data: { salonId: tenant.salonId, userId, contactVisible: isManager(tenant), ...data },
+    });
+    return { id: row.id, updatedAt: row.updatedAt };
+  }
+
+  private async runTurn(client: Anthropic, tenant: TenantContext, messages: Messages, emit: Emit, signal: AbortSignal): Promise<TurnOutcome> {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const message = await this.call(client, tenant.salonId, messages, emit, signal);
 
       // A refusal can cut a tool call off mid-input, so nothing from it runs.
-      if (message.stop_reason === 'refusal') return 'declined';
+      if (message.stop_reason === 'refusal') return { status: 'declined' };
       if (message.stop_reason === 'max_tokens') throw new Error('Mona reply hit max_tokens');
 
       const content = afterFallback(message.content);
       messages.push({ role: 'assistant', content });
-      if (message.stop_reason !== 'tool_use') return 'answered';
+      if (message.stop_reason !== 'tool_use') return { status: 'answered' };
 
       const calls = content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
       for (const call of calls) emit({ type: 'tool', name: call.name });
-      // All results go back in one user message, or the model learns to stop calling tools in parallel.
-      const results = await Promise.all(
-        calls.map(async (call): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
-          const outcome = await this.tools.run(tenant, call.name, call.input);
-          return { type: 'tool_result', tool_use_id: call.id, content: outcome.content, is_error: outcome.isError };
+
+      // Reads run now. A change is only checked and turned into a proposal; it
+      // runs when the person confirms it, and the turn pauses until they do.
+      const results = new Map<string, ToolResult>();
+      const proposals: Proposal[] = [];
+      await Promise.all(
+        calls.map(async (call) => {
+          if (this.actions.isAction(call.name)) {
+            const prepared = await this.actions.prepare(tenant, call.name, call.input);
+            if (prepared.ok) proposals.push({ toolUseId: call.id, ...prepared.proposal });
+            else results.set(call.id, { type: 'tool_result', tool_use_id: call.id, content: prepared.error, is_error: true });
+          } else {
+            const outcome = await this.tools.run(tenant, call.name, call.input);
+            results.set(call.id, { type: 'tool_result', tool_use_id: call.id, content: outcome.content, is_error: outcome.isError });
+          }
         }),
       );
-      messages.push({ role: 'user', content: results });
+      if (proposals.length > 0) {
+        const order = calls.map((c) => c.id);
+        proposals.sort((a, b) => order.indexOf(a.toolUseId) - order.indexOf(b.toolUseId));
+        return { status: 'awaiting', pending: { createdAt: new Date().toISOString(), results: [...results.values()], proposals } };
+      }
+      // All results go back in one user message, or the model learns to stop calling tools in parallel.
+      messages.push({ role: 'user', content: calls.map((c) => results.get(c.id)!) });
     }
     throw new Error(`Mona turn used ${MAX_ROUNDS} rounds without finishing`);
   }
@@ -217,10 +379,14 @@ export class AssistantService {
       {
         model: MONA_MODEL,
         max_tokens: MAX_TOKENS,
-        system: [{ type: 'text', text: SYSTEM_PROMPT }],
-        tools: ASSISTANT_TOOLS,
+        // Tools and this prompt are the same for every chat at every business.
+        // Marking them makes one cached copy that all of those chats read;
+        // without it each new chat paid to write the same ~2,400 tokens again,
+        // which was most of the cost of a short or off-topic message.
+        system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+        tools: ALL_TOOLS,
         messages,
-        // Caches the longest stable prefix: tools, system prompt, history.
+        // And the conversation so far, for the next round and the next turn.
         cache_control: { type: 'ephemeral' },
         output_config: { effort: EFFORT },
         fallbacks: 'default',
@@ -253,7 +419,12 @@ export class AssistantService {
     const row = await this.prisma.assistantConversation.findFirst({ where: { id, salonId: tenant.salonId, userId } });
     if (!row) throw new NotFoundException('Conversation not found');
     if (row.contactVisible !== isManager(tenant)) return null;
-    return { id: row.id, updatedAt: row.updatedAt, messages: row.messages as unknown as Messages };
+    return {
+      id: row.id,
+      updatedAt: row.updatedAt,
+      messages: row.messages as unknown as Messages,
+      pending: (row.pending as unknown as Pending | null) ?? null,
+    };
   }
 
   private async unavailable(salonId: string): Promise<AssistantUnavailable | null> {
@@ -265,6 +436,29 @@ export class AssistantService {
     const capMicros = BigInt(Math.round(this.config.get('MONA_MONTHLY_CAP_USD', { infer: true }) * 1_000_000));
     // Checked before each turn, not each round, so one turn can run slightly past the cap.
     return usage && usage.costMicros >= capMicros ? 'CAP_REACHED' : null;
+  }
+
+  private async dailyLimitReached(salonId: string, userId: string): Promise<'DAILY_LIMIT' | null> {
+    const row = await this.prisma.assistantDailyUse.findUnique({
+      where: { salonId_userId_day: { salonId, userId, day: currentDay() } },
+      select: { messages: true },
+    });
+    return row && row.messages >= ASSISTANT_DAILY_MESSAGES ? 'DAILY_LIMIT' : null;
+  }
+
+  /**
+   * Counts one message against today's limit, or refuses if it is used up. One
+   * statement, so two tabs sending at once cannot both take the last message.
+   */
+  private async claimDailyMessage(salonId: string, userId: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ messages: number }[]>`
+      INSERT INTO "assistant_daily_use" ("salonId", "userId", "day", "messages")
+      VALUES (${salonId}::uuid, ${userId}::uuid, ${currentDay()}, 1)
+      ON CONFLICT ("salonId", "userId", "day")
+      DO UPDATE SET "messages" = "assistant_daily_use"."messages" + 1
+      WHERE "assistant_daily_use"."messages" < ${ASSISTANT_DAILY_MESSAGES}
+      RETURNING "messages"`;
+    return rows.length > 0;
   }
 
   private async recordUsage(salonId: string, usage: Anthropic.Beta.BetaUsage): Promise<void> {
@@ -321,4 +515,30 @@ function afterFallback(content: Anthropic.Beta.BetaContentBlock[]): Anthropic.Be
 /** Calendar month in UTC, e.g. "2026-11"; the cap resets when it changes. */
 function currentMonth(now = new Date()): string {
   return now.toISOString().slice(0, 7);
+}
+
+/** Calendar day in UTC, e.g. "2026-11-30"; the daily limit resets when it changes. */
+function currentDay(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/** The person's own questions in a transcript, not counting the tool results that also travel as user messages. */
+function questionsIn(messages: Messages): number {
+  return messages.filter(
+    (m) => m.role === 'user' && !(Array.isArray(m.content) && m.content.every((b) => b.type === 'tool_result')),
+  ).length;
+}
+
+/** The tool calls in the newest assistant message, in order: the results must answer exactly these. */
+function toolUseIdsOfLastReply(messages: Messages): string[] {
+  const last = [...messages].reverse().find((m) => m.role === 'assistant');
+  if (!last || typeof last.content === 'string') return [];
+  return last.content.filter((b) => b.type === 'tool_use').map((b) => (b as { id: string }).id);
+}
+
+/** Results for every call of a paused round: the reads already made, and the same answer for each proposal. */
+function answerAll(messages: Messages, pending: Pending, text: string): ToolResult[] {
+  const results = new Map(pending.results.map((r) => [r.tool_use_id, r]));
+  for (const p of pending.proposals) results.set(p.toolUseId, { type: 'tool_result', tool_use_id: p.toolUseId, content: text, is_error: false });
+  return toolUseIdsOfLastReply(messages).map((id) => results.get(id)!);
 }

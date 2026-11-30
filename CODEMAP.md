@@ -48,7 +48,7 @@ Biggest files (read with offset/limit or grep first):
 | `reminders` | cron sweep for reminders | `reminders.service.ts` |
 | `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
 | `ratings` | designer ratings (under `me/`) | |
-| `assistant` | Mona: read-only tools over the services above, streaming chat (SSE over POST), conversations, monthly cap | `assistant.service.ts` (loop, metering), `assistant.tools.ts`, `assistant.prompt.ts` |
+| `assistant` | Mona: read tools and confirm-first change actions over the services above, streaming chat and confirm (SSE over POST), conversations with a pending proposal, monthly cap and daily limit | `assistant.service.ts` (loop, pause/confirm, metering), `assistant.tools.ts` (reads), `assistant.actions.ts` (prepare/execute changes), `assistant.prompt.ts` |
 | `billing` | Stripe over fetch, webhook, checkout/portal | `billing.service.ts`, `stripe-signature.ts` |
 | `setup` | setup-guide progress | `setup.service.ts`, `mark-setup-step.ts` |
 | `calendar` | iCal subscribe feeds (`/calendar/{token}.ics`) | `calendar-feeds.service.ts` |
@@ -79,7 +79,7 @@ Biggest files (read with offset/limit or grep first):
 - `components/calendar/`: `add-to-calendar.tsx`, `calendar-feed.tsx` (`CalendarFeedPanel`)
 - `components/salon/`: `create-salon-card.tsx` (prefill from request), `business-request-card.tsx`
 - `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx`
-- `components/assistant/mona-chat.tsx`: Mona launcher and panel, mounted in the salon layout; `lib/assistant.ts` reads her stream
+- `components/assistant/mona-chat.tsx`: Mona launcher and panel, mounted in the salon layout; `proposal-card.tsx` renders a proposed change with Confirm/Cancel; `lib/assistant.ts` reads her stream
 - `lib/api.ts` (fetch wrapper, `ApiError`) · `auth.tsx` · `format.ts` + `use-format.ts` (all Intl) · `live.ts` (SSE) · `salon-context.tsx` (`useSalon`, `salonKeys`) · `v3.ts` (pill classes) · `legal.ts` · `admin-queries.ts` · `service-templates.ts`
 - `i18n/navigation.ts`: the only source of `Link`/`useRouter`/`usePathname`/`redirect`
 
@@ -129,7 +129,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 
 | Plan | Status / notes |
 |---|---|
-| **Mona assistant** (chat bubble, Claude tool use) | **Phase 1 (read-only Q&A) built 2026-11-29**, not yet deployed or switched on: needs `ANTHROPIC_API_KEY` on reserivo-api (deploy/HEROKU.md → Mona). Next: phase 2, writes behind an in-UI Confirm (block dates, add services were the candidates; the owner picks the first 3–4 actions), each audited as "via Mona" by the service doing it; then more tools and an eval set built from real questions. |
+| **Mona assistant** (chat bubble, Claude tool use) | **Phase 1 (read-only Q&A) built 2026-11-29**; key set locally and on reserivo-api (workspace-scoped key, workspace spend limit), phase 1 not yet deployed. 2026-11-30: moved to Sonnet 5.5 for cost, off-topic declines plus hard limits (message length, reply size, 30 questions per chat, 100 messages per person per day), and a shared cache marker on the fixed prompt. Measured live: ~$0.003 for a lookup question, ~$0.001 for an off-topic one when the cache is warm, ~$0.007 for the first chat after five quiet minutes. A 1-hour cache on the fixed prompt is the next lever once there are a few chats an hour. For phase 2 and setup help, measure Haiku/Sonnet/Opus per kind of task before choosing (discussed 2026-11-30: setup is rare enough that a stronger model costs little). **Phase 2 built 2026-11-30**: books, moves, cancels and completes appointments, and sets up the business (details and booking rules, opening hours, closures, team hours and time off, services, profiles), each behind a Confirm card; live-tested with Sonnet 5.5 (booking, move, two-part setup, hours plus day off: all correct, ~$0.05 for 5 messages and 4 confirmations). Next: an eval set from real questions; team invitations stay out (see CLAUDE.md). |
 | Google Calendar two-way busy sync | Not built. One-way iCal feed exists. Needs OAuth (free/busy scope), Google verification (weeks, privacy update, demo video), encrypted token storage, sync job; busy blocks public slots only. |
 | Admin email on new business request | Not built: only the console badge. Offered. |
 | Booking abuse, layer 3 | "Account required to book" toggle and deposits (Stripe Connect). Not built; layers 1–2 are. |

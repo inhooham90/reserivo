@@ -1328,11 +1328,11 @@
     "close": "关闭",
     "newChat": "新对话",
     "welcomeTitle": "你好，我是 Mona。",
-    "welcomeBody": "我可以帮你查询：谁有预约、客户的历史记录、空闲时间、营业时间。目前我还不能修改任何内容。",
+    "welcomeBody": "我可以帮你查询信息、预约和改约，并协助设置你的商家。在你确认之前，什么都不会改变。",
     "suggestions": {
       "today": "今天有谁预约？",
       "openTomorrow": "明天下午哪些时间有空？",
-      "hours": "本周的营业时间是什么？"
+      "setup": "帮我设置我的商家"
     },
     "thinking": "思考中…",
     "tools": {
@@ -1348,6 +1348,8 @@
     "errors": {
       "off": "Mona 目前无法使用。",
       "cap": "你的商家本月已达到 Mona 的使用上限，下个月即可恢复。",
+      "daily": "你今天已用完向 Mona 发送 100 条消息的额度，明天即可继续使用。",
+      "chatFull": "这段对话已经很长了。请开始新对话继续。",
       "declined": "Mona 无法处理这个请求。请换一种方式提问。",
       "failed": "出了点问题，请重试。"
     },
@@ -1356,6 +1358,69 @@
     "inputLabel": "给 Mona 发消息",
     "placeholder": "询问日程、客户或服务",
     "send": "发送",
-    "disclaimer": "Mona 可能会出错。重要信息请在应用中核实。"
+    "disclaimer": "Mona 可能会出错。重要信息请在应用中核实。",
+    "preparing": "正在准备更改…",
+    "confirm": {
+      "confirm": "确认",
+      "cancel": "取消",
+      "answered": {
+        "confirmed": "已确认",
+        "cancelled": "已取消",
+        "skipped": "未确认"
+      },
+      "closed": "休息",
+      "removed": "已删除",
+      "yes": "是",
+      "no": "否",
+      "actions": {
+        "book_appointment": "新建预约",
+        "update_appointment": "更改预约",
+        "update_business": "更新商家信息",
+        "set_business_hours": "设置营业时间",
+        "add_business_closure": "某天休息或调整营业时间",
+        "set_team_member_hours": "设置工作时间",
+        "add_time_off": "添加休假",
+        "add_services": "添加服务",
+        "update_service": "更改服务",
+        "update_profile": "更新个人资料"
+      },
+      "fields": {
+        "client": "客户",
+        "newClient": "新客户",
+        "teamMember": "团队成员",
+        "service": "服务",
+        "when": "时间",
+        "newTime": "改到",
+        "duration": "时长",
+        "price": "价格",
+        "internalNotes": "员工备注",
+        "status": "状态",
+        "cancelReason": "原因",
+        "paymentMethod": "付款方式",
+        "tip": "小费",
+        "name": "名称",
+        "phone": "电话",
+        "address": "地址",
+        "slotInterval": "预约开始间隔",
+        "minimumNotice": "最短提前时间",
+        "bookableDaysAhead": "可提前预约天数",
+        "cancelWindow": "客户可取消截止",
+        "weeklyHours": "每周时间",
+        "date": "日期",
+        "hours": "时间",
+        "note": "备注",
+        "services": "服务",
+        "buffer": "整理时间",
+        "description": "描述",
+        "active": "提供中",
+        "displayName": "显示名称",
+        "bio": "简介"
+      },
+      "notices": {
+        "clientEmailed": "系统会发邮件通知客户。",
+        "notAnOpenTime": "这不是日程中的可预约时间。确认后仍会预约。",
+        "replacesWeek": "将替换整周设置。未列出的日子将设为休息。"
+      }
+    }
   }
 }

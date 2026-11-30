@@ -13,11 +13,11 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 const SKIP_PREFIXES = ['/auth/', '/admin/impersonate/', '/billing/webhook'];
 /**
- * Talking to Mona changes nothing, and the body is someone's private question.
- * When her tools start making changes, each change is recorded by the service
- * that makes it, attributed to the person, not by this interceptor.
+ * A message to Mona is someone's private question, and a confirm body is only
+ * yes or no. Each change she makes is recorded by AssistantActions as
+ * `assistant.<action>` with what was done, attributed to the person.
  */
-const SKIP_PATTERNS = [/^\/salons\/[^/]+\/assistant\/chat$/];
+const SKIP_PATTERNS = [/^\/salons\/[^/]+\/assistant\/(chat|confirm)$/];
 
 type AuditedRequest = Request & { user?: AuthenticatedUser; tenant?: TenantContext };
 

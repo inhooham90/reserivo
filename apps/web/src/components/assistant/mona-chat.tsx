@@ -1,22 +1,35 @@
 "use client";
 
-import type { AssistantStreamEvent, Locale } from "@reserivo/shared";
+import {
+  ASSISTANT_ACTIONS,
+  ASSISTANT_MESSAGE_MAX,
+  type ActionPreview,
+  type AssistantStreamEvent,
+  type AssistantUnavailable,
+  type Locale,
+} from "@reserivo/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, CircleAlert, Plus, Sparkles, X } from "lucide-react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cn } from "cn";
+import { ProposalCard, type ProposalAnswer } from "@/components/assistant/proposal-card";
 import { Button } from "@/components/ui/button";
-import { sendToAssistant, useAssistantStatus } from "@/lib/assistant";
+import { type AssistantRequest, streamAssistant, useAssistantStatus } from "@/lib/assistant";
 import { ghostPillSm, pillButtonSm } from "@/lib/v3";
 
-type ErrorKind = "off" | "cap" | "declined" | "failed";
+/** Each has a message under assistant.errors. cap and daily also lock the composer until the limit resets. */
+type ErrorKind = "off" | "cap" | "daily" | "chatFull" | "declined" | "failed";
+type Blocked = "cap" | "daily";
 
 interface Entry {
   id: number;
   from: "you" | "mona";
   text: string;
   error?: ErrorKind;
+  /** A change she proposed, and where the person's answer to it stands. */
+  proposal?: { actions: ActionPreview[]; answer: ProposalAnswer };
 }
 
 const TOOL_KEYS = [
@@ -31,8 +44,10 @@ const TOOL_KEYS = [
 ] as const;
 type ToolKey = (typeof TOOL_KEYS)[number];
 const isToolKey = (name: string): name is ToolKey => (TOOL_KEYS as readonly string[]).includes(name);
+const isAction = (name: string) => (ASSISTANT_ACTIONS as readonly string[]).includes(name);
+type Activity = ToolKey | "action" | "thinking";
 
-const SUGGESTIONS = ["today", "openTomorrow", "hours"] as const;
+const SUGGESTIONS = ["today", "openTomorrow", "setup"] as const;
 
 /**
  * Mona's chat panel, for everyone on the team. A launcher pill sits in the
@@ -48,14 +63,15 @@ export function MonaChat({ salonId }: { salonId: string }) {
   const t = useTranslations("assistant");
   const locale = useLocale() as Locale;
   const status = useAssistantStatus(salonId);
+  const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [activity, setActivity] = useState<ToolKey | "thinking" | null>(null);
+  const [activity, setActivity] = useState<Activity | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>();
-  const [capReached, setCapReached] = useState(false);
+  const [blockedNow, setBlockedNow] = useState<Blocked | null>(null);
 
   const panelId = useId();
   const titleId = useId();
@@ -78,7 +94,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
   }, [entries, activity]);
 
   if (!status.data || status.data.reason === "OFF") return null;
-  const unavailable = capReached || status.data.reason === "CAP_REACHED";
+  const unavailable: Blocked | null = blockedNow ?? blockedBy(status.data.reason);
 
   const close = () => {
     setOpen(false);
@@ -94,12 +110,33 @@ export function MonaChat({ salonId }: { salonId: string }) {
     input.current?.focus();
   };
 
-  async function send(message: string) {
+  const setAnswer = (entryId: number, answer: ProposalAnswer) =>
+    setEntries((list) => list.map((e) => (e.id === entryId && e.proposal ? { ...e, proposal: { ...e.proposal, answer } } : e)));
+
+  function send(message: string) {
     const text = message.trim();
     if (!text || busy || unavailable) return;
-    const monaId = ++nextId.current;
-    setEntries((list) => [...list, { id: ++nextId.current, from: "you", text }, { id: monaId, from: "mona", text: "" }]);
+    // Writing again instead of answering leaves the proposal undone; the server tells her so.
+    setEntries((list) =>
+      list.map((e) => (e.proposal?.answer === "waiting" ? { ...e, proposal: { ...e.proposal, answer: "skipped" } } : e)),
+    );
+    setEntries((list) => [...list, { id: ++nextId.current, from: "you", text }]);
     setDraft("");
+    void run({ route: "chat", body: { conversationId, message: text, locale } });
+  }
+
+  async function answer(entryId: number, approve: boolean) {
+    if (!conversationId || busy) return;
+    setAnswer(entryId, "sending");
+    const settled = await run({ route: "confirm", body: { conversationId, approve, locale } });
+    // If the answer never reached the server, the card stays answerable.
+    setAnswer(entryId, settled ? (approve ? "confirmed" : "cancelled") : "waiting");
+  }
+
+  /** Streams one request into a new reply from Mona. Resolves true once the server acted on it. */
+  async function run(request: AssistantRequest): Promise<boolean> {
+    const monaId = ++nextId.current;
+    setEntries((list) => [...list, { id: monaId, from: "mona", text: "" }]);
     setBusy(true);
     setActivity("thinking");
 
@@ -109,9 +146,12 @@ export function MonaChat({ salonId }: { salonId: string }) {
     const abort = new AbortController();
     inflight.current = abort;
     let finished = false;
+    let accepted = false;
+    let refused = false;
     const onEvent = (event: AssistantStreamEvent) => {
       // A reply abandoned by "New chat" must not write into the next conversation.
       if (abort.signal.aborted) return;
+      accepted = !refused;
       switch (event.type) {
         case "text":
           setActivity(null);
@@ -119,8 +159,15 @@ export function MonaChat({ salonId }: { salonId: string }) {
           break;
         case "tool":
           // Text written before a lookup is her preamble; keep it and show what she is checking.
-          setActivity(isToolKey(event.name) ? event.name : "thinking");
+          setActivity(isToolKey(event.name) ? event.name : isAction(event.name) ? "action" : "thinking");
           update((e) => (e.text && !e.text.endsWith("\n") ? { ...e, text: `${e.text}\n\n` } : e));
+          break;
+        case "confirm":
+          update((e) => ({ ...e, proposal: { actions: event.actions, answer: "waiting" } }));
+          break;
+        case "changed":
+          // The schedule, settings and setup guide underneath all refetch.
+          void queryClient.invalidateQueries();
           break;
         case "conversation":
           setConversationId(event.conversationId);
@@ -130,14 +177,22 @@ export function MonaChat({ salonId }: { salonId: string }) {
           break;
         case "error":
           finished = true;
-          if (event.code === "UNAVAILABLE" && event.reason === "CAP_REACHED") setCapReached(true);
-          fail(event.code === "UNAVAILABLE" ? (event.reason === "CAP_REACHED" ? "cap" : "off") : event.code === "DECLINED" ? "declined" : "failed");
+          if (event.code === "UNAVAILABLE") {
+            // Turned away before anything ran: a proposal stays answerable.
+            accepted = false;
+            refused = true;
+            const blocked = blockedBy(event.reason ?? null);
+            if (blocked) setBlockedNow(blocked);
+            fail(blocked ?? "off");
+          } else {
+            fail(event.code === "CHAT_FULL" ? "chatFull" : event.code === "DECLINED" ? "declined" : "failed");
+          }
           break;
       }
     };
 
     try {
-      await sendToAssistant(salonId, { conversationId, message: text, locale }, onEvent, abort.signal);
+      await streamAssistant(salonId, request, onEvent, abort.signal);
       if (!finished && !abort.signal.aborted) fail("failed");
     } catch {
       if (!abort.signal.aborted) fail("failed");
@@ -148,6 +203,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
         setActivity(null);
       }
     }
+    return accepted;
   }
 
   const onSubmit = (e: FormEvent) => {
@@ -230,6 +286,13 @@ export function MonaChat({ salonId }: { salonId: string }) {
                     ) : (
                       <div className="grid gap-2 text-sm">
                         {entry.text && <p className="whitespace-pre-wrap">{entry.text}</p>}
+                        {entry.proposal && (
+                          <ProposalCard
+                            actions={entry.proposal.actions}
+                            answer={entry.proposal.answer === "waiting" && busy ? "sending" : entry.proposal.answer}
+                            onAnswer={(approve) => void answer(entry.id, approve)}
+                          />
+                        )}
                         {entry.error && (
                           <p className="flex items-start gap-2 text-destructive">
                             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -247,14 +310,14 @@ export function MonaChat({ salonId }: { salonId: string }) {
               {activity && (
                 <>
                   <Sparkles aria-hidden className="size-4 animate-pulse motion-reduce:animate-none" />
-                  {activity === "thinking" ? t("thinking") : t(`tools.${activity}`)}
+                  {activity === "thinking" ? t("thinking") : activity === "action" ? t("preparing") : t(`tools.${activity}`)}
                 </>
               )}
             </p>
           </div>
 
           <form method="post" onSubmit={onSubmit} className="grid gap-2 border-t border-border px-4 py-3">
-            {unavailable && <p className="text-sm text-muted-foreground">{t("errors.cap")}</p>}
+            {unavailable && <p className="text-sm text-muted-foreground">{t(`errors.${unavailable}`)}</p>}
             <div className="flex items-end gap-2">
               <label htmlFor={`${panelId}-input`} className="sr-only">
                 {t("inputLabel")}
@@ -265,8 +328,8 @@ export function MonaChat({ salonId }: { salonId: string }) {
                 name="message"
                 rows={1}
                 value={draft}
-                maxLength={4000}
-                disabled={unavailable}
+                maxLength={ASSISTANT_MESSAGE_MAX}
+                disabled={unavailable !== null}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={t("placeholder")}
@@ -275,7 +338,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
               <Button
                 type="submit"
                 className={cn(pillButtonSm, "size-10 px-0")}
-                disabled={busy || unavailable || !draft.trim()}
+                disabled={busy || unavailable !== null || !draft.trim()}
                 aria-label={t("send")}
               >
                 <ArrowUp aria-hidden />
@@ -300,4 +363,9 @@ export function MonaChat({ salonId }: { salonId: string }) {
       </button>
     </div>
   );
+}
+
+/** The limits that lock the composer; "OFF" hides Mona altogether, so it is not one of them. */
+function blockedBy(reason: AssistantUnavailable | null): Blocked | null {
+  return reason === "CAP_REACHED" ? "cap" : reason === "DAILY_LIMIT" ? "daily" : null;
 }

@@ -1,7 +1,15 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { addDays, type AssistantStreamEvent, localToUtc, todayIn } from '@reserivo/shared';
+import {
+  addDays,
+  ASSISTANT_CHAT_TURNS,
+  ASSISTANT_DAILY_MESSAGES,
+  ASSISTANT_MESSAGE_MAX,
+  type AssistantStreamEvent,
+  localToUtc,
+  todayIn,
+} from '@reserivo/shared';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -85,6 +93,7 @@ describe('Mona, the assistant (e2e)', () => {
   let dsgMemberId = '';
   let cutId = '';
   let customerId = '';
+  let caseyAppointmentId = '';
   let D = '';
   let managerTenant: TenantContext;
   let designerTenant: TenantContext;
@@ -96,9 +105,13 @@ describe('Mona, the assistant (e2e)', () => {
   };
 
   /** Posts one message and returns the stream's events in order. */
-  async function chat(token: string, body: object): Promise<AssistantStreamEvent[]> {
+  const chat = (token: string, body: object) => streamed('chat', token, body);
+  /** Answers a proposal and returns the stream's events in order. */
+  const confirm = (token: string, body: object) => streamed('confirm', token, body);
+
+  async function streamed(route: 'chat' | 'confirm', token: string, body: object): Promise<AssistantStreamEvent[]> {
     const res = await api()
-      .post(`/salons/${salonId}/assistant/chat`)
+      .post(`/salons/${salonId}/assistant/${route}`)
       .set(auth(token))
       .send(body)
       .buffer(true)
@@ -153,6 +166,7 @@ describe('Mona, the assistant (e2e)', () => {
       .send({ designerId: ownerMemberId, serviceId: cutId, startAt: localToUtc(D, 600, NY).toISOString(), customer: client })
       .expect(201);
     customerId = booked.body.customer.id;
+    caseyAppointmentId = booked.body.id;
 
     managerTenant = { salonId, membership: { id: ownerMemberId, roles: ['MANAGER', 'DESIGNER'], displayName: owner.name } };
     designerTenant = { salonId, membership: { id: dsgMemberId, roles: ['DESIGNER'], displayName: designer.name } };
@@ -199,8 +213,10 @@ describe('Mona, the assistant (e2e)', () => {
 
       // The request shape decided for Mona: the current Opus, fixed tools and prompt, fallbacks on.
       const [first, second] = requests;
-      expect(first).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', cache_control: { type: 'ephemeral' } });
+      expect(first).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 4096, fallbacks: 'default', cache_control: { type: 'ephemeral' } });
       expect(first.tools?.map((t) => (t as { name: string }).name)).toContain('find_open_times');
+      // The fixed prompt carries its own cache marker, so every chat at every business shares one copy.
+      expect(first.system).toEqual([expect.objectContaining({ cache_control: { type: 'ephemeral' } })]);
       // The per-turn facts lead the person's own message, so they last through every tool round.
       const asked = first.messages[0] as { role: string; content: { text: string }[] };
       expect(asked.role).toBe('user');
@@ -222,8 +238,8 @@ describe('Mona, the assistant (e2e)', () => {
       expect(await storedMessages(conversationId)).toBe(4);
       const usage = await prisma.assistantUsage.findFirstOrThrow({ where: { salonId } });
       expect(usage).toMatchObject({ inputTokens: 2000, outputTokens: 200, cacheReadTokens: 1000 });
-      // 2000×4 + 200×20 + 1000×0.2 micro-dollars
-      expect(usage.costMicros).toBe(12_200n);
+      // Sonnet 5.5: 2000×2 + 200×10 + 1000×0.1 micro-dollars
+      expect(usage.costMicros).toBe(6_100n);
     });
 
     it('replays the stored history unchanged on the next turn', async () => {
@@ -302,6 +318,55 @@ describe('Mona, the assistant (e2e)', () => {
       await api().post(`/salons/${salonId}/assistant/chat`).set(auth(dsgToken)).send({ conversationId, message: 'Hi' }).expect(404);
     });
 
+    it('counts every message sent, answered or not, against the sender’s day', async () => {
+      const ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: owner.email } })).id;
+      const day = new Date().toISOString().slice(0, 10);
+      const row = await prisma.assistantDailyUse.findUniqueOrThrow({ where: { salonId_userId_day: { salonId, userId: ownerId, day } } });
+      // first turn, replay, failed, declined, fallback, role change
+      expect(row.messages).toBe(6);
+    });
+
+    it('refuses a message too long to be a question about the business', async () => {
+      await api()
+        .post(`/salons/${salonId}/assistant/chat`)
+        .set(auth(ownerToken))
+        .send({ message: 'x'.repeat(ASSISTANT_MESSAGE_MAX + 1) })
+        .expect(400);
+    });
+
+    it('asks for a new chat once a conversation is long, before spending anything', async () => {
+      const { client: fake, requests } = fakeClient([]);
+      useClient(fake);
+      const ownerId = (await prisma.user.findUniqueOrThrow({ where: { email: owner.email } })).id;
+      const history = Array.from({ length: ASSISTANT_CHAT_TURNS }, (_, i) => [
+        { role: 'user', content: `Question ${i}` },
+        { role: 'assistant', content: [{ type: 'text', text: `Answer ${i}` }] },
+      ]).flat();
+      const long = await prisma.assistantConversation.create({ data: { salonId, userId: ownerId, contactVisible: true, messages: history } });
+
+      expect(await chat(ownerToken, { conversationId: long.id, message: 'One more?' })).toEqual([{ type: 'error', code: 'CHAT_FULL' }]);
+      expect(requests).toHaveLength(0);
+    });
+
+    it('limits each person to their daily messages without stopping anyone else', async () => {
+      const { client: fake, requests } = fakeClient([]);
+      useClient(fake);
+      const dsgId = (await prisma.user.findUniqueOrThrow({ where: { email: designer.email } })).id;
+      const day = new Date().toISOString().slice(0, 10);
+      await prisma.assistantDailyUse.upsert({
+        where: { salonId_userId_day: { salonId, userId: dsgId, day } },
+        create: { salonId, userId: dsgId, day, messages: ASSISTANT_DAILY_MESSAGES },
+        update: { messages: ASSISTANT_DAILY_MESSAGES },
+      });
+
+      const status = await api().get(`/salons/${salonId}/assistant/status`).set(auth(dsgToken)).expect(200);
+      expect(status.body).toEqual({ available: false, reason: 'DAILY_LIMIT' });
+      expect(await chat(dsgToken, { message: 'Hi' })).toEqual([{ type: 'error', code: 'UNAVAILABLE', reason: 'DAILY_LIMIT' }]);
+      expect(requests).toHaveLength(0);
+      const ownerStatus = await api().get(`/salons/${salonId}/assistant/status`).set(auth(ownerToken)).expect(200);
+      expect(ownerStatus.body).toEqual({ available: true, reason: null });
+    });
+
     it('stops for the month once the business reaches its cap', async () => {
       useClient(fakeClient([]).client);
       await prisma.assistantUsage.updateMany({ where: { salonId }, data: { costMicros: 20_000_000n } });
@@ -309,6 +374,159 @@ describe('Mona, the assistant (e2e)', () => {
       const status = await api().get(`/salons/${salonId}/assistant/status`).set(auth(ownerToken)).expect(200);
       expect(status.body).toEqual({ available: false, reason: 'CAP_REACHED' });
       expect(await chat(ownerToken, { message: 'Hi' })).toEqual([{ type: 'error', code: 'UNAVAILABLE', reason: 'CAP_REACHED' }]);
+    });
+  });
+
+  describe('changes, which wait for the person to confirm', () => {
+    // The loop tests above end with the business over its monthly cap and the team member out of messages.
+    beforeEach(async () => {
+      await prisma.assistantUsage.updateMany({ where: { salonId }, data: { costMicros: 0n } });
+      await prisma.assistantDailyUse.deleteMany({ where: { salonId } });
+    });
+
+    const robin = () => ({ name: 'Robin Rivera', email: `mona-robin-${stamp}@test.local` });
+    const bookRobin = (time: string) =>
+      reply([toolUse('tu_book', 'book_appointment', { team_member_id: ownerMemberId, service_id: cutId, date: D, time, new_client: robin() })], 'tool_use');
+    const robinAppointments = () =>
+      prisma.appointment.count({ where: { salonId, customer: { email: robin().email }, status: { not: 'CANCELLED' } } });
+
+    it('shows a card, books nothing until Confirm, then books, audits and reports back', async () => {
+      const { client: fake, requests } = fakeClient([() => bookRobin('14:00'), () => reply([text('Robin is booked.')], 'end_turn')]);
+      useClient(fake);
+
+      const proposed = await chat(ownerToken, { message: 'Book Robin Rivera for a cut at 2pm' });
+      expect(proposed.map((e) => e.type)).toEqual(['tool', 'confirm', 'conversation', 'done']);
+      const card = (proposed[1] as Extract<AssistantStreamEvent, { type: 'confirm' }>).actions[0];
+      expect(card.action).toBe('book_appointment');
+      expect(card.fields).toEqual(
+        expect.arrayContaining([
+          { key: 'newClient', value: { t: 'text', v: 'Robin Rivera' } },
+          { key: 'service', value: { t: 'text', v: 'Cut' } },
+          { key: 'when', value: { t: 'when', iso: localToUtc(D, 14 * 60, NY).toISOString(), tz: NY } },
+          { key: 'price', value: { t: 'money', cents: 6500 } },
+        ]),
+      );
+      expect(card.notices).toEqual(['clientEmailed']);
+      expect(await robinAppointments()).toBe(0);
+      expect(requests).toHaveLength(1);
+
+      const id = conversationOf(proposed)!;
+      const answered = await confirm(ownerToken, { conversationId: id, approve: true });
+      expect(answered.map((e) => e.type)).toEqual(['changed', 'text', 'conversation', 'done']);
+      expect(await robinAppointments()).toBe(1);
+      const result = (requests[1].messages.at(-1) as { content: { tool_use_id: string; content: string }[] }).content[0];
+      expect(result.tool_use_id).toBe('tu_book');
+      expect(JSON.parse(result.content)).toMatchObject({ done: true, status: 'CONFIRMED' });
+      expect(await prisma.auditLog.count({ where: { salonId, action: 'assistant.book_appointment' } })).toBe(1);
+
+      // Nothing is left to confirm, so a second answer has nothing to act on.
+      await api().post(`/salons/${salonId}/assistant/confirm`).set(auth(ownerToken)).send({ conversationId: id, approve: true }).expect(409);
+    });
+
+    it('changes nothing when the person cancels, or answers too late', async () => {
+      const cancelCasey = () => reply([toolUse('tu_cancel', 'update_appointment', { appointment_id: caseyAppointmentId, status: 'CANCELLED' })], 'tool_use');
+      const { client: fake, requests } = fakeClient([cancelCasey, () => reply([text('Left as it was.')], 'end_turn'), cancelCasey, () => reply([text('Ok.')], 'end_turn')]);
+      useClient(fake);
+
+      const first = conversationOf(await chat(ownerToken, { message: 'Cancel Casey' }))!;
+      await confirm(ownerToken, { conversationId: first, approve: false });
+      expect((requests[1].messages.at(-1) as { content: { content: string }[] }).content[0].content).toMatch(/cancelled it in the app/);
+
+      const second = conversationOf(await chat(ownerToken, { message: 'Cancel Casey' }))!;
+      const row = await prisma.assistantConversation.findUniqueOrThrow({ where: { id: second } });
+      const pending = row.pending as { createdAt: string };
+      await prisma.assistantConversation.update({
+        where: { id: second },
+        data: { pending: { ...pending, createdAt: new Date(Date.now() - 31 * 60_000).toISOString() } },
+      });
+      await confirm(ownerToken, { conversationId: second, approve: true });
+      expect((requests[3].messages.at(-1) as { content: { content: string }[] }).content[0].content).toMatch(/waited too long/);
+
+      const casey = await prisma.appointment.findUniqueOrThrow({ where: { id: caseyAppointmentId } });
+      expect(casey.status).toBe('CONFIRMED');
+    });
+
+    it('treats a new message instead of Confirm as not done', async () => {
+      const { client: fake, requests } = fakeClient([
+        () => reply([toolUse('tu_move', 'update_appointment', { appointment_id: caseyAppointmentId, date: D, time: '15:00' })], 'tool_use'),
+        () => reply([text('Sure, something else.')], 'end_turn'),
+      ]);
+      useClient(fake);
+      const id = conversationOf(await chat(ownerToken, { message: 'Move Casey to 3pm' }))!;
+
+      await chat(ownerToken, { conversationId: id, message: 'Actually, never mind. What time is it?' });
+      const asked = requests[1].messages.at(-1) as { role: string; content: { type: string; content?: string; text?: string }[] };
+      expect(asked.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_move' });
+      expect(asked.content[0].content).toMatch(/new message instead of confirming/);
+      expect(asked.content.at(-1)).toMatchObject({ type: 'text', text: 'Actually, never mind. What time is it?' });
+      expect((await prisma.appointment.findUniqueOrThrow({ where: { id: caseyAppointmentId } })).startAt.toISOString()).toBe(
+        localToUtc(D, 600, NY).toISOString(),
+      );
+      expect((await prisma.assistantConversation.findUniqueOrThrow({ where: { id } })).pending).toBeNull();
+    });
+
+    it('never offers a change the asker is not allowed to make', async () => {
+      const { client: fake, requests } = fakeClient([
+        () => reply([toolUse('tu_hours', 'set_business_hours', { days: [{ day: 'monday', open: '08:00', close: '20:00' }] })], 'tool_use'),
+        () => reply([text('Only managers can change that.')], 'end_turn'),
+      ]);
+      useClient(fake);
+
+      const events = await chat(dsgToken, { message: 'Open at 8 on Mondays' });
+      expect(events.map((e) => e.type)).toEqual(['tool', 'text', 'conversation', 'done']); // no card
+      const result = (requests[1].messages.at(-1) as { content: { is_error: boolean; content: string }[] }).content[0];
+      expect(result).toMatchObject({ is_error: true, content: 'Managers only' });
+    });
+
+    it('flags a time the schedule would not offer', async () => {
+      useClient(fakeClient([() => bookRobin('20:00')]).client);
+      const events = await chat(ownerToken, { message: 'Book Robin at 8pm' });
+      const card = (events.find((e) => e.type === 'confirm') as Extract<AssistantStreamEvent, { type: 'confirm' }>).actions[0];
+      expect(card.notices).toContain('notAnOpenTime');
+    });
+
+    it('lets only the person who was asked answer, and only once however fast they click', async () => {
+      const { client: fake } = fakeClient([() => bookRobin('16:00'), () => reply([text('Done.')], 'end_turn')]);
+      useClient(fake);
+      const before = await robinAppointments();
+      const id = conversationOf(await chat(ownerToken, { message: 'Book Robin at 4pm' }))!;
+
+      await api().post(`/salons/${salonId}/assistant/confirm`).set(auth(dsgToken)).send({ conversationId: id, approve: true }).expect(404);
+
+      const clicks = await Promise.all([1, 2].map(() => api().post(`/salons/${salonId}/assistant/confirm`).set(auth(ownerToken)).send({ conversationId: id, approve: true })));
+      expect(clicks.map((r) => r.status)).toContain(200);
+      expect(await robinAppointments()).toBe(before + 1);
+    });
+
+    it('sets up a menu: several services in one confirmed change', async () => {
+      useClient(
+        fakeClient([
+          () =>
+            reply(
+              [
+                toolUse('tu_menu', 'add_services', {
+                  team_member_id: ownerMemberId,
+                  services: [
+                    { name: 'Blowout', price_usd: 45, duration_min: 45 },
+                    { name: 'Color', price_usd: 120, duration_min: 90, buffer_min: 15 },
+                  ],
+                }),
+              ],
+              'tool_use',
+            ),
+          () => reply([text('Added both.')], 'end_turn'),
+        ]).client,
+      );
+      const proposed = await chat(ownerToken, { message: 'Add blowout $45 45min and color $120 90min' });
+      const card = (proposed.find((e) => e.type === 'confirm') as Extract<AssistantStreamEvent, { type: 'confirm' }>).actions[0];
+      expect(card.fields).toContainEqual({
+        key: 'services',
+        value: { t: 'services', v: [{ name: 'Blowout', cents: 4500, min: 45 }, { name: 'Color', cents: 12000, min: 90 }] },
+      });
+
+      await confirm(ownerToken, { conversationId: conversationOf(proposed)!, approve: true });
+      const names = (await prisma.service.findMany({ where: { designerId: ownerMemberId }, select: { name: true } })).map((s) => s.name);
+      expect(names).toEqual(expect.arrayContaining(['Cut', 'Blowout', 'Color']));
     });
   });
 

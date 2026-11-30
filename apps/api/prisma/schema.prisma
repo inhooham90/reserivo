@@ -50,6 +50,7 @@ model User {
   businessRequestsDecided BusinessRequest[] @relation("BusinessRequestDecider")
   bookingInvitesCreated   BookingInvite[]
   assistantConversations  AssistantConversation[]
+  assistantDailyUse       AssistantDailyUse[]
 
   @@map("users")
 }
@@ -163,6 +164,7 @@ model Salon {
   emailCampaigns  EmailCampaign[]
   assistantConversations AssistantConversation[]
   assistantUsage         AssistantUsage[]
+  assistantDailyUse      AssistantDailyUse[]
 }
 
 /// The shop's opening hours. Shared by every manager; designers' personal
@@ -832,6 +834,10 @@ model AssistantConversation {
   /// results are replayed every turn, so a conversation is not continued once
   /// that changes; see AssistantService.load.
   contactVisible Boolean @default(false)
+  /// A change Mona proposed that waits for the person to confirm or cancel it.
+  /// The tool calls are already in `messages`; this holds what will run and the
+  /// results of the reads made alongside it. Null when nothing is waiting.
+  pending Json?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
@@ -857,4 +863,20 @@ model AssistantUsage {
 
   @@id([salonId, month])
   @@map("assistant_usage")
+}
+
+/// Messages each person sent Mona per business per UTC day, so one person cannot
+/// spend the whole team's monthly allowance. Claimed atomically before each
+/// turn (see AssistantService.claimDailyMessage); old days are never read again.
+model AssistantDailyUse {
+  salonId  String @db.Uuid
+  userId   String @db.Uuid
+  day      String
+  messages Int    @default(0)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([salonId, userId, day])
+  @@map("assistant_daily_use")
 }
