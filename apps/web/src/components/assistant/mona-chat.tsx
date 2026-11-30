@@ -9,15 +9,16 @@ import {
   type Locale,
 } from "@reserivo/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, CircleAlert, Plus, Sparkles, X } from "lucide-react";
+import { ArrowUp, CircleAlert, Plus, Sparkles, Square, X } from "lucide-react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cn } from "cn";
+import { MessageText, TypingDots } from "@/components/assistant/mona-message";
 import { ProposalCard, type ProposalAnswer } from "@/components/assistant/proposal-card";
 import { Button } from "@/components/ui/button";
 import { type AssistantRequest, streamAssistant, useAssistantStatus } from "@/lib/assistant";
-import { ghostPillSm, pillButtonSm } from "@/lib/v3";
+import { ghostPillSm, pillButton } from "@/lib/v3";
 
 /** Each has a message under assistant.errors. cap and daily also lock the composer until the limit resets. */
 type ErrorKind = "off" | "cap" | "daily" | "chatFull" | "declined" | "failed";
@@ -30,6 +31,8 @@ interface Entry {
   error?: ErrorKind;
   /** A change she proposed, and where the person's answer to it stands. */
   proposal?: { actions: ActionPreview[]; answer: ProposalAnswer };
+  /** The person pressed Stop before she finished. */
+  stopped?: boolean;
 }
 
 const TOOL_KEYS = [
@@ -80,6 +83,10 @@ export function MonaChat({ salonId }: { salonId: string }) {
   const log = useRef<HTMLDivElement>(null);
   const inflight = useRef<AbortController | null>(null);
   const nextId = useRef(0);
+  /** Whether the log is scrolled to the bottom, so new text should keep it there. */
+  const stick = useRef(true);
+  /** Set by Stop, so the abort it causes reads as "stopped" rather than as a failure. */
+  const stopping = useRef(false);
 
   // A reply still streaming when the page goes away is abandoned; the server saves nothing for it.
   useEffect(() => () => inflight.current?.abort(), []);
@@ -88,9 +95,9 @@ export function MonaChat({ salonId }: { salonId: string }) {
     if (open) input.current?.focus();
   }, [open]);
 
-  // Follow the reply as it grows.
+  // Follow the reply as it grows, unless they have scrolled up to read something earlier.
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
+    if (stick.current) log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [entries, activity]);
 
   if (!status.data || status.data.reason === "OFF") return null;
@@ -122,6 +129,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
     );
     setEntries((list) => [...list, { id: ++nextId.current, from: "you", text }]);
     setDraft("");
+    stick.current = true;
     void run({ route: "chat", body: { conversationId, message: text, locale } });
   }
 
@@ -197,6 +205,10 @@ export function MonaChat({ salonId }: { salonId: string }) {
     } catch {
       if (!abort.signal.aborted) fail("failed");
     } finally {
+      if (abort.signal.aborted && stopping.current) {
+        stopping.current = false;
+        update((e) => ({ ...e, stopped: true }));
+      }
       if (inflight.current === abort) {
         inflight.current = null;
         setBusy(false);
@@ -205,6 +217,16 @@ export function MonaChat({ salonId }: { salonId: string }) {
     }
     return accepted;
   }
+
+  /**
+   * Stops the reply being written. The server is told by the closed
+   * connection and saves nothing for an unfinished turn; a change already
+   * confirmed has still happened.
+   */
+  const stop = () => {
+    stopping.current = true;
+    inflight.current?.abort();
+  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -232,14 +254,17 @@ export function MonaChat({ salonId }: { salonId: string }) {
             // Escape also cancels a Korean or Chinese composition; that one is not ours.
             if (e.key === "Escape" && !e.nativeEvent.isComposing) close();
           }}
-          className="fixed inset-x-4 bottom-20 z-40 flex max-h-[min(640px,calc(100dvh-7rem))] flex-col overflow-hidden rounded-2xl bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border),0_12px_32px_-12px_rgba(18,18,42,0.25)] sm:left-auto sm:w-[400px]"
+          // A fixed height, so the panel doesn't grow and jump while a reply streams in.
+          // Flat, like every Morrri surface: a Line ring separates it, not a shadow.
+          className="fixed inset-x-4 bottom-20 z-40 flex h-[min(600px,calc(100dvh-9rem))] flex-col overflow-hidden rounded-2xl bg-card text-foreground ring-1 ring-border sm:left-auto sm:w-[420px]"
         >
-          <header className="flex items-center justify-between gap-2 bg-butter px-5 py-3">
+          <header className="flex items-center justify-between gap-2 bg-butter py-3 pr-3 pl-5">
             <div className="min-w-0">
               <h2 id={titleId} className="font-heading text-xl leading-tight">
                 {t("title")}
               </h2>
-              <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
+              {/* Once they are talking, the conversation says what she is for. */}
+              {entries.length === 0 && <p className="text-xs text-muted-foreground">{t("subtitle")}</p>}
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {entries.length > 0 && (
@@ -254,20 +279,32 @@ export function MonaChat({ salonId }: { salonId: string }) {
             </div>
           </header>
 
-          <div ref={log} role="log" aria-live="polite" aria-busy={busy} aria-label={t("logLabel")} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div
+            ref={log}
+            role="log"
+            aria-live="polite"
+            aria-busy={busy}
+            aria-label={t("logLabel")}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+          >
             {entries.length === 0 ? (
-              <div className="grid justify-items-center gap-3 py-2 text-center" data-component="MonaWelcome">
+              <div className="grid justify-items-center gap-3 px-2 py-2 text-center" data-component="MonaWelcome">
                 <Image src="/images/mona-magnifier.png" alt="" width={720} height={715} sizes="112px" className="h-auto w-28" />
-                <p className="font-heading text-lg">{t("welcomeTitle")}</p>
+                <p className="font-heading text-xl">{t("welcomeTitle")}</p>
                 <p className="text-sm text-body">{t("welcomeBody")}</p>
                 {!unavailable && (
-                  <ul className="mt-1 grid w-full gap-2">
+                  <ul className="mt-2 flex flex-wrap justify-center gap-2">
                     {SUGGESTIONS.map((key) => (
                       <li key={key}>
+                        {/* DESIGN.md chip: a 32px pill with a Line ring. */}
                         <button
                           type="button"
-                          onClick={() => void send(t(`suggestions.${key}`))}
-                          className="w-full rounded-full bg-lavender px-4 py-2 text-left text-sm text-foreground outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-ring"
+                          onClick={() => send(t(`suggestions.${key}`))}
+                          className="min-h-8 rounded-full bg-card px-3 py-1 text-left text-sm text-foreground ring-1 ring-border transition-colors outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-ring"
                         >
                           {t(`suggestions.${key}`)}
                         </button>
@@ -277,51 +314,64 @@ export function MonaChat({ salonId }: { salonId: string }) {
                 )}
               </div>
             ) : (
-              <ol className="grid gap-4">
-                {entries.map((entry) => (
-                  <li key={entry.id} className={entry.from === "you" ? "max-w-[85%] justify-self-end" : "justify-self-start"}>
-                    <span className="sr-only">{entry.from === "you" ? t("you") : t("title")}: </span>
-                    {entry.from === "you" ? (
-                      <p className="rounded-2xl bg-lavender px-4 py-2 text-sm whitespace-pre-wrap">{entry.text}</p>
-                    ) : (
-                      <div className="grid gap-2 text-sm">
-                        {entry.text && <p className="whitespace-pre-wrap">{entry.text}</p>}
-                        {entry.proposal && (
-                          <ProposalCard
-                            actions={entry.proposal.actions}
-                            answer={entry.proposal.answer === "waiting" && busy ? "sending" : entry.proposal.answer}
-                            onAnswer={(approve) => void answer(entry.id, approve)}
-                          />
-                        )}
-                        {entry.error && (
-                          <p className="flex items-start gap-2 text-destructive">
-                            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                            {t(`errors.${entry.error}`)}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                ))}
+              <ol className="grid gap-3">
+                {entries.map((entry, index) => {
+                  const live = busy && index === entries.length - 1;
+                  if (entry.from === "you") {
+                    return (
+                      <li key={entry.id} className="max-w-[85%] justify-self-end">
+                        <span className="sr-only">{t("you")}: </span>
+                        <p className="rounded-2xl rounded-br-md bg-lavender px-4 py-2.5 text-sm whitespace-pre-wrap">{entry.text}</p>
+                      </li>
+                    );
+                  }
+                  const waiting = live && !entry.text && !entry.proposal && !entry.error;
+                  return (
+                    <li key={entry.id} className="grid max-w-[92%] justify-items-start gap-2 justify-self-start text-sm">
+                      <span className="sr-only">{t("title")}: </span>
+                      {(entry.text || waiting) && (
+                        <div className="rounded-2xl rounded-bl-md bg-muted px-4 py-2.5">
+                          {waiting ? <TypingDots /> : <MessageText text={entry.text} />}
+                        </div>
+                      )}
+                      {entry.proposal && (
+                        <ProposalCard
+                          actions={entry.proposal.actions}
+                          answer={entry.proposal.answer === "waiting" && busy ? "sending" : entry.proposal.answer}
+                          onAnswer={(approve) => void answer(entry.id, approve)}
+                        />
+                      )}
+                      {entry.stopped && <p className="px-1 text-xs text-muted-foreground">{t("stopped")}</p>}
+                      {entry.error && (
+                        <p className="flex items-start gap-2 px-1 text-destructive">
+                          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                          {t(`errors.${entry.error}`)}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             )}
-            {/* Outside the busy log, so "Checking the schedule…" is announced while the reply is held back. */}
-            <p role="status" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground empty:hidden">
-              {activity && (
-                <>
-                  <Sparkles aria-hidden className="size-4 animate-pulse motion-reduce:animate-none" />
-                  {activity === "thinking" ? t("thinking") : activity === "action" ? t("preparing") : t(`tools.${activity}`)}
-                </>
-              )}
-            </p>
           </div>
 
-          <form method="post" onSubmit={onSubmit} className="grid gap-2 border-t border-border px-4 py-3">
+          {/* Outside the busy log, so "Checking the schedule…" is announced while the reply is held back. */}
+          <p role="status" className="flex items-center gap-2 px-5 pb-1 text-xs text-muted-foreground empty:hidden">
+            {activity && (
+              <>
+                <Sparkles aria-hidden className="size-3.5 animate-pulse motion-reduce:animate-none" />
+                {activity === "thinking" ? t("thinking") : activity === "action" ? t("preparing") : t(`tools.${activity}`)}
+              </>
+            )}
+          </p>
+
+          <form method="post" onSubmit={onSubmit} className="grid gap-2 border-t border-border px-4 pt-3 pb-3">
             {unavailable && <p className="text-sm text-muted-foreground">{t(`errors.${unavailable}`)}</p>}
             <div className="flex items-end gap-2">
               <label htmlFor={`${panelId}-input`} className="sr-only">
                 {t("inputLabel")}
               </label>
+              {/* DESIGN.md input: 48px, 16px text (which also stops iOS zooming in on focus), Muted edge. */}
               <textarea
                 id={`${panelId}-input`}
                 ref={input}
@@ -333,18 +383,24 @@ export function MonaChat({ salonId }: { salonId: string }) {
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={t("placeholder")}
-                className="max-h-32 min-h-10 flex-1 resize-none rounded-[20px] border border-input bg-card px-4 py-2 text-sm outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50"
+                className="max-h-36 min-h-12 flex-1 resize-none rounded-3xl border border-input bg-card px-5 py-3 text-base leading-6 outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               />
-              <Button
-                type="submit"
-                className={cn(pillButtonSm, "size-10 px-0")}
-                disabled={busy || unavailable !== null || !draft.trim()}
-                aria-label={t("send")}
-              >
-                <ArrowUp aria-hidden />
-              </Button>
+              {busy ? (
+                <Button type="button" variant="outline" className="size-12 shrink-0 rounded-full border-input bg-card px-0" onClick={stop} aria-label={t("stop")}>
+                  <Square aria-hidden className="size-3.5 fill-current" />
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  className={cn(pillButton, "size-12 shrink-0 px-0")}
+                  disabled={unavailable !== null || !draft.trim()}
+                  aria-label={t("send")}
+                >
+                  <ArrowUp aria-hidden />
+                </Button>
+              )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("disclaimer")}</p>
+            <p className="px-1 text-xs text-muted-foreground">{t("disclaimer")}</p>
           </form>
         </section>
       )}
@@ -356,7 +412,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
         data-component="MonaLauncher"
-        className="fixed right-4 bottom-4 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-butter px-5 text-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border),0_8px_24px_-12px_rgba(18,18,42,0.35)] outline-none transition-transform hover:scale-[1.04] focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100"
+        className="fixed right-4 bottom-4 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-butter px-5 text-sm font-semibold text-foreground ring-1 ring-border transition-transform outline-none hover:scale-[1.04] focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100"
       >
         {open ? <X aria-hidden className="size-4" /> : <Sparkles aria-hidden className="size-4" />}
         {open ? t("close") : t("open")}

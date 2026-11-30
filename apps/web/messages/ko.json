@@ -1356,7 +1356,7 @@
     "logLabel": "Mona와의 대화",
     "you": "나",
     "inputLabel": "Mona에게 메시지 보내기",
-    "placeholder": "일정, 고객, 서비스에 대해 물어보세요",
+    "placeholder": "Mona에게 메시지 보내기",
     "send": "보내기",
     "disclaimer": "Mona도 실수할 수 있어요. 중요한 내용은 앱에서 확인하세요.",
     "preparing": "변경 사항을 준비하는 중…",
@@ -1421,6 +1421,8 @@
         "notAnOpenTime": "일정표의 예약 가능 시간이 아니에요. 확인하면 그래도 예약돼요.",
         "replacesWeek": "한 주 전체를 바꿔요. 목록에 없는 요일은 휴무가 돼요."
       }
-    }
+    },
+    "stop": "중지",
+    "stopped": "중지했어요."
   }
 }

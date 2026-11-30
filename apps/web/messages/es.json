@@ -1356,7 +1356,7 @@
     "logLabel": "Conversación con Mona",
     "you": "Tú",
     "inputLabel": "Mensaje para Mona",
-    "placeholder": "Pregunta por tu agenda, clientes o servicios",
+    "placeholder": "Escribe a Mona",
     "send": "Enviar",
     "disclaimer": "Mona puede equivocarse. Comprueba lo importante en la app.",
     "preparing": "Preparando el cambio…",
@@ -1421,6 +1421,8 @@
         "notAnOpenTime": "Esta no es una de las horas libres de la agenda. Si confirmas, se reservará igualmente.",
         "replacesWeek": "Reemplaza toda la semana. Los días que no aparecen quedarán cerrados."
       }
-    }
+    },
+    "stop": "Detener",
+    "stopped": "Detenido."
   }
 }

@@ -1356,7 +1356,7 @@
     "logLabel": "与 Mona 的对话",
     "you": "你",
     "inputLabel": "给 Mona 发消息",
-    "placeholder": "询问日程、客户或服务",
+    "placeholder": "给 Mona 发消息",
     "send": "发送",
     "disclaimer": "Mona 可能会出错。重要信息请在应用中核实。",
     "preparing": "正在准备更改…",
@@ -1421,6 +1421,8 @@
         "notAnOpenTime": "这不是日程中的可预约时间。确认后仍会预约。",
         "replacesWeek": "将替换整周设置。未列出的日子将设为休息。"
       }
-    }
+    },
+    "stop": "停止",
+    "stopped": "已停止。"
   }
 }

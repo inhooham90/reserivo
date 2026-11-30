@@ -1356,7 +1356,7 @@
     "logLabel": "Conversation with Mona",
     "you": "You",
     "inputLabel": "Message Mona",
-    "placeholder": "Ask about your schedule, clients or services",
+    "placeholder": "Message Mona",
     "send": "Send",
     "disclaimer": "Mona can make mistakes. Check anything important in the app.",
     "preparing": "Preparing the change…",
@@ -1421,6 +1421,8 @@
         "notAnOpenTime": "This isn't one of the open times on the schedule. It will still be booked if you confirm.",
         "replacesWeek": "Replaces the whole week. Days not listed will be closed."
       }
-    }
+    },
+    "stop": "Stop",
+    "stopped": "Stopped."
   }
 }
