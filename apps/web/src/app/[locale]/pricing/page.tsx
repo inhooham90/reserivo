@@ -1,4 +1,4 @@
-import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, LEGAL, PLAN_PRICE_CENTS } from "@reserivo/shared";
+import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, LEGAL, PLAN_IDS, PLANS } from "@reserivo/shared";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -14,16 +14,18 @@ import { cn } from "cn";
 
 type Props = { params: Promise<{ locale: string }> };
 
-const FEATURES = ["page", "team", "unlimited", "reminders", "clients", "messages"] as const;
-const FAQ = ["offer", "perPerson", "cancel", "ends", "clientsPay", "promo"] as const;
+const FEATURES = ["page", "team", "unlimited", "reminders", "clients", "messages", "mona"] as const;
+const FAQ = ["offer", "perPerson", "grow", "cancel", "ends", "clientsPay", "promo"] as const;
 
 /**
  * The public pricing page, on the website board's type roles (Fredoka
- * headings, serif body in olive) like the home page. One plan, so one card:
- * the launch offer leads while INTRO_OFFER_ADVERTISED is on, and the regular
- * price takes over when it is switched off. The amounts come from
- * packages/shared/src/billing.ts, the same constants the billing pane uses, and
- * must match the Stripe price and coupon (the API warns at boot when they do not).
+ * headings, serif body in olive) like the home page. Three plans by how many
+ * people take appointments, every one with every feature, so the cards differ
+ * only in size and price and the feature list is shown once beneath them. The
+ * launch offer leads each card while INTRO_OFFER_ADVERTISED is on. The amounts
+ * come from PLANS in packages/shared/src/billing.ts, the same constants the
+ * billing pane and Terms section 8 use, and must match the Stripe prices and
+ * coupons (the API warns at boot when they do not).
  */
 export default async function PricingPage({ params }: Props) {
   const { locale } = await params;
@@ -32,7 +34,7 @@ export default async function PricingPage({ params }: Props) {
   const loc = locale as Locale;
   const values = {
     intro: formatPrice(INTRO_PRICE_CENTS, loc),
-    price: formatPrice(PLAN_PRICE_CENTS, loc),
+    price: formatPrice(PLANS.SOLO.priceCents, loc),
     months: INTRO_MONTHS,
     product: LEGAL.product,
     email: LEGAL.supportEmail,
@@ -58,51 +60,67 @@ export default async function PricingPage({ params }: Props) {
           <p className="max-w-[34rem] font-display text-lg leading-normal text-mona-ink md:text-xl">{t("subtitle")}</p>
         </section>
 
-        {/* The plan. */}
-        <section
-          data-component="PlanCard"
-          aria-labelledby="plan-title"
-          className="mx-auto mt-12 grid max-w-[920px] overflow-hidden rounded-2xl border border-rule bg-white md:mt-16 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-        >
-          <div className="grid content-start gap-4 bg-mona-butter p-8 md:p-10">
-            <h2 id="plan-title" className="font-brand text-2xl font-bold text-mona-ink">
-              {t("planName", values)}
-            </h2>
-            {INTRO_OFFER_ADVERTISED ? (
-              <>
-                <p className="justify-self-start rounded-full bg-mona-ink px-3 py-1 text-sm font-semibold text-white">{t("offerBadge")}</p>
-                <p className="flex flex-wrap items-baseline gap-x-2 text-mona-ink">
-                  <span className="font-brand text-[64px] leading-none font-bold">{values.intro}</span>
-                  <span className="font-display text-lg">{t("perMonthFor", values)}</span>
-                </p>
-                <p className="font-display text-lg text-mona-ink">{t("then", values)}</p>
-              </>
-            ) : (
-              <p className="flex flex-wrap items-baseline gap-x-2 text-mona-ink">
-                <span className="font-brand text-[64px] leading-none font-bold">{values.price}</span>
-                <span className="font-display text-lg">{t("perMonth")}</span>
-              </p>
-            )}
-            <p className="font-display text-base text-olive">{t("perBusiness")}</p>
-            <div className="mt-2">
-              <Button nativeButton={false} className={inkPill} render={<Link href="/register" />}>
-                {t("cta")}
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-            </div>
+        {/* The plans. */}
+        <section aria-labelledby="plans-title" className="mx-auto mt-12 max-w-[1080px] md:mt-16">
+          <h2 id="plans-title" className="sr-only">
+            {t("title")}
+          </h2>
+          <ul className="grid gap-5 md:grid-cols-3">
+            {PLAN_IDS.map((id) => {
+              const price = formatPrice(PLANS[id].priceCents, loc);
+              return (
+                <li
+                  key={id}
+                  data-component="PlanCard"
+                  className={cn(
+                    "grid content-start gap-3 rounded-2xl border border-rule p-7 md:p-8",
+                    id === "TEAM" ? "bg-mona-butter" : "bg-white",
+                  )}
+                >
+                  <h3 className="font-brand text-2xl font-bold text-mona-ink">{t(`plans.${id}.name`)}</h3>
+                  <p className="font-display text-base text-olive">{t(`plans.${id}.who`)}</p>
+                  {INTRO_OFFER_ADVERTISED ? (
+                    <>
+                      <p className="mt-2 justify-self-start rounded-full bg-mona-ink px-3 py-1 text-sm font-semibold text-white">{t("offerBadge")}</p>
+                      <p className="flex flex-wrap items-baseline gap-x-2 text-mona-ink">
+                        <span className="font-brand text-[52px] leading-none font-bold">{values.intro}</span>
+                        <span className="font-display text-base">{t("perMonthFor", values)}</span>
+                      </p>
+                      <p className="font-display text-lg text-mona-ink">{t("then", { price })}</p>
+                    </>
+                  ) : (
+                    <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-mona-ink">
+                      <span className="font-brand text-[52px] leading-none font-bold">{price}</span>
+                      <span className="font-display text-lg">{t("perMonth")}</span>
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-5 text-center font-display text-base text-olive">{t("perBusiness")}</p>
+          <div className="mt-6 grid justify-items-center gap-3">
+            <Button nativeButton={false} className={inkPill} render={<Link href="/register" />}>
+              {t("cta")}
+              <ArrowRight data-icon="inline-end" />
+            </Button>
             <p className="text-sm text-olive">{t("ctaNote", values)}</p>
           </div>
-          <div className="grid content-start gap-5 p-8 md:p-10">
-            <h3 className="font-brand text-xl font-semibold text-mona-ink">{t("includedTitle")}</h3>
-            <ul className="grid gap-3.5">
-              {FEATURES.map((key) => (
-                <li key={key} className="flex gap-3 font-display text-[17px] leading-snug text-mona-ink">
-                  <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
-                  {t(`features.${key}`, values)}
-                </li>
-              ))}
-            </ul>
-          </div>
+        </section>
+
+        {/* Every plan has all of it, so it is said once. */}
+        <section aria-labelledby="included-title" className="mx-auto mt-12 max-w-[920px] rounded-2xl border border-rule bg-white p-8 md:mt-16 md:p-10">
+          <h2 id="included-title" className="font-brand text-xl font-semibold text-mona-ink">
+            {t("includedTitle")}
+          </h2>
+          <ul className="mt-5 grid gap-3.5 md:grid-cols-2 md:gap-x-10">
+            {FEATURES.map((key) => (
+              <li key={key} className="flex gap-3 font-display text-[17px] leading-snug text-mona-ink">
+                <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
+                {t(`features.${key}`, values)}
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Questions. Native disclosure: keyboard and screen-reader behaviour for free. */}
@@ -138,7 +156,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("metaTitle", { product: LEGAL.product }),
     description: INTRO_OFFER_ADVERTISED
-      ? t("metaOffer", { intro: formatPrice(INTRO_PRICE_CENTS, loc), months: INTRO_MONTHS, price: formatPrice(PLAN_PRICE_CENTS, loc) })
-      : t("metaPlan", { price: formatPrice(PLAN_PRICE_CENTS, loc) }),
+      ? t("metaOffer", { intro: formatPrice(INTRO_PRICE_CENTS, loc), months: INTRO_MONTHS, price: formatPrice(PLANS.SOLO.priceCents, loc) })
+      : t("metaPlan", { price: formatPrice(PLANS.SOLO.priceCents, loc) }),
   };
 }

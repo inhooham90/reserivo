@@ -6,9 +6,49 @@ import { z } from 'zod';
  * Stripe dashboard has to be mirrored here or the page says the wrong amount.
  */
 
-/** The plan: $29 a month. */
-export const PLAN_PRICE_CENTS = 2900;
-/** The introductory offer: $1 a month for the first three months (a $28-off repeating coupon). */
+/**
+ * Three plans, by how many people take appointments (hold the DESIGNER
+ * role). Managers who don't take appointments never count. `maxBookable`
+ * null means unlimited. `monaCapUsd` is what the business may spend on Mona
+ * per month, so her allowance grows with what the business pays.
+ */
+export const PLAN_IDS = ['SOLO', 'TEAM', 'STUDIO'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+export const planIdSchema = z.enum(PLAN_IDS);
+
+export const PLANS: Record<PlanId, { priceCents: number; maxBookable: number | null; monaCapUsd: number }> = {
+  SOLO: { priceCents: 1900, maxBookable: 1, monaCapUsd: 5 },
+  TEAM: { priceCents: 3900, maxBookable: 9, monaCapUsd: 20 },
+  STUDIO: { priceCents: 7900, maxBookable: null, monaCapUsd: 40 },
+};
+
+/**
+ * The single $29 plan sold before the tiers (until December 2026). A
+ * subscription still on its Stripe price is `LEGACY`: unlimited team, Team's
+ * Mona allowance, and moved to a tier after 30 days' notice.
+ */
+export const LEGACY_PLAN_PRICE_CENTS = 2900;
+export type SubscriptionPlan = PlanId | 'LEGACY';
+export const subscriptionPlanSchema = z.enum([...PLAN_IDS, 'LEGACY']);
+
+export function planFits(plan: PlanId, bookable: number): boolean {
+  const max = PLANS[plan].maxBookable;
+  return max === null || bookable <= max;
+}
+
+/** The smallest plan that covers a team with this many people taking appointments. */
+export function planForTeam(bookable: number): PlanId {
+  return PLAN_IDS.find((id) => planFits(id, bookable)) ?? 'STUDIO';
+}
+
+export function planPriceCents(plan: SubscriptionPlan): number {
+  return plan === 'LEGACY' ? LEGACY_PLAN_PRICE_CENTS : PLANS[plan].priceCents;
+}
+
+/**
+ * The introductory offer: $1 a month for the first three months, on every
+ * plan (one repeating coupon per plan, each the plan's price less $1).
+ */
 export const INTRO_PRICE_CENTS = 100;
 export const INTRO_MONTHS = 3;
 /**
@@ -61,6 +101,14 @@ export const billingStatusSchema = z.object({
   hasBillingAccount: z.boolean(),
   /** The first subscription gets the intro discount, or a promo code instead. Later ones pay full price. */
   introOffer: z.boolean(),
+  /** False while the server still sells the single legacy plan (the tier prices are not configured). */
+  tiers: z.boolean(),
+  /** The plan the subscription is on; null when there is none. */
+  plan: subscriptionPlanSchema.nullable(),
+  /** People who take appointments now, plus invitations out to people who would. */
+  bookable: z.number().int(),
+  /** The smallest plan that covers that team: what checkout sells, and the least a manager may switch to. */
+  requiredPlan: planIdSchema,
 });
 export type BillingStatus = z.infer<typeof billingStatusSchema>;
 
@@ -72,9 +120,17 @@ export const startCheckoutSchema = z.object({
     .max(64)
     .transform((v) => v || undefined)
     .optional(),
+  /** A bigger plan than the team needs yet. Omit for the smallest that fits; one that doesn't fit is refused. */
+  plan: planIdSchema.optional(),
 });
 export type StartCheckoutInput = z.infer<typeof startCheckoutSchema>;
 
 /** Both checkout and the billing portal answer with a Stripe-hosted URL to send the browser to. */
 export const billingRedirectSchema = z.object({ url: z.string() });
 export type BillingRedirect = z.infer<typeof billingRedirectSchema>;
+
+export const changePlanSchema = z.object({ plan: planIdSchema });
+export type ChangePlanInput = z.infer<typeof changePlanSchema>;
+
+/** The API's refusal when adding someone who takes appointments would outgrow the plan. */
+export const PLAN_LIMIT_CODE = 'PLAN_LIMIT';

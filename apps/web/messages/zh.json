@@ -934,7 +934,7 @@
       "promoHint": "有优惠码？它将代替首期优惠价格。",
       "subscribe": "前往付款",
       "invoices": "历史发票",
-      "renewal": "优惠期结束后，每月按 {price} 自动续订，直至您取消。可随时在“管理账单”中取消。",
+      "renewal": "优惠期结束后每月按 {price} 自动续订，直到你取消。可随时在“管理账单”中取消。",
       "notice": {
         "paused": {
           "title": "在线预约已暂停",
@@ -960,8 +960,23 @@
       "offerBadge": "上线优惠",
       "offerPrice": "{months} 个月内每月 {intro}",
       "offerThen": "之后每月 {price}。",
-      "included": "整个商家一个价格：所有团队成员，预约不限。",
-      "redirecting": "正在打开 Stripe…"
+      "included": "包含全部功能，预约和客户数量不限。",
+      "redirecting": "正在打开 Stripe…",
+      "plans": {
+        "SOLO": "Solo",
+        "TEAM": "Team",
+        "STUDIO": "Studio",
+        "LEGACY": "旧方案"
+      },
+      "planLabel": "方案",
+      "planLine": "{plan}，每月 {price}。{count} 人接受预约。",
+      "planFor": "{plan} 方案，适用于 {count} 人接受预约",
+      "legacyNote": "你正在使用之前的单一方案。它将改为适合你团队规模的 {plan} 方案（每月 {price}），我们会提前 30 天发邮件通知你。",
+      "changeTitle": "更改方案",
+      "changeHint": "方案按接受预约的人数划分：Solo 为 1 人，Team 最多 9 人，Studio 为 10 人及以上。切换立即生效，本月剩余时间的差额将在下一张账单中收取或抵扣。",
+      "switchTo": "切换到 {plan}，每月 {price}",
+      "confirmSwitch": "确认：{plan}，每月 {price}",
+      "tooSmall": "{plan} 支持的人数少于目前接受预约的人数。"
     },
     "businessRequest": {
       "title": "申请商家账户",
@@ -1205,21 +1220,20 @@
   "promo": {
     "label": "上线优惠",
     "badge": "上线优惠：",
-    "text": "前 {months} 个月每月 {intro}，之后每月 {price}。",
+    "text": "前 {months} 个月每月 {intro}，之后每月 {price} 起。",
     "link": "查看价格"
   },
   "pricing": {
     "metaTitle": "价格 · {product}",
-    "metaOffer": "每个商家一个方案：前 {months} 个月每月 {intro}，之后每月 {price}。包含全部功能，可随时取消。",
-    "metaPlan": "每个商家一个方案：每月 {price}。包含全部功能，可随时取消。",
-    "title": "为整个商家准备的一个简单方案",
-    "subtitle": "每位团队成员都可使用全部功能。无安装费，无按预约收费，可随时取消。",
-    "planName": "{product}",
+    "metaOffer": "按接受预约的人数计费，每月 {price} 起。前 {months} 个月每月 {intro}。包含全部功能，随时取消。",
+    "metaPlan": "按接受预约的人数计费，每月 {price} 起。包含全部功能，随时取消。",
+    "title": "随团队成长的简单方案",
+    "subtitle": "每个方案都包含全部功能。只按接受预约的人数付费，没有开通费，也没有按预约收取的费用。随时取消。",
     "offerBadge": "上线优惠",
-    "perMonthFor": "/月，前 {months} 个月",
+    "perMonthFor": "/月（前 {months} 个月）",
     "then": "之后每月 {price}。",
     "perMonth": "/月",
-    "perBusiness": "无论团队有多少成员，每个商家只需一个价格。",
+    "perBusiness": "不接受预约的店长始终免费。",
     "cta": "立即开始",
     "ctaNote": "创建账户后，请发送电子邮件至 {email}，我们会为您的商家开通。",
     "includedTitle": "包含全部功能",
@@ -1229,17 +1243,18 @@
       "unlimited": "预约和客户数量不限",
       "reminders": "每笔预约都有确认和提醒邮件",
       "clients": "包含备注和到店记录的客户档案，联系方式仅管理员可见",
-      "messages": "与客户发消息，无需透露任何人的电话号码"
+      "messages": "与客户发消息，无需透露任何人的电话号码",
+      "mona": "AI 助手 Mona：帮你查询信息、安排预约并协助设置"
     },
     "faqTitle": "常见问题",
     "faq": {
       "offer": {
         "q": "上线优惠如何使用？",
-        "a": "您的商家前 {months} 个月每月支付 {intro}，之后每月 {price}。订阅时自动生效，无需输入优惠码。"
+        "a": "无论哪个方案，你的商家前 {months} 个月每月只需 {intro}，之后按该方案的正常价格收费。订阅时自动生效，无需输入代码。"
       },
       "perPerson": {
-        "q": "需要按团队成员付费吗？",
-        "a": "不需要。无论添加多少团队成员，每个商家只需一个价格。"
+        "q": "方案是怎么划分的？",
+        "a": "按接受预约的人数划分：Solo 适用于 1 人，Team 适用于 2 至 9 人，Studio 适用于 10 人及以上。每个方案都包含全部功能。不亲自接受预约的店长和前台不计入人数。"
       },
       "cancel": {
         "q": "可以随时取消吗？",
@@ -1256,6 +1271,24 @@
       "promo": {
         "q": "我有优惠码，在哪里输入？",
         "a": "在设置中的“账单”页面、前往付款之前输入。优惠码将代替上线优惠。"
+      },
+      "grow": {
+        "q": "团队扩大了怎么办？",
+        "a": "在添加会超出方案人数的成员之前，我们会请店长先在账单设置中切换到更高的方案。未经确认，绝不会自动升级或扣费。本月剩余时间的差额会计入下一张账单；团队变小后也可以切换回较低的方案。"
+      }
+    },
+    "plans": {
+      "SOLO": {
+        "name": "Solo",
+        "who": "1 人接受预约"
+      },
+      "TEAM": {
+        "name": "Team",
+        "who": "2 至 9 人接受预约"
+      },
+      "STUDIO": {
+        "name": "Studio",
+        "who": "10 人及以上，不限人数"
       }
     }
   },

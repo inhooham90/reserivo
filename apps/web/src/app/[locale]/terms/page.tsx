@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { LegalPage } from "@/components/legal/legal-page";
-import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, PLAN_PRICE_CENTS } from "@reserivo/shared";
+import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, LEGACY_PLAN_PRICE_CENTS, PLANS } from "@reserivo/shared";
 import { LEGAL } from "@/lib/legal";
 
 const dollars = (cents: number) => "$" + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
@@ -159,18 +159,41 @@ export default function TermsPage() {
         service is between them and the business.
       </p>
       <p>
-        <strong>Businesses.</strong> Taking bookings online needs a subscription of {dollars(PLAN_PRICE_CENTS)} a month
-        per business, plus any sales tax that applies.
+        <strong>Businesses.</strong> Taking bookings online needs a subscription, per business, plus any sales tax
+        that applies. The plan depends on how many people take appointments at the business; managers and other staff
+        who do not take appointments themselves are not counted, and every plan includes every feature:
+      </p>
+      <ul>
+        <li>Solo, for 1 person taking appointments: {dollars(PLANS.SOLO.priceCents)} a month</li>
+        <li>
+          Team, for 2 to {PLANS.TEAM.maxBookable} people taking appointments: {dollars(PLANS.TEAM.priceCents)} a month
+        </li>
+        <li>
+          Studio, for {(PLANS.TEAM.maxBookable ?? 0) + 1} or more: {dollars(PLANS.STUDIO.priceCents)} a month
+        </li>
+      </ul>
+      <p>
         {INTRO_OFFER_ADVERTISED && (
           <>
-            {" "}
             A business’s first subscription is {dollars(INTRO_PRICE_CENTS)} a month for its first {INTRO_MONTHS} months
-            and {dollars(PLAN_PRICE_CENTS)} a month after that. A promotion code, where we offer one, replaces that
-            introductory price rather than adding to it.
+            on the plan it starts on, and that plan’s price after that. A promotion code, where we offer one, replaces
+            that introductory price rather than adding to it.{" "}
           </>
-        )}{" "}
+        )}
         Without a subscription the schedule, client records and your team’s own bookings keep working; only online
         booking is paused.
+      </p>
+      <p>
+        <strong>Changing plan.</strong> When you subscribe, you get the smallest plan that covers your team. If adding
+        someone who takes appointments would take you past your plan, we ask a manager to choose the larger plan
+        first; we never move you to a more expensive plan without that choice. A manager can also move to a smaller
+        plan that still covers the team. A change of plan takes effect at once, and the difference for the rest of the
+        month is charged or credited on your next invoice.
+      </p>
+      <p>
+        <strong>Earlier subscriptions.</strong> A business that subscribed to our earlier single plan at{" "}
+        {dollars(LEGACY_PLAN_PRICE_CENTS)} a month stays on it until we move it to the plan for its team’s size, which
+        we do only after emailing its managers at least 30 days beforehand.
       </p>
       <p>
         <strong>It renews automatically.</strong> The subscription is charged each month, in advance, to the payment

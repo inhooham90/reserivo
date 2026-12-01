@@ -29,6 +29,8 @@ export class PriceNoticeScheduler {
     try {
       const sent = await this.billing.sweepPriceNotices();
       if (sent) this.logger.log(`Sent ${sent} price-change notice(s)`);
+      const { notified, moved } = await this.billing.sweepPlanMigrations();
+      if (notified || moved) this.logger.log(`Old-plan subscriptions: ${notified} notified, ${moved} moved to a plan`);
     } catch (err) {
       this.logger.error('Price notice sweep failed', err instanceof Error ? err.stack : String(err));
     } finally {

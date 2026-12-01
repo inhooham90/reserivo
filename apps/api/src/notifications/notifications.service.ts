@@ -58,6 +58,7 @@ const ALWAYS_SENT: ReadonlySet<NotificationEvent['type']> = new Set([
   'appointment.confirm_request',
   // A notice about a charge, which the person is owed whatever they unsubscribed from.
   'billing.price_change',
+  'billing.plan_change',
 ]);
 
 @Injectable()

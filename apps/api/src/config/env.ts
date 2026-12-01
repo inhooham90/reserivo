@@ -57,6 +57,19 @@ const envSchema = z.object({
   STRIPE_INTRO_COUPON_ID: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   /**
+   * The three plans (packages/shared billing.ts): one recurring monthly Price
+   * each, and optionally one intro coupon each (the plan's price less $1,
+   * repeating for 3 months). Set all three prices or none. With none, the
+   * server keeps selling the single plan behind STRIPE_PRICE_ID, which stays
+   * set afterwards so subscriptions bought on it are still recognised.
+   */
+  STRIPE_PRICE_SOLO: optionalString,
+  STRIPE_PRICE_TEAM: optionalString,
+  STRIPE_PRICE_STUDIO: optionalString,
+  STRIPE_INTRO_COUPON_SOLO: optionalString,
+  STRIPE_INTRO_COUPON_TEAM: optionalString,
+  STRIPE_INTRO_COUPON_STUDIO: optionalString,
+  /**
    * Sales tax through Stripe Tax. Leave unset until Stripe Tax is switched on
    * in the dashboard and the company is registered in each state where it must
    * collect (none yet; see deploy/HEROKU.md → Sales tax): with this on and Stripe Tax off, every
@@ -103,6 +116,12 @@ const envSchema = z.object({
   if (!env.STRIPE_SECRET_KEY) return;
   for (const key of ['STRIPE_PRICE_ID', 'STRIPE_WEBHOOK_SECRET'] as const) {
     if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `required when STRIPE_SECRET_KEY is set` });
+  }
+  const tiers = ['STRIPE_PRICE_SOLO', 'STRIPE_PRICE_TEAM', 'STRIPE_PRICE_STUDIO'] as const;
+  if (tiers.some((key) => env[key])) {
+    for (const key of tiers) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'set all three plan prices or none' });
+    }
   }
 });
 

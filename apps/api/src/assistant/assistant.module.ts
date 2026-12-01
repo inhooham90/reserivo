@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingModule } from '../billing/billing.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { AvailabilityModule } from '../availability/availability.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
@@ -13,7 +14,7 @@ import { AssistantService } from './assistant.service.js';
 import { AssistantTools } from './assistant.tools.js';
 
 @Module({
-  imports: [AppointmentsModule, AvailabilityModule, CustomersModule, MembersModule, SalonHoursModule, SalonsModule, ServicesModule],
+  imports: [BillingModule, AppointmentsModule, AvailabilityModule, CustomersModule, MembersModule, SalonHoursModule, SalonsModule, ServicesModule],
   controllers: [AssistantController],
   providers: [AssistantService, AssistantTools, AssistantActions, AssistantRetentionScheduler],
 })

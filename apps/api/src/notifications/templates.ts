@@ -183,6 +183,24 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         html: wrap('Your price is about to change', lines, cta),
       };
     }
+    case 'billing.plan_change': {
+      const d = event.data;
+      const date = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: d.timezone }).format(new Date(d.effectiveAt));
+      const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+      const direction = d.priceCents < d.oldPriceCents ? 'goes down' : d.priceCents > d.oldPriceCents ? 'goes up' : 'stays the same';
+      const lines = [
+        `Hi ${event.to.name},`,
+        `Morrri now has three plans, priced by how many people take appointments: Solo (1 person), Team (2 to 9) and Studio (10 or more). The single ${usd(d.oldPriceCents)} plan ${d.businessName} is on is being retired.`,
+        `For the size of your team today, ${d.businessName} moves to the ${d.planName} plan at ${usd(d.priceCents)} a month, so your price ${direction}. The change applies from your first renewal on or after ${date}; until then nothing changes, and nothing is charged for the switch itself.`,
+        'Everything you use today stays included. If the new plan isn’t right for you, you can cancel before that date from Billing in your business settings, under Manage billing, and the subscription simply runs to the end of the month already paid for.',
+      ];
+      const cta = { label: 'Open Billing', href: d.link };
+      return {
+        subject: `Your Morrri plan changes on ${date}`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap('Your plan is changing', lines, cta),
+      };
+    }
     case 'message.received': {
       const d = event.data;
       // Deliberately no message body: the email is a nudge, the conversation lives in the app.

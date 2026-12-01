@@ -130,7 +130,7 @@ describe('BillingService setup check', () => {
 
   function make(stripe: Partial<Record<keyof StripeClient, unknown>>, env = base) {
     const config = { get: (k: keyof Env) => env[k] } as unknown as ConfigService<Env, true>;
-    const prisma = { salon: { findUnique: vi.fn().mockResolvedValue({ id: 's1', ...blank, stripeCustomerId: null, introOfferUsedAt: null, subscriptionPeriodEnd: null, subscriptionCancelAtPeriodEnd: false }) } };
+    const prisma = { salon: { findUnique: vi.fn().mockResolvedValue({ id: 's1', ...blank, stripeCustomerId: null, introOfferUsedAt: null, subscriptionPeriodEnd: null, subscriptionCancelAtPeriodEnd: false }) }, salonMembership: { count: vi.fn().mockResolvedValue(1) }, invitation: { count: vi.fn().mockResolvedValue(0) } };
     return new BillingService(prisma as unknown as PrismaService, stripe as unknown as StripeClient, config, { emit: () => undefined } as unknown as NotificationsService);
   }
   const notFound = () => Promise.reject(new StripeRequestError(404, 'resource_missing', 'No such price'));

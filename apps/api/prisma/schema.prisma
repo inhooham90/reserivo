@@ -143,6 +143,11 @@ model Salon {
   /// When the subscription's discount (intro price or promo) ends, from Stripe.
   /// Null when it pays full price already or the discount never ends.
   discountEndsAt                DateTime? @db.Timestamptz(6)
+  /// SOLO, TEAM or STUDIO, or LEGACY for the single $29 plan sold before the
+  /// tiers; from the subscription's Stripe price on each webhook sync.
+  subscriptionPlan              String?
+  /// A LEGACY subscription was told it moves to a tier 30 days after this.
+  planMigrationNoticeAt         DateTime? @db.Timestamptz(6)
   /// The "your price is about to change" email went out for that date.
   priceNoticeSentAt             DateTime? @db.Timestamptz(6)
   /// Bookable without a subscription until then. Businesses that existed

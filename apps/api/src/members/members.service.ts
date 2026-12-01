@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { BLOCKING_STATUSES, type Member, type SalonRole, type UpdateMemberInput } from '@reserivo/shared';
+import { BillingService } from '../billing/billing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
 import { assertManager, isManager } from '../tenancy/access.js';
@@ -23,6 +24,7 @@ export class MembersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly salonHours: SalonHoursService,
+    private readonly billing: BillingService,
   ) {}
 
   async list(tenant: TenantContext): Promise<Member[]> {
@@ -58,6 +60,8 @@ export class MembersService {
         }
       }
       gainsDesigner = !had('DESIGNER') && will('DESIGNER');
+      // One more person taking appointments may be more than the plan covers.
+      if (gainsDesigner) await this.billing.assertRoomForBookable(tenant.salonId);
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {

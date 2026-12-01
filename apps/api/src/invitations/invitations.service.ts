@@ -10,6 +10,7 @@ import type {
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { Env } from '../config/env.js';
+import { BillingService } from '../billing/billing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
 
@@ -21,6 +22,7 @@ export class InvitationsService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
     private readonly salonHours: SalonHoursService,
+    private readonly billing: BillingService,
   ) {}
 
   /**
@@ -33,6 +35,14 @@ export class InvitationsService {
       select: { id: true },
     });
     if (existingMember) throw new ConflictException('That person is already a member of this business');
+    if (input.roles.includes('DESIGNER')) {
+      // Inviting someone who will take appointments uses a place on the plan.
+      // Re-inviting the same address replaces its invitation, which is already counted.
+      const replacing = await this.prisma.invitation.count({
+        where: { salonId, email: input.email, roles: { has: 'DESIGNER' }, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      });
+      await this.billing.assertRoomForBookable(salonId, 1, replacing);
+    }
 
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
@@ -94,6 +104,13 @@ export class InvitationsService {
     const inv = await this.findLive(token);
     if (inv.email !== user.email.toLowerCase()) {
       throw new ForbiddenException(`This invitation was sent to ${inv.email}. Sign in with that email to accept it.`);
+    }
+
+    // The plan may have shrunk since the invitation was sent. The invitation itself is in the count already.
+    if (inv.roles.includes('DESIGNER')) {
+      const current = await this.prisma.salonMembership.findUnique({ where: { salonId_userId: { salonId: inv.salonId, userId: user.id } } });
+      const alreadyBookable = current?.status === 'ACTIVE' && current.roles.includes('DESIGNER');
+      if (!alreadyBookable) await this.billing.assertRoomForBookable(inv.salonId, 1, 1);
     }
 
     return this.prisma.$transaction(async (tx) => {

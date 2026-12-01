@@ -15,6 +15,7 @@ import {
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { BillingService } from '../billing/billing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonsService } from '../salons/salons.service.js';
 import { isManager } from '../tenancy/access.js';
@@ -127,6 +128,7 @@ export class AssistantService {
     private readonly salons: SalonsService,
     private readonly tools: AssistantTools,
     private readonly actions: AssistantActions,
+    private readonly billing: BillingService,
   ) {
     const apiKey = this.config.get('ANTHROPIC_API_KEY', { infer: true });
     this.client = apiKey && this.config.get('MONA_ENABLED', { infer: true }) === 'true' ? new Anthropic({ apiKey }) : null;
@@ -449,7 +451,8 @@ export class AssistantService {
       where: { salonId_month: { salonId, month: currentMonth() } },
       select: { costMicros: true },
     });
-    const capMicros = BigInt(Math.round(this.config.get('MONA_MONTHLY_CAP_USD', { infer: true }) * 1_000_000));
+    // The business's plan sets the allowance (BillingService.monaCapUsd).
+    const capMicros = BigInt(Math.round((await this.billing.monaCapUsd(salonId)) * 1_000_000));
     // Checked before each turn, not each round, so one turn can run slightly past the cap.
     return usage && usage.costMicros >= capMicros ? 'CAP_REACHED' : null;
   }

@@ -934,7 +934,7 @@
       "promoHint": "¿Tienes un código? Reemplaza el precio de introducción.",
       "subscribe": "Continuar al pago",
       "invoices": "Facturas anteriores",
-      "renewal": "Se renueva cada mes a {price} después de cualquier periodo de introducción, hasta que canceles. Cancela cuando quieras desde Administrar facturación.",
+      "renewal": "Se renueva cada mes por {price} tras cualquier periodo de oferta, hasta que canceles. Cancela cuando quieras desde Gestionar facturación.",
       "notice": {
         "paused": {
           "title": "Las reservas en línea están en pausa",
@@ -960,8 +960,23 @@
       "offerBadge": "Oferta de lanzamiento",
       "offerPrice": "{intro}/mes durante {months} meses",
       "offerThen": "Luego {price}/mes.",
-      "included": "Un solo precio para todo el negocio: todos los miembros del equipo, reservas ilimitadas.",
-      "redirecting": "Abriendo Stripe…"
+      "included": "Todas las funciones incluidas, con reservas y clientes ilimitados.",
+      "redirecting": "Abriendo Stripe…",
+      "plans": {
+        "SOLO": "Solo",
+        "TEAM": "Team",
+        "STUDIO": "Studio",
+        "LEGACY": "Plan anterior"
+      },
+      "planLabel": "Plan",
+      "planLine": "{plan}, {price} al mes. {count, plural, one {# persona acepta} other {# personas aceptan}} citas.",
+      "planFor": "Plan {plan}, para {count, plural, one {# persona} other {# personas}} que {count, plural, one {acepta} other {aceptan}} citas",
+      "legacyNote": "Estás en nuestro plan único anterior. Pasará a {plan} por {price} al mes, el plan para el tamaño de tu equipo. Te avisaremos por correo 30 días antes.",
+      "changeTitle": "Cambiar de plan",
+      "changeHint": "Los planes dependen de cuántas personas aceptan citas: Solo para 1, Team hasta 9 y Studio para 10 o más. El cambio se aplica de inmediato, y la diferencia por el resto de este mes se cobra o se abona en tu próxima factura.",
+      "switchTo": "Cambiar a {plan}, {price}/mes",
+      "confirmSwitch": "Confirmar: {plan} por {price}/mes",
+      "tooSmall": "{plan} cubre a menos personas de las que aceptan citas ahora."
     },
     "businessRequest": {
       "title": "Solicitar una cuenta de negocio",
@@ -1205,21 +1220,20 @@
   "promo": {
     "label": "Oferta de lanzamiento",
     "badge": "Oferta de lanzamiento:",
-    "text": "{intro}/mes durante tus primeros {months} meses, luego {price}/mes.",
+    "text": "{intro}/mes durante tus primeros {months} meses, después desde {price}/mes.",
     "link": "Ver precios"
   },
   "pricing": {
     "metaTitle": "Precios · {product}",
-    "metaOffer": "Un plan por negocio: {intro}/mes durante los primeros {months} meses, luego {price}/mes. Todo incluido, cancela cuando quieras.",
-    "metaPlan": "Un plan por negocio: {price}/mes. Todo incluido, cancela cuando quieras.",
-    "title": "Un plan sencillo para todo tu negocio",
-    "subtitle": "Todo incluido, para cada miembro del equipo. Sin cuota de alta, sin comisión por reserva, cancela cuando quieras.",
-    "planName": "{product}",
+    "metaOffer": "Planes desde {price}/mes, según cuántas personas aceptan citas. {intro}/mes durante tus primeros {months} meses. Todo incluido, cancela cuando quieras.",
+    "metaPlan": "Planes desde {price}/mes, según cuántas personas aceptan citas. Todo incluido, cancela cuando quieras.",
+    "title": "Planes sencillos que crecen con tu equipo",
+    "subtitle": "Todos los planes lo incluyen todo. Pagas según cuántas personas aceptan citas, sin costes de alta ni comisiones por reserva. Cancela cuando quieras.",
     "offerBadge": "Oferta de lanzamiento",
     "perMonthFor": "/mes durante tus primeros {months} meses",
-    "then": "Luego {price}/mes.",
+    "then": "Después, {price}/mes.",
     "perMonth": "/mes",
-    "perBusiness": "Un solo precio por negocio, tengas los miembros de equipo que tengas.",
+    "perBusiness": "Los gerentes que no aceptan citas siempre son gratis.",
     "cta": "Empezar",
     "ctaNote": "Crea tu cuenta y luego escribe a {email}; la aprobaremos para tu negocio.",
     "includedTitle": "Todo incluido",
@@ -1229,17 +1243,18 @@
       "unlimited": "Reservas y clientes ilimitados",
       "reminders": "Correos de confirmación y recordatorio para cada reserva",
       "clients": "Fichas de clientes con notas e historial de visitas; los datos de contacto solo los ven los administradores",
-      "messages": "Escribe a tus clientes sin compartir el número de nadie"
+      "messages": "Escribe a tus clientes sin compartir el número de nadie",
+      "mona": "Mona, una asistente de IA que busca información, crea citas y te ayuda a configurar tu negocio"
     },
     "faqTitle": "Preguntas",
     "faq": {
       "offer": {
         "q": "¿Cómo funciona la oferta de lanzamiento?",
-        "a": "Tu negocio paga {intro} al mes durante sus primeros {months} meses y luego {price} al mes. Se aplica automáticamente al suscribirte; no hay que introducir ningún código."
+        "a": "Tu negocio paga {intro} al mes durante sus primeros {months} meses en cualquier plan, y después el precio normal del plan. Se aplica automáticamente al suscribirte; no hay que introducir ningún código."
       },
       "perPerson": {
-        "q": "¿Pago por cada miembro del equipo?",
-        "a": "No. Es un solo precio por negocio, añadas los miembros que añadas."
+        "q": "¿Cómo funcionan los planes?",
+        "a": "Según cuántas personas aceptan citas: Solo es para 1, Team para 2 a 9 y Studio para 10 o más. Todos los planes tienen todas las funciones. Los gerentes y el personal de recepción que no aceptan citas no cuentan."
       },
       "cancel": {
         "q": "¿Puedo cancelar cuando quiera?",
@@ -1256,6 +1271,24 @@
       "promo": {
         "q": "Tengo un código promocional. ¿Dónde lo introduzco?",
         "a": "En la página de Facturación de tu configuración, antes de continuar al pago. Un código promocional reemplaza la oferta de lanzamiento."
+      },
+      "grow": {
+        "q": "¿Y si mi equipo crece?",
+        "a": "Antes de añadir a alguien que te haría superar tu plan, pedimos a un gerente que cambie al plan siguiente en Facturación. Nunca se sube de plan ni se cobra sin esa confirmación. La diferencia por el resto del mes se añade a tu próxima factura, y puedes volver a un plan menor si tu equipo se reduce."
+      }
+    },
+    "plans": {
+      "SOLO": {
+        "name": "Solo",
+        "who": "1 persona que acepta citas"
+      },
+      "TEAM": {
+        "name": "Team",
+        "who": "De 2 a 9 personas que aceptan citas"
+      },
+      "STUDIO": {
+        "name": "Studio",
+        "who": "10 o más, sin límite"
       }
     }
   },

@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Req, type RawBodyRequest } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
-import { startCheckoutSchema, type BillingRedirect, type BillingStatus, type StartCheckoutInput } from '@reserivo/shared';
+import {
+  changePlanSchema,
+  startCheckoutSchema,
+  type BillingRedirect,
+  type BillingStatus,
+  type ChangePlanInput,
+  type StartCheckoutInput,
+} from '@reserivo/shared';
 import type { Request } from 'express';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -32,6 +39,15 @@ export class SalonBillingController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<BillingRedirect> {
     return this.billing.startCheckout(tenant.salonId, body, user);
+  }
+
+  /** A manager's explicit choice of another plan; the only way a subscription's price changes from inside the app. */
+  @SalonRoles('MANAGER')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('plan')
+  changePlan(@Tenant() tenant: TenantContext, @Body(new ZodValidationPipe(changePlanSchema)) body: ChangePlanInput): Promise<BillingStatus> {
+    return this.billing.changePlan(tenant.salonId, body.plan);
   }
 
   @SalonRoles('MANAGER')

@@ -85,6 +85,21 @@ export type NotificationEvent =
       data: { businessName: string; endsAt: string; timezone: string; priceCents: number; link: string };
     }
   | {
+      /** Thirty days before a subscription on the old single plan moves to a plan by team size. */
+      type: 'billing.plan_change';
+      to: Recipient;
+      data: {
+        businessName: string;
+        planName: string;
+        priceCents: number;
+        oldPriceCents: number;
+        /** The change applies from the first renewal on or after this. */
+        effectiveAt: string;
+        timezone: string;
+        link: string;
+      };
+    }
+  | {
       type: 'message.received';
       to: Recipient;
       data: {

@@ -61,6 +61,13 @@ services:
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_INTRO_COUPON_ID: ${STRIPE_INTRO_COUPON_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # The three plans: set all three prices or none (none keeps the single $29 plan on sale).
+      STRIPE_PRICE_SOLO: ${STRIPE_PRICE_SOLO:-}
+      STRIPE_PRICE_TEAM: ${STRIPE_PRICE_TEAM:-}
+      STRIPE_PRICE_STUDIO: ${STRIPE_PRICE_STUDIO:-}
+      STRIPE_INTRO_COUPON_SOLO: ${STRIPE_INTRO_COUPON_SOLO:-}
+      STRIPE_INTRO_COUPON_TEAM: ${STRIPE_INTRO_COUPON_TEAM:-}
+      STRIPE_INTRO_COUPON_STUDIO: ${STRIPE_INTRO_COUPON_STUDIO:-}
       # Sales tax via Stripe Tax; leave unset until Stripe Tax is switched on in the dashboard.
       STRIPE_AUTOMATIC_TAX: ${STRIPE_AUTOMATIC_TAX:-}
       # Bot check on booking; pairs with the web build arg NEXT_PUBLIC_TURNSTILE_SITE_KEY.

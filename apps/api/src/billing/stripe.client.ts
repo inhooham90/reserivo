@@ -13,7 +13,7 @@ export interface StripeSubscription {
   /** Older API versions put the period on the subscription… */
   current_period_end?: number;
   /** …newer ones on each item. Both are read. */
-  items?: { data?: { current_period_end?: number }[] };
+  items?: { data?: { id?: string; current_period_end?: number; price?: { id: string } }[] };
   /** The discount in force, if any: older API versions… */
   discount?: { end?: number | null } | null;
   /** …and newer ones, expanded on request. `end` is null for a discount that never ends. */
@@ -79,6 +79,19 @@ export class StripeClient {
   async findPromotionCode(code: string): Promise<string | null> {
     const res = await this.request<{ data: { id: string }[] }>('GET', '/v1/promotion_codes', { code, active: 'true', limit: '1' });
     return res.data[0]?.id ?? null;
+  }
+
+  /**
+   * Moves a subscription to another price. `prorate` charges or credits the
+   * difference for the rest of the period on the next invoice; without it the
+   * new price simply starts at the next renewal.
+   */
+  changePrice(subscriptionId: string, itemId: string, priceId: string, prorate: boolean): Promise<StripeSubscription> {
+    return this.request('POST', `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+      'items[0][id]': itemId,
+      'items[0][price]': priceId,
+      proration_behavior: prorate ? 'create_prorations' : 'none',
+    });
   }
 
   getPrice(id: string): Promise<StripePrice> {

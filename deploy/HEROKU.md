@@ -169,6 +169,30 @@ In the Stripe dashboard:
 heroku config:set -a reserivo-api STRIPE_SECRET_KEY=sk_live_... STRIPE_PRICE_ID=price_... STRIPE_INTRO_COUPON_ID=... STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
+### Plans by team size (Solo, Team, Studio)
+
+Three plans replace the single $29 plan: **Solo $19** (1 person taking appointments), **Team $39** (2 to 9) and **Studio $79** (10 or more). The numbers live in `PLANS` in `packages/shared/src/billing.ts`; Stripe must match them. Until the three prices below are configured, the API keeps selling the $29 plan exactly as before, **but the pricing page and Terms already describe the three plans, so set this up before deploying the web app.**
+
+In the Stripe dashboard, in **live mode**:
+
+1. **Product catalog → the Morrri product → Add another price**, three times: $19.00, $39.00 and $79.00, each *Recurring, monthly, USD*. Copy each price id (`price_…`).
+2. **Coupons → New**, three times, each *Amount off*, *Duration: Repeating, 3 months*: **$18.00 off** (Solo), **$38.00 off** (Team), **$78.00 off** (Studio). That makes every plan $1 a month for its first three months. Copy each coupon id.
+3. Leave the old $29 price and its $28 coupon in place. `STRIPE_PRICE_ID` must stay set: it is how subscriptions bought on the old plan are recognised.
+4. The restricted API key needs **write** access to Subscriptions (to change a plan) as well as the access it has today.
+
+Then set them together:
+
+```powershell
+heroku config:set -a reserivo-api STRIPE_PRICE_SOLO=price_... STRIPE_PRICE_TEAM=price_... STRIPE_PRICE_STUDIO=price_... STRIPE_INTRO_COUPON_SOLO=... STRIPE_INTRO_COUPON_TEAM=... STRIPE_INTRO_COUPON_STUDIO=...
+```
+
+The API checks all six at boot and logs an ERROR (and stops enforcing billing, as with any broken Stripe setup) if one does not exist for the key. What happens once they are set:
+
+- **New subscriptions** get the smallest plan that covers the people taking appointments, counting invitations out to such people, with that plan's intro coupon.
+- **Adding a person beyond the plan is refused** with a message naming the plan needed. A manager switches plan under Settings → Billing (two presses); the difference is prorated onto the next invoice. Nothing ever upgrades by itself.
+- **Mona's monthly allowance follows the plan**: $5 Solo, $20 Team, $40 Studio. `MONA_MONTHLY_CAP_USD` only applies while plans are not configured.
+- **Subscriptions on the old $29 plan are moved automatically.** An hourly sweep emails the managers (`billing.plan_change`) with the plan for their team's size and a date 30 days out, and after those 30 days changes the price without proration, so it first shows on the next renewal. A subscription still in its $1 months waits until they end. To see who is affected: `heroku pg:psql -a reserivo-api -c "select name, \"subscriptionPlan\", \"planMigrationNoticeAt\" from salons where \"subscriptionStatus\" in ('active','trialing','past_due')"`. There is no per-business switch to keep one on $29: the sweep would move it again. An exception needs a hold flag added in code first.
+
 ### Sales tax (Stripe Tax)
 
 Subscriptions are charged without sales tax until this is switched on. The company is registered in New Jersey, which generally does not tax software-as-a-service (confirm with an accountant). About twenty other states do, New York among them, but only once the company has a physical presence there or its sales there pass that state's threshold (New York: $500,000 and 100 sales a year; most others: $100,000). The WeWork lease in New York counts as a presence while it runs; ask the accountant about those months. Stripe Tax can monitor the thresholds without charging anything.

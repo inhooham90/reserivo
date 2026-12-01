@@ -1,4 +1,4 @@
-import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, PLAN_PRICE_CENTS } from "@reserivo/shared";
+import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, PLANS } from "@reserivo/shared";
 import { ArrowRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -19,7 +19,7 @@ export function PromoBanner({ linkToPricing = true }: { linkToPricing?: boolean 
   const values = {
     intro: formatPrice(INTRO_PRICE_CENTS, locale),
     months: INTRO_MONTHS,
-    price: formatPrice(PLAN_PRICE_CENTS, locale),
+    price: formatPrice(PLANS.SOLO.priceCents, locale),
   };
   return (
     <aside

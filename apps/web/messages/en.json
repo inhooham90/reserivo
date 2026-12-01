@@ -960,8 +960,23 @@
       "offerBadge": "Launch offer",
       "offerPrice": "{intro}/month for {months} months",
       "offerThen": "Then {price}/month.",
-      "included": "One price for the whole business: every team member, unlimited bookings.",
-      "redirecting": "Opening Stripe…"
+      "included": "Every feature is included, with unlimited bookings and clients.",
+      "redirecting": "Opening Stripe…",
+      "plans": {
+        "SOLO": "Solo",
+        "TEAM": "Team",
+        "STUDIO": "Studio",
+        "LEGACY": "Earlier plan"
+      },
+      "planLabel": "Plan",
+      "planLine": "{plan}, {price} a month. {count, plural, one {# person takes} other {# people take}} appointments.",
+      "planFor": "{plan} plan, for {count, plural, one {# person} other {# people}} taking appointments",
+      "legacyNote": "You’re on our earlier single plan. It will move to {plan} at {price} a month, the plan for your team’s size. We’ll email you 30 days before that happens.",
+      "changeTitle": "Change plan",
+      "changeHint": "Plans go by how many people take appointments: Solo for 1, Team for up to 9, Studio for 10 or more. A switch takes effect right away, and the difference for the rest of this month is charged or credited on your next invoice.",
+      "switchTo": "Switch to {plan}, {price}/month",
+      "confirmSwitch": "Confirm: {plan} at {price}/month",
+      "tooSmall": "{plan} covers fewer people than take appointments now."
     },
     "businessRequest": {
       "title": "Request a business account",
@@ -1205,21 +1220,20 @@
   "promo": {
     "label": "Launch offer",
     "badge": "Launch offer:",
-    "text": "{intro}/month for your first {months} months, then {price}/month.",
+    "text": "{intro}/month for your first {months} months, then from {price}/month.",
     "link": "See pricing"
   },
   "pricing": {
     "metaTitle": "Pricing · {product}",
-    "metaOffer": "One plan per business: {intro}/month for the first {months} months, then {price}/month. Everything included, cancel anytime.",
-    "metaPlan": "One plan per business: {price}/month. Everything included, cancel anytime.",
-    "title": "One simple plan for your whole business",
-    "subtitle": "Everything included, for every team member. No setup fees, no per-booking fees, cancel anytime.",
-    "planName": "{product}",
+    "metaOffer": "Plans from {price}/month, by how many people take appointments. {intro}/month for your first {months} months. Everything included, cancel anytime.",
+    "metaPlan": "Plans from {price}/month, by how many people take appointments. Everything included, cancel anytime.",
+    "title": "Simple plans that grow with your team",
+    "subtitle": "Every plan includes everything. You pay for how many people take appointments, with no setup fees and no per-booking fees. Cancel anytime.",
     "offerBadge": "Launch offer",
     "perMonthFor": "/month for your first {months} months",
     "then": "Then {price}/month.",
     "perMonth": "/month",
-    "perBusiness": "One price per business, however many team members you have.",
+    "perBusiness": "Managers who don’t take appointments are always free.",
     "cta": "Get started",
     "ctaNote": "Create your account, then email {email} and we’ll approve it for your business.",
     "includedTitle": "Everything included",
@@ -1229,17 +1243,18 @@
       "unlimited": "Unlimited bookings and clients",
       "reminders": "Confirmation and reminder emails for every booking",
       "clients": "Client records with notes and visit history, contact details private to managers",
-      "messages": "Message clients without sharing anyone’s phone number"
+      "messages": "Message clients without sharing anyone’s phone number",
+      "mona": "Mona, an AI assistant that looks things up, books appointments and helps you set up"
     },
     "faqTitle": "Questions",
     "faq": {
       "offer": {
         "q": "How does the launch offer work?",
-        "a": "Your business pays {intro} a month for its first {months} months, then {price} a month. It’s applied automatically when you subscribe; there’s no code to enter."
+        "a": "Your business pays {intro} a month for its first {months} months on any plan, then the plan’s regular price. It’s applied automatically when you subscribe; there’s no code to enter."
       },
       "perPerson": {
-        "q": "Do I pay per team member?",
-        "a": "No. It’s one price per business, however many team members you add."
+        "q": "How do the plans work?",
+        "a": "By how many people take appointments: Solo is for 1, Team for 2 to 9, and Studio for 10 or more. Every plan has every feature. Managers and front-desk staff who don’t take appointments themselves don’t count."
       },
       "cancel": {
         "q": "Can I cancel anytime?",
@@ -1256,6 +1271,24 @@
       "promo": {
         "q": "I have a promo code. Where do I enter it?",
         "a": "On the Billing page in your settings, before you continue to payment. A promo code replaces the launch offer."
+      },
+      "grow": {
+        "q": "What if my team grows?",
+        "a": "Before you add someone who would take you past your plan, we ask a manager to switch to the next plan in Billing. Nothing is ever upgraded or charged without that. The difference for the rest of the month is added to your next invoice, and you can switch back down if your team gets smaller."
+      }
+    },
+    "plans": {
+      "SOLO": {
+        "name": "Solo",
+        "who": "1 person taking appointments"
+      },
+      "TEAM": {
+        "name": "Team",
+        "who": "2 to 9 people taking appointments"
+      },
+      "STUDIO": {
+        "name": "Studio",
+        "who": "10 or more"
       }
     }
   },

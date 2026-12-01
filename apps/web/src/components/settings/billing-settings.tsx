@@ -1,6 +1,18 @@
 "use client";
 
-import { INTRO_MONTHS, INTRO_PRICE_CENTS, PLAN_PRICE_CENTS, type BillingRedirect, type BillingStatus } from "@reserivo/shared";
+import {
+  INTRO_MONTHS,
+  INTRO_PRICE_CENTS,
+  LEGACY_PLAN_PRICE_CENTS,
+  PLAN_IDS,
+  planFits,
+  planPriceCents,
+  PLANS,
+  type BillingRedirect,
+  type BillingStatus,
+  type PlanId,
+} from "@reserivo/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -55,6 +67,16 @@ export default function BillingSettings() {
   }, [returned]);
   const billing = useBilling(salon.id, isManager, (data) => returned && !gaveUp && !isSubscribed(data));
   const [promoCode, setPromoCode] = useState("");
+  const queryClient = useQueryClient();
+  // Switching plan changes what the business pays, so it takes two presses: choose, then confirm.
+  const [armed, setArmed] = useState<PlanId | null>(null);
+  const changePlan = useMutation({
+    mutationFn: (plan: PlanId) => api<BillingStatus>(`/salons/${salon.id}/billing/plan`, { method: "POST", json: { plan } }),
+    onSuccess: (status) => {
+      queryClient.setQueryData(billingKey(salon.id), status);
+      setArmed(null);
+    },
+  });
 
   const redirect = (res: BillingRedirect) => window.location.assign(res.url);
   const checkout = useMutation({
@@ -83,10 +105,14 @@ export default function BillingSettings() {
     );
   }
 
-  const price = f.price(PLAN_PRICE_CENTS);
+  // What the business pays, or would: its plan when subscribed, otherwise the plan checkout will sell for its team.
+  const priceCents = b.plan ? planPriceCents(b.plan) : b.tiers ? PLANS[b.requiredPlan].priceCents : LEGACY_PLAN_PRICE_CENTS;
+  const price = f.price(priceCents);
+  const planName = (id: PlanId | "LEGACY") => t(`plans.${id}`);
   const date = (iso: string | null) => (iso ? f.inTz(iso, salon.timezone, "dateWithYear") : "");
   const canPay = b.setup === "ready";
   const actionError = checkout.error ?? portal.error;
+  const onTier = subscribed && b.tiers && b.plan !== null && b.plan !== "LEGACY";
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -114,9 +140,45 @@ export default function BillingSettings() {
           {subscribed && b.cancelAtPeriodEnd && b.currentPeriodEnd && (
             <SettingsRow label={t("cancelling")} description={t("cancellingBody", { date: date(b.currentPeriodEnd) })} />
           )}
+          {subscribed && b.plan && b.tiers && (
+            <SettingsRow
+              label={t("planLabel")}
+              description={
+                b.plan === "LEGACY"
+                  ? t("legacyNote", { plan: planName(b.requiredPlan), price: f.price(PLANS[b.requiredPlan].priceCents) })
+                  : t("planLine", { plan: planName(b.plan), price, count: b.bookable })
+              }
+            />
+          )}
           <SettingsRow label={t("onlineBooking")} description={t(b.acceptingBookings ? "bookingOn" : "bookingPaused")} />
         </SettingsRows>
       </SettingsSection>
+
+      {onTier && (
+        <SettingsSection title={t("changeTitle")} hint={t("changeHint")}>
+          <ul data-component="PlanSwitcher" className="grid gap-3">
+            {PLAN_IDS.filter((id) => id !== b.plan).map((id) => {
+              const fits = planFits(id, b.bookable);
+              const label = { plan: planName(id), price: f.price(PLANS[id].priceCents) };
+              return (
+                <li key={id} className="grid justify-items-start gap-1">
+                  <Button
+                    type="button"
+                    variant={armed === id ? "default" : "outline"}
+                    className={armed === id ? pillButtonSm : outlinePillSm}
+                    disabled={!canPay || !fits || changePlan.isPending}
+                    onClick={() => (armed === id ? changePlan.mutate(id) : setArmed(id))}
+                  >
+                    {armed === id ? t("confirmSwitch", label) : t("switchTo", label)}
+                  </Button>
+                  {!fits && <p className="text-sm text-muted-foreground">{t("tooSmall", { plan: planName(id) })}</p>}
+                </li>
+              );
+            })}
+          </ul>
+          <FieldError message={changePlan.error?.message} />
+        </SettingsSection>
+      )}
 
       {subscribed ? (
         <SettingsSection title={t("manageTitle")} hint={t("manageHint")}>
@@ -150,6 +212,7 @@ export default function BillingSettings() {
               ) : (
                 <p className="font-heading text-[32px] leading-tight">{t("plan", { price })}</p>
               )}
+              {b.tiers && <p className="text-sm font-medium">{t("planFor", { plan: planName(b.requiredPlan), count: b.bookable })}</p>}
               <p className="mt-2 text-sm text-body">{t("included")}</p>
             </div>
 
