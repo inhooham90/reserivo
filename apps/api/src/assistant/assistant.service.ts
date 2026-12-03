@@ -451,10 +451,12 @@ export class AssistantService {
       where: { salonId_month: { salonId, month: currentMonth() } },
       select: { costMicros: true },
     });
-    // The business's plan sets the allowance (BillingService.monaCapUsd).
-    const capMicros = BigInt(Math.round((await this.billing.monaCapUsd(salonId)) * 1_000_000));
+    // The business's plan, or its free account, sets the allowance (BillingService.monaAllowance).
+    const allowance = await this.billing.monaAllowance(salonId);
+    const capMicros = BigInt(Math.round(allowance.usd * 1_000_000));
     // Checked before each turn, not each round, so one turn can run slightly past the cap.
-    return usage && usage.costMicros >= capMicros ? 'CAP_REACHED' : null;
+    if (!usage || usage.costMicros < capMicros) return null;
+    return allowance.free ? 'FREE_CAP_REACHED' : 'CAP_REACHED';
   }
 
   private async dailyLimitReached(salonId: string, userId: string): Promise<'DAILY_LIMIT' | null> {

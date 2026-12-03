@@ -180,7 +180,7 @@ export default function BillingSettings() {
         </SettingsSection>
       )}
 
-      {subscribed ? (
+      {b.state === "free" ? null : subscribed ? (
         <SettingsSection title={t("manageTitle")} hint={t("manageHint")}>
           <div className="grid justify-items-start gap-2">
             <Button className={pillButtonSm} disabled={!canPay || portal.isPending} onClick={() => portal.mutate()}>

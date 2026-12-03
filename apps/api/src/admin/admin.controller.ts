@@ -1,8 +1,10 @@
-import { Controller, Delete, Get, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import {
   adminSearchSchema,
   adminUserSearchSchema,
   auditQuerySchema,
+  setBillingOverrideSchema,
+  type SetBillingOverrideInput,
   type AdminSalon,
   type AdminSalonDetail,
   type AdminSearch,
@@ -63,6 +65,15 @@ export class AdminController {
   @Get('salons/:id')
   salon(@Param('id') id: string): Promise<AdminSalonDetail> {
     return this.admin.salonDetail(id);
+  }
+
+  /** FREE (never charged, always bookable), TRIAL (booking page off until it subscribes) or null (Stripe decides). */
+  @Put('salons/:id/billing-override')
+  setBillingOverride(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(setBillingOverrideSchema)) body: SetBillingOverrideInput,
+  ): Promise<AdminSalonDetail> {
+    return this.admin.setBillingOverride(id, body.override);
   }
 
   @Get('audit')

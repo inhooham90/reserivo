@@ -1,7 +1,8 @@
 "use client";
 
 import type { AdminSalonDetail } from "@reserivo/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -70,6 +71,8 @@ export default function AdminSalonPage() {
         </CardContent>
       </Card>
 
+      <BillingOverrideCard salon={s} />
+
       <Card>
         <CardHeader>
           <CardTitle>{t("salon.team")}</CardTitle>
@@ -99,6 +102,84 @@ export default function AdminSalonPage() {
         {t("salon.seeAudit")} →
       </Link>
     </div>
+  );
+}
+
+const OVERRIDE_CHOICES = ["AUTO", "FREE", "TRIAL"] as const;
+type OverrideChoice = (typeof OVERRIDE_CHOICES)[number];
+
+/** Free, Trial, or Paid (Stripe decides) for one business. The API audits the change. */
+function BillingOverrideCard({ salon }: { salon: AdminSalonDetail }) {
+  const t = useTranslations("admin.salon.billing");
+  const queryClient = useQueryClient();
+  const [choice, setChoice] = useState<OverrideChoice>(salon.billingOverride ?? "AUTO");
+  const save = useMutation({
+    mutationFn: (next: OverrideChoice) =>
+      api<AdminSalonDetail>(`/admin/salons/${salon.id}/billing-override`, {
+        method: "PUT",
+        json: { override: next === "AUTO" ? null : next },
+      }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["admin", "salons", salon.id], next);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "salons"] });
+    },
+  });
+  const current: OverrideChoice = salon.billingOverride ?? "AUTO";
+
+  return (
+    <Card data-component="BillingOverrideCard">
+      <CardHeader>
+        <CardTitle>{t("billingTitle")}</CardTitle>
+        <CardDescription>{t("billingHint")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          method="post"
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(choice);
+          }}
+        >
+          <p className="text-sm">
+            {t("billingNow", {
+              state: t(`states.${salon.billing.state}`),
+              booking: t(salon.billing.acceptingBookings ? "bookingOn" : "bookingOff"),
+            })}
+          </p>
+          <fieldset className="grid gap-2">
+            <legend className="sr-only">{t("billingTitle")}</legend>
+            {OVERRIDE_CHOICES.map((id) => (
+              <label key={id} className="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 has-checked:border-primary">
+                <input
+                  type="radio"
+                  name="billingOverride"
+                  value={id}
+                  checked={choice === id}
+                  onChange={() => setChoice(id)}
+                  className="mt-1"
+                />
+                <span className="grid gap-0.5">
+                  <span className="text-sm font-medium">{t(`override.${id}.label`)}</span>
+                  <span className="text-xs text-muted-foreground">{t(`override.${id}.hint`)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex items-center gap-3">
+            <Button type="submit" size="sm" disabled={choice === current || save.isPending}>
+              {t("save")}
+            </Button>
+            {save.isSuccess && choice === current && (
+              <span role="status" className="text-sm text-muted-foreground">
+                {t("saved")}
+              </span>
+            )}
+          </div>
+          {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

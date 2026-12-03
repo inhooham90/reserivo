@@ -153,6 +153,9 @@ model Salon {
   /// Bookable without a subscription until then. Businesses that existed
   /// before billing got 30 days; new ones get none.
   billingGraceUntil             DateTime? @db.Timestamptz(6)
+  /// FREE or TRIAL, set by a site admin (BillingOverride in packages/shared);
+  /// null lets Stripe decide. See billing-state.ts.
+  billingOverride               String?
 
   createdAt         DateTime @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @db.Timestamptz(6)

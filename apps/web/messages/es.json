@@ -918,6 +918,14 @@
         "none": {
           "label": "Sin suscripción",
           "body": "Suscríbete para activar las reservas en línea."
+        },
+        "free": {
+          "label": "Cuenta gratuita",
+          "body": "Este negocio tiene una cuenta gratuita. Las reservas en línea están activadas y no hay nada que pagar."
+        },
+        "trial": {
+          "label": "Prueba",
+          "body": "Configúralo todo y pruébalo. Tu página de reservas se abre a los clientes cuando te suscribas."
         }
       },
       "cancelling": "Cancelación programada",
@@ -949,6 +957,11 @@
         "grace": {
           "title": "Suscríbete para mantener las reservas en línea",
           "body": "Las reservas en línea siguen activas hasta el {date}.",
+          "action": "Ver planes"
+        },
+        "trial": {
+          "title": "Tu página de reservas se abre cuando te suscribas",
+          "body": "Estás en periodo de prueba: configúralo todo y agrega citas tú mismo. Los clientes podrán reservar en línea cuando te suscribas.",
           "action": "Ver planes"
         }
       },
@@ -1091,7 +1104,39 @@
       "policies": "Horarios cada {slot} min · {lead} min de antelación · reservas hasta {days} días antes · cancelación gratuita hasta {hours} h antes.",
       "team": "Equipo",
       "teamHint": "Roles y acceso",
-      "seeAudit": "Ver el registro de auditoría de este negocio"
+      "seeAudit": "Ver el registro de auditoría de este negocio",
+      "billing": {
+        "billingTitle": "Facturación",
+        "billingHint": "Gratis y Prueba anulan a Stripe para este negocio. Los cambios guardados quedan en el registro de auditoría.",
+        "billingNow": "Ahora: {state} · reservas en línea {booking}",
+        "bookingOn": "activadas",
+        "bookingOff": "desactivadas",
+        "states": {
+          "free": "Gratis",
+          "trial": "Prueba",
+          "active": "Suscrito",
+          "pastDue": "Pago fallido",
+          "grace": "Periodo de gracia",
+          "inactive": "Suscripción terminada",
+          "none": "Sin suscripción"
+        },
+        "override": {
+          "AUTO": {
+            "label": "De pago",
+            "hint": "Normal: decide Stripe. Las reservas necesitan una suscripción."
+          },
+          "FREE": {
+            "label": "Gratis",
+            "hint": "Nunca se cobra, reservas siempre activas, sin límite de equipo, Mona limitada a $1 al mes. Para nosotros y para pruebas."
+          },
+          "TRIAL": {
+            "label": "Prueba",
+            "hint": "Página de reservas desactivada hasta que se suscriban, haya periodo de gracia o no. Suscribirse termina la prueba."
+          }
+        },
+        "save": "Guardar",
+        "saved": "Guardado"
+      }
     },
     "user": {
       "back": "Todos los usuarios",
@@ -1384,7 +1429,8 @@
       "daily": "Alcanzaste el límite de hoy de 100 mensajes a Mona. Volverá a estar disponible mañana.",
       "chatFull": "Esta conversación se está alargando. Empieza una nueva para continuar.",
       "declined": "Mona no puede ayudar con eso. Prueba a preguntarlo de otra forma.",
-      "failed": "Algo salió mal. Inténtalo de nuevo."
+      "failed": "Algo salió mal. Inténtalo de nuevo.",
+      "freeCap": "Mona alcanzó el límite mensual de $1 que incluye una cuenta gratuita. Volverá el próximo mes."
     },
     "logLabel": "Conversación con Mona",
     "you": "Tú",

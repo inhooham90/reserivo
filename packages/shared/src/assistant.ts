@@ -41,6 +41,8 @@ export const assistantUnavailableSchema = z.enum([
   'OFF',
   /** This business has used its monthly allowance. */
   'CAP_REACHED',
+  /** The same, for a business on a free account (FREE_MONA_CAP_USD). */
+  'FREE_CAP_REACHED',
   /** This person has sent ASSISTANT_DAILY_MESSAGES today. */
   'DAILY_LIMIT',
 ]);

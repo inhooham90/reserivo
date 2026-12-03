@@ -72,14 +72,30 @@ export function isLiveSubscription(status: string | null | undefined): boolean {
 }
 
 /**
+ * A site admin's override of how billing treats one business (`Salon.billingOverride`).
+ *   FREE  — never charged: online booking always on, checkout refused, no plan limits,
+ *           Mona capped at FREE_MONA_CAP_USD. For our own and test businesses.
+ *   TRIAL — online booking off until the business subscribes, whatever its grace period
+ *           says, and even with billing switched off. Subscribing clears it.
+ * Null is the normal path: Stripe decides.
+ */
+export const billingOverrideSchema = z.enum(['FREE', 'TRIAL']);
+export type BillingOverride = z.infer<typeof billingOverrideSchema>;
+
+/** What a FREE business may spend on Mona each month, in USD. */
+export const FREE_MONA_CAP_USD = 1;
+
+/**
  * What the billing pane shows.
+ *   free     — a site admin made this business free. Bookable, nothing to pay.
+ *   trial    — a site admin put it on trial. Online booking paused until it subscribes.
  *   active   — subscribed and paid.
  *   pastDue  — subscribed, last charge failed, Stripe still retrying. Still bookable.
  *   grace    — no subscription yet, inside the rollout grace period. Still bookable.
  *   inactive — had a subscription; it ended. Online booking paused.
  *   none     — never subscribed. Online booking paused.
  */
-export const billingStateSchema = z.enum(['active', 'pastDue', 'grace', 'inactive', 'none']);
+export const billingStateSchema = z.enum(['free', 'trial', 'active', 'pastDue', 'grace', 'inactive', 'none']);
 export type BillingState = z.infer<typeof billingStateSchema>;
 
 export const billingStatusSchema = z.object({

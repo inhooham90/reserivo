@@ -101,7 +101,10 @@ export default function AdminOverviewPage() {
                 <li key={s.id}>
                   <Link href={`/admin/salons/${s.id}`} className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-accent">
                     <span className="grid gap-0.5">
-                      <span className="text-sm font-medium">{s.name}</span>
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        {s.name}
+                        {s.billingOverride && <Badge variant="secondary">{t(`salon.billing.override.${s.billingOverride}.label`)}</Badge>}
+                      </span>
                       <span className="text-xs text-muted-foreground">
                         /{s.slug} · {s.timezone}
                       </span>

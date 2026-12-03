@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { salonRolesSchema } from './roles';
+import { billingOverrideSchema, billingStateSchema, subscriptionPlanSchema } from './billing';
 
 /**
  * Site-admin surface. Everything here is readable only by users with
@@ -78,8 +79,9 @@ export const adminSalonSchema = z.object({
   memberCount: z.number().int(),
   customerCount: z.number().int(),
   appointmentCount: z.number().int(),
+  billingOverride: billingOverrideSchema.nullable(),
 });
-export type AdminSalon = z.infer<typeof adminSalonSchema>;
+export type AdminSalon =z.infer<typeof adminSalonSchema>;
 
 export const adminSalonDetailSchema = adminSalonSchema.extend({
   serviceCount: z.number().int(),
@@ -89,6 +91,13 @@ export const adminSalonDetailSchema = adminSalonSchema.extend({
     leadTimeMin: z.number().int(),
     maxAdvanceDays: z.number().int(),
     cancelWindowHours: z.number().int(),
+  }),
+  billing: z.object({
+    state: billingStateSchema,
+    acceptingBookings: z.boolean(),
+    /** Stripe's own status string, when the business has ever subscribed. */
+    subscriptionStatus: z.string().nullable(),
+    plan: subscriptionPlanSchema.nullable(),
   }),
   members: z.array(
     z.object({
@@ -102,6 +111,10 @@ export const adminSalonDetailSchema = adminSalonSchema.extend({
   ),
 });
 export type AdminSalonDetail = z.infer<typeof adminSalonDetailSchema>;
+
+/** `PUT /admin/salons/:id/billing-override`. Null hands the business back to Stripe. */
+export const setBillingOverrideSchema = z.object({ override: billingOverrideSchema.nullable() });
+export type SetBillingOverrideInput = z.infer<typeof setBillingOverrideSchema>;
 
 // ---------- Audit log ----------
 

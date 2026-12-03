@@ -10,7 +10,7 @@ import type { NotificationsService } from '../notifications/notifications.servic
 import { verifyStripeSignature } from './stripe-signature.js';
 
 const NOW = new Date('2026-11-13T12:00:00Z');
-const blank: SalonBillingFields = { stripeSubscriptionId: null, subscriptionStatus: null, billingGraceUntil: null };
+const blank: SalonBillingFields = { stripeSubscriptionId: null, subscriptionStatus: null, billingGraceUntil: null, billingOverride: null };
 
 describe('billingState / acceptsOnlineBookings', () => {
   const cases: [string, Partial<SalonBillingFields>, string, boolean][] = [
@@ -24,6 +24,11 @@ describe('billingState / acceptsOnlineBookings', () => {
     ['retries exhausted', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'unpaid' }, 'inactive', false],
     ['cancelled', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled' }, 'inactive', false],
     ['cancelled, still in grace', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled', billingGraceUntil: new Date('2026-12-01') }, 'grace', true],
+    ['free, never subscribed', { billingOverride: 'FREE' }, 'free', true],
+    ['free, subscription ended', { billingOverride: 'FREE', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled' }, 'free', true],
+    // An admin's "not committed yet" outranks the rollout grace period.
+    ['trial inside grace', { billingOverride: 'TRIAL', billingGraceUntil: new Date('2026-11-20T00:00:00Z') }, 'trial', false],
+    ['trial, then subscribed', { billingOverride: 'TRIAL', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'active' }, 'active', true],
   ];
   it.each(cases)('%s', (_, fields, state, accepts) => {
     const salon = { ...blank, ...fields };
@@ -33,6 +38,10 @@ describe('billingState / acceptsOnlineBookings', () => {
 
   it('never pauses anyone while billing is off', () => {
     expect(acceptsOnlineBookings(blank, NOW, false)).toBe(true);
+  });
+
+  it('keeps a trial closed even while billing is off', () => {
+    expect(acceptsOnlineBookings({ ...blank, billingOverride: 'TRIAL' }, NOW, false)).toBe(false);
   });
 });
 

@@ -20,10 +20,12 @@ export function BillingNotice() {
   const f = useFormat();
   const billing = useBilling(salon.id, isManager);
   const b = billing.data;
-  if (!b?.enforced || b.state === "active") return null;
+  if (!b || b.state === "active" || b.state === "free") return null;
+  // A trial is an admin's decision and closes the page even with billing off; everything else is Stripe's.
+  if (!b.enforced && b.state !== "trial") return null;
 
   const paused = !b.acceptingBookings;
-  const key = paused ? "paused" : b.state === "pastDue" ? "pastDue" : "grace";
+  const key = b.state === "trial" ? "trial" : paused ? "paused" : b.state === "pastDue" ? "pastDue" : "grace";
   return (
     <section
       data-component="BillingNotice"

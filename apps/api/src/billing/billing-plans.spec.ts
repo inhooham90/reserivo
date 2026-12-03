@@ -35,6 +35,7 @@ function setup(salon: Record<string, unknown>, { members = 1, invited = 0, env =
     subscriptionPeriodEnd: null,
     subscriptionCancelAtPeriodEnd: false,
     billingGraceUntil: null,
+    billingOverride: null,
     introOfferUsedAt: null,
     discountEndsAt: null,
     ...salon,
@@ -138,11 +139,28 @@ describe('plans by team size', () => {
 
   it('gives Mona the plan’s allowance', async () => {
     const live = { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'active' };
-    expect(await setup({ ...live, subscriptionPlan: 'SOLO' }).service.monaCapUsd('s1')).toBe(5);
-    expect(await setup({ ...live, subscriptionPlan: 'TEAM' }).service.monaCapUsd('s1')).toBe(20);
-    expect(await setup({ ...live, subscriptionPlan: 'STUDIO' }).service.monaCapUsd('s1')).toBe(40);
-    expect(await setup({ ...live, subscriptionPlan: 'LEGACY' }).service.monaCapUsd('s1')).toBe(20);
-    expect(await setup({}).service.monaCapUsd('s1')).toBe(5); // not subscribed
+    const usd = async (salon: Record<string, unknown>, env?: Partial<Env>) => (await setup(salon, { env }).service.monaAllowance('s1')).usd;
+    expect(await usd({ ...live, subscriptionPlan: 'SOLO' })).toBe(5);
+    expect(await usd({ ...live, subscriptionPlan: 'TEAM' })).toBe(20);
+    expect(await usd({ ...live, subscriptionPlan: 'STUDIO' })).toBe(40);
+    expect(await usd({ ...live, subscriptionPlan: 'LEGACY' })).toBe(20);
+    expect(await usd({})).toBe(5); // not subscribed
+  });
+
+  it('gives a free account $1 of Mona and no plan limit, and refuses checkout', async () => {
+    const free = setup({ billingOverride: 'FREE' }, { members: 30 });
+    expect(await free.service.monaAllowance('s1')).toEqual({ usd: 1, free: true });
+    // Also with billing off, so testing Mona in dev costs little.
+    expect(await setup({ billingOverride: 'FREE' }, { env: { ...TIERS, STRIPE_SECRET_KEY: undefined } }).service.monaAllowance('s1')).toEqual({ usd: 1, free: true });
+    await expect(free.service.assertRoomForBookable('s1')).resolves.toBeUndefined();
+    await expect(free.service.startCheckout('s1', {}, { email: 'a@b.c' })).rejects.toThrow('free account');
+    expect(free.stripe.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('ends a trial when the business subscribes', async () => {
+    const { service, prisma } = setup({ billingOverride: 'TRIAL' });
+    await service.syncSubscription({ id: 'sub_1', status: 'active', customer: 'cus_1', metadata: { salonId: 's1' }, items: { data: [{ id: 'si_1', price: { id: 'price_solo' } }] } });
+    expect(prisma.salon.update.mock.calls[0][0].data.billingOverride).toBeNull();
   });
 
   it('records the plan from the subscription’s Stripe price', async () => {

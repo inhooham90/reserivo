@@ -22,8 +22,8 @@ import { api } from "@/lib/api";
 import { ghostPillSm, pillButton } from "@/lib/v3";
 
 /** Each has a message under assistant.errors. cap and daily also lock the composer until the limit resets. */
-type ErrorKind = "off" | "cap" | "daily" | "chatFull" | "declined" | "failed";
-type Blocked = "cap" | "daily";
+type ErrorKind = "off" | "cap" | "freeCap" | "daily" | "chatFull" | "declined" | "failed";
+type Blocked = "cap" | "freeCap" | "daily";
 
 interface Entry {
   id: number;
@@ -426,5 +426,5 @@ export function MonaChat({ salonId }: { salonId: string }) {
 
 /** The limits that lock the composer; "OFF" hides Mona altogether, so it is not one of them. */
 function blockedBy(reason: AssistantUnavailable | null): Blocked | null {
-  return reason === "CAP_REACHED" ? "cap" : reason === "DAILY_LIMIT" ? "daily" : null;
+  return reason === "CAP_REACHED" ? "cap" : reason === "FREE_CAP_REACHED" ? "freeCap" : reason === "DAILY_LIMIT" ? "daily" : null;
 }

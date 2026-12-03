@@ -49,11 +49,11 @@ Biggest files (read with offset/limit or grep first):
 | `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
 | `ratings` | designer ratings (under `me/`) | |
 | `assistant` | Mona: read tools and confirm-first change actions over the services above, streaming chat and confirm (SSE over POST), conversations with a pending proposal, monthly cap and daily limit | `assistant.service.ts` (loop, pause/confirm, metering), `assistant.tools.ts` (reads), `assistant.actions.ts` (prepare/execute changes), `assistant.prompt.ts` |
-| `billing` | Stripe over fetch, webhook, checkout/portal | `billing.service.ts`, `stripe-signature.ts` |
+| `billing` | Stripe over fetch, webhook, checkout/portal; Free/Trial admin override | `billing.service.ts`, `billing-state.ts` (who may take online bookings), `stripe-signature.ts` |
 | `setup` | setup-guide progress | `setup.service.ts`, `mark-setup-step.ts` |
 | `calendar` | iCal subscribe feeds (`/calendar/{token}.ics`) | `calendar-feeds.service.ts` |
 | `business-requests` | "become a business" requests + admin review | `business-requests.service.ts` |
-| `admin` | site-admin console API, impersonation, bootstrap | `admin.service.ts`, `site-admin.guard.ts` |
+| `admin` | site-admin console API, impersonation, bootstrap, Free/Trial per business | `admin.service.ts`, `site-admin.guard.ts` |
 | `audit` | interceptor logging every mutation | `audit.interceptor.ts` |
 | `config` | env schema (empty string = absent) | `env.ts` |
 | `common` | `@Public`, `@OptionalAuth`, `@CurrentUser`, `ZodValidationPipe` | |

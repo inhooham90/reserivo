@@ -918,6 +918,14 @@
         "none": {
           "label": "Not subscribed",
           "body": "Subscribe to turn on online booking."
+        },
+        "free": {
+          "label": "Free account",
+          "body": "This business is on a free account. Online booking is on and there’s nothing to pay."
+        },
+        "trial": {
+          "label": "Trial",
+          "body": "Set everything up and try it out. Your booking page opens to clients once you subscribe."
         }
       },
       "cancelling": "Cancelling",
@@ -949,6 +957,11 @@
         "grace": {
           "title": "Subscribe to keep online booking on",
           "body": "Online booking stays on until {date}.",
+          "action": "See plans"
+        },
+        "trial": {
+          "title": "Your booking page opens when you subscribe",
+          "body": "You’re on a trial: set things up and add appointments yourself. Clients can book online once you subscribe.",
           "action": "See plans"
         }
       },
@@ -1091,7 +1104,39 @@
       "policies": "Slots every {slot} min · {lead} min notice · books {days} days ahead · free cancellation until {hours}h before.",
       "team": "Team",
       "teamHint": "Roles and access",
-      "seeAudit": "See this business’s audit log"
+      "seeAudit": "See this business’s audit log",
+      "billing": {
+        "billingTitle": "Billing",
+        "billingHint": "Free and Trial override Stripe for this business. Saved changes are in the audit log.",
+        "billingNow": "Now: {state} · online booking {booking}",
+        "bookingOn": "on",
+        "bookingOff": "off",
+        "states": {
+          "free": "Free",
+          "trial": "Trial",
+          "active": "Subscribed",
+          "pastDue": "Payment failed",
+          "grace": "Grace period",
+          "inactive": "Subscription ended",
+          "none": "Not subscribed"
+        },
+        "override": {
+          "AUTO": {
+            "label": "Paid",
+            "hint": "Normal: Stripe decides. Booking needs a subscription."
+          },
+          "FREE": {
+            "label": "Free",
+            "hint": "Never charged, booking always on, no team-size limit, Mona capped at $1 a month. For us and for testing."
+          },
+          "TRIAL": {
+            "label": "Trial",
+            "hint": "Booking page off until they subscribe, grace period or not. Subscribing ends the trial."
+          }
+        },
+        "save": "Save",
+        "saved": "Saved"
+      }
     },
     "user": {
       "back": "All users",
@@ -1384,7 +1429,8 @@
       "daily": "You've reached today's limit of 100 messages to Mona. She'll be available again tomorrow.",
       "chatFull": "This chat is getting long. Start a new chat to keep going.",
       "declined": "Mona can't help with that one. Try asking another way.",
-      "failed": "Something went wrong. Try again."
+      "failed": "Something went wrong. Try again.",
+      "freeCap": "Mona has reached the $1 monthly limit that comes with a free account. She’ll be back next month."
     },
     "logLabel": "Conversation with Mona",
     "you": "You",

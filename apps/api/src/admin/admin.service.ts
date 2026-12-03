@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   BLOCKING_STATUSES,
+  isLiveSubscription,
   type AdminSalon,
   type AdminSalonDetail,
   type AdminSearch,
@@ -11,10 +12,14 @@ import {
   type AuditPage,
   type AuditQuery,
   type AuthResponse,
+  type BillingOverride,
   type PlatformStats,
+  type SubscriptionPlan,
 } from '@reserivo/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { AuthService } from '../auth/auth.service.js';
+import { billingState } from '../billing/billing-state.js';
+import { BillingService } from '../billing/billing.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { businessAccountSelect, businessFlags } from '../auth/business-account.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -27,6 +32,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   async stats(): Promise<PlatformStats> {
@@ -154,6 +160,7 @@ export class AdminService {
         slug: true,
         timezone: true,
         createdAt: true,
+        billingOverride: true,
         _count: { select: { memberships: true, customers: true, appointments: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -168,7 +175,15 @@ export class AdminService {
       memberCount: r._count.memberships,
       customerCount: r._count.customers,
       appointmentCount: r._count.appointments,
+      billingOverride: r.billingOverride as BillingOverride | null,
     }));
+  }
+
+  /** FREE, TRIAL, or null to let Stripe decide. Audited by the interceptor like every admin mutation. */
+  async setBillingOverride(id: string, override: BillingOverride | null): Promise<AdminSalonDetail> {
+    const updated = await this.prisma.salon.updateMany({ where: { id }, data: { billingOverride: override } });
+    if (updated.count === 0) throw new NotFoundException('Business not found');
+    return this.salonDetail(id);
   }
 
   async salonDetail(id: string): Promise<AdminSalonDetail> {
@@ -194,6 +209,13 @@ export class AdminService {
       memberCount: salon._count.memberships,
       customerCount: salon._count.customers,
       appointmentCount: salon._count.appointments,
+      billingOverride: salon.billingOverride as BillingOverride | null,
+      billing: {
+        state: billingState(salon, new Date()),
+        acceptingBookings: this.billing.acceptsBookings(salon),
+        subscriptionStatus: salon.subscriptionStatus,
+        plan: isLiveSubscription(salon.subscriptionStatus) ? ((salon.subscriptionPlan as SubscriptionPlan | null) ?? 'LEGACY') : null,
+      },
       serviceCount: salon._count.services,
       upcomingAppointments,
       policies: {

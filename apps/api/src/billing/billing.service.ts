@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  FREE_MONA_CAP_USD,
   isLiveSubscription,
   LEGACY_PLAN_PRICE_CENTS,
   PLAN_IDS,
@@ -210,6 +211,7 @@ export class BillingService implements OnApplicationBootstrap {
   async assertRoomForBookable(salonId: string, adding = 1, alreadyCounted = 0): Promise<void> {
     if (!this.enforced || !this.tiersOn) return;
     const salon = await this.salon(salonId);
+    if (salon.billingOverride === 'FREE') return;
     const plan = salon.subscriptionPlan as SubscriptionPlan | null;
     if (!isLiveSubscription(salon.subscriptionStatus) || !plan || plan === 'LEGACY') return;
     const max = PLANS[plan].maxBookable;
@@ -224,10 +226,20 @@ export class BillingService implements OnApplicationBootstrap {
     });
   }
 
-  /** What a business may spend on Mona this month: its plan's allowance, or the server default while plans aren't enforced. */
-  async monaCapUsd(salonId: string): Promise<number> {
-    if (!this.enforced || !this.tiersOn) return this.config.get('MONA_MONTHLY_CAP_USD');
+  /**
+   * What a business may spend on Mona this month: FREE_MONA_CAP_USD on a free
+   * account (always, so testing her costs little), otherwise its plan's
+   * allowance, or the server default while plans aren't enforced. `free` lets
+   * the limit message say why it is so low.
+   */
+  async monaAllowance(salonId: string): Promise<{ usd: number; free: boolean }> {
     const salon = await this.salon(salonId);
+    if (salon.billingOverride === 'FREE') return { usd: FREE_MONA_CAP_USD, free: true };
+    return { usd: this.planMonaCap(salon), free: false };
+  }
+
+  private planMonaCap(salon: { subscriptionStatus: string | null; subscriptionPlan: string | null }): number {
+    if (!this.enforced || !this.tiersOn) return this.config.get('MONA_MONTHLY_CAP_USD');
     const plan = isLiveSubscription(salon.subscriptionStatus) ? (salon.subscriptionPlan as SubscriptionPlan | null) : null;
     // Not subscribed: the smallest allowance. The old plan: what it always had.
     return PLANS[plan === 'LEGACY' ? 'TEAM' : (plan ?? 'SOLO')].monaCapUsd;
@@ -262,6 +274,7 @@ export class BillingService implements OnApplicationBootstrap {
   async startCheckout(salonId: string, input: StartCheckoutInput, manager: { email: string }): Promise<BillingRedirect> {
     await this.assertEnabled();
     const salon = await this.salon(salonId);
+    if (salon.billingOverride === 'FREE') throw new ConflictException('This business is on a free account; there’s nothing to pay.');
     if (isLiveSubscription(salon.subscriptionStatus)) {
       throw new ConflictException('This business already has a subscription. Manage it from Billing.');
     }
@@ -426,6 +439,8 @@ export class BillingService implements OnApplicationBootstrap {
         subscriptionPeriodEnd: periodEnd ? new Date(periodEnd * 1000) : null,
         subscriptionCancelAtPeriodEnd: Boolean(sub.cancel_at_period_end || sub.cancel_at),
         introOfferUsedAt: salon.introOfferUsedAt ?? now,
+        // Subscribing is the commitment a trial waits for; leave it set and a later lapse would read as "trial".
+        ...(salon.billingOverride === 'TRIAL' && isLiveSubscription(sub.status) ? { billingOverride: null } : {}),
       },
     });
     this.logger.log(`business ${salon.id}: subscription ${sub.id} is ${sub.status}`);
