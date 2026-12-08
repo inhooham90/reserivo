@@ -490,7 +490,10 @@
         "refundOnCancel": "Cancelar reembolsa el depósito de {amount}. Desde las {time} puedes elegir quedártelo.",
         "cancelKeepConfirm": "¿Cancelar y quedarse el depósito de {amount}?",
         "cancelRefundConfirm": "¿Cancelar y reembolsar el depósito de {amount}?"
-      }
+      },
+      "finalPrice": "Precio final",
+      "finalPriceListed": "Precio de lista: {price}. Cámbialo si se cobró otra cantidad.",
+      "finalPriceListedFrom": "Precio de lista desde {price}. Escribe lo que realmente se cobró."
     },
     "form": {
       "title": "Nueva cita",
@@ -1192,7 +1195,9 @@
       "policyLabel": "Tus propias condiciones (opcional)",
       "policyPlaceholder": "Por ejemplo: los depósitos de color no se reembolsan una vez preparado el tinte.",
       "policyHint": "Se muestran a los clientes junto a la regla de arriba.",
-      "savePolicy": "Guardar condiciones"
+      "savePolicy": "Guardar condiciones",
+      "feesTitle": "Morrri no se queda con nada de tus depósitos",
+      "feesBody": "No añadimos ninguna comisión ni nos quedamos con una parte: cada depósito va directo a tu propia cuenta de Stripe. El único costo es la comisión estándar de Stripe por procesar cada pago con tarjeta (en EE. UU., 2,9 % + 30 ¢), que Stripe descuenta antes de que el dinero te llegue. Stripe no devuelve esa comisión cuando se reembolsa un depósito. <link>Precios de Stripe</link>"
     }
   },
   "admin": {
@@ -1627,7 +1632,8 @@
         "description": "Descripción",
         "active": "Disponible",
         "displayName": "Nombre visible",
-        "bio": "Biografía"
+        "bio": "Biografía",
+        "finalPrice": "Precio final"
       },
       "notices": {
         "clientEmailed": "Se le enviará un correo al cliente.",

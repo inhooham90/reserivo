@@ -530,6 +530,8 @@ model Appointment {
   /// recorded one; 0 means a recorded tip of nothing. The percentage a salon
   /// cares about is always against priceCentsSnapshot, never the tip alone.
   tipCents            Int?
+  /// What the client was actually charged, when it differs from the listed price (a "starting at" perm on long hair). Null means the listed price, priceCentsSnapshot. Same completion gate as the tip.
+  finalPriceCents     Int?
   cancelledAt         DateTime?         @db.Timestamptz(6)
   cancelledByUserId   String?           @db.Uuid
   cancelReason        String?

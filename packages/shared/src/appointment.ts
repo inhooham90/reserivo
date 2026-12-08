@@ -263,6 +263,8 @@ export const updateAppointmentSchema = z
     paymentMethod: paymentMethodSchema.nullable(),
     /** Tip in cents, same rules as paymentMethod. Null clears it; 0 records "no tip". */
     tipCents: z.number().int().min(0).max(1_000_000).nullable(),
+    /** What they were actually charged, when not the listed price. Same rules as tipCents; null means the listed price. */
+    finalPriceCents: z.number().int().min(0).max(1_000_000).nullable(),
     /**
      * With status CANCELLED: keep a paid deposit instead of refunding it. Only
      * accepted inside the cancel window (a late cancellation); otherwise a
@@ -294,6 +296,8 @@ export const staffAppointmentSchema = z.object({
   paymentMethod: paymentMethodSchema.nullable(),
   /** Tip in cents. Null when nobody recorded one, 0 when they recorded none. */
   tipCents: z.number().int().nullable(),
+  /** What they were actually charged. Null: the listed price (priceCents). */
+  finalPriceCents: z.number().int().nullable(),
   /** Not contact data, so every staff member sees it. Null when no deposit was asked for. */
   deposit: appointmentDepositSchema.nullable(),
   /** The last moment a client could cancel online: inside it, a business canceling may keep the deposit. */

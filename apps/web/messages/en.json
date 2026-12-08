@@ -490,7 +490,10 @@
         "refundOnCancel": "Canceling refunds the {amount} deposit. From {time} you can choose to keep it.",
         "cancelKeepConfirm": "Cancel and keep the {amount} deposit?",
         "cancelRefundConfirm": "Cancel and refund the {amount} deposit?"
-      }
+      },
+      "finalPrice": "Final price",
+      "finalPriceListed": "Listed at {price}. Change it if they were charged something else.",
+      "finalPriceListedFrom": "Listed as starting at {price}. Enter what they were actually charged."
     },
     "form": {
       "title": "New appointment",
@@ -1192,7 +1195,9 @@
       "policyLabel": "Your own terms (optional)",
       "policyPlaceholder": "For example: color deposits can’t be refunded once the color is mixed.",
       "policyHint": "Shown to clients beside the rule above.",
-      "savePolicy": "Save terms"
+      "savePolicy": "Save terms",
+      "feesTitle": "Morrri takes nothing from your deposits",
+      "feesBody": "We add no fee and keep no share: every deposit goes straight to your own Stripe account. The only cost is Stripe’s standard card processing fee on each payment (in the US, 2.9% + 30¢), which Stripe takes before the money reaches you. Stripe doesn’t give that fee back when a deposit is refunded. <link>Stripe’s pricing</link>"
     }
   },
   "admin": {
@@ -1627,7 +1632,8 @@
         "description": "Description",
         "active": "Offered",
         "displayName": "Display name",
-        "bio": "Bio"
+        "bio": "Bio",
+        "finalPrice": "Final price"
       },
       "notices": {
         "clientEmailed": "The client will be emailed about it.",

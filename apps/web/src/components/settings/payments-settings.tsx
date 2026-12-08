@@ -125,6 +125,21 @@ export default function PaymentsSettings() {
         <p className="mt-1 text-body">{t("optionalBody")}</p>
       </div>
 
+      {/* Said up front, before anyone connects: we take nothing, only Stripe's own fee applies. */}
+      <div data-component="DepositFees" className="rounded-lg bg-butter p-4 text-sm">
+        <p className="font-medium">{t("feesTitle")}</p>
+        <p className="mt-1 text-body">
+          {t.rich("feesBody", {
+            link: (chunks) => (
+              <a href="https://stripe.com/pricing" target="_blank" rel="noreferrer" className="font-medium underline underline-offset-4 hover:no-underline">
+                {chunks}
+                <span className="sr-only"> {t("newTab")}</span>
+              </a>
+            ),
+          })}
+        </p>
+      </div>
+
       {p.connect === "off" && <p className="rounded-lg bg-muted p-4 text-sm text-body">{t("notConfigured")}</p>}
 
       {p.connect !== "off" && (

@@ -56,11 +56,12 @@ const isQuarter = (minutes: number) => RESCHEDULE_MINUTES.includes(minutes % 60)
 const TIP_PERCENTS = [15, 18, 20, 25];
 
 /**
- * Reads the tip field. Empty is null (nobody recorded one), which is not the
- * same as a recorded zero, so the two must stay distinguishable all the way
- * down to the column. Undefined means the text is not a usable amount.
+ * Reads a dollar field (tip, final price). Empty is null (nobody recorded one),
+ * which is not the same as a recorded zero, so the two must stay
+ * distinguishable all the way down to the column. Undefined means the text is
+ * not a usable amount.
  */
-function parseTipDollars(input: string): number | null | undefined {
+function parseDollars(input: string): number | null | undefined {
   const trimmed = input.trim();
   if (trimmed === "") return null;
   const value = Number(trimmed);
@@ -813,6 +814,41 @@ function UpNextTable({
   );
 }
 
+/**
+ * Records or corrects what a completed appointment actually cost. Empty, or
+ * the listed price, stores null: "the listed price was charged".
+ */
+function FinalPriceEditor({
+  appt,
+  saving,
+  onSave,
+}: {
+  appt: StaffAppointment;
+  saving: boolean;
+  onSave: (cents: number | null) => void;
+}) {
+  const t = useTranslations("schedule.panel");
+  const f = useFormat();
+  const [value, setValue] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
+  const parsed = parseDollars(value);
+  const next = parsed === appt.priceCents ? null : parsed;
+
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="appt-final-saved">{t("finalPrice")}</Label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Input id="appt-final-saved" className="h-8 w-24" inputMode="decimal" placeholder={centsToInput(appt.priceCents)} value={value} onChange={(e) => setValue(e.target.value)} />
+        <Button size="xs" disabled={saving || parsed === undefined || next === appt.finalPriceCents} onClick={() => next !== undefined && onSave(next)}>
+          {t("save")}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {parsed === undefined ? t("enterAmount") : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
+      </p>
+    </div>
+  );
+}
+
 /** Records or corrects the tip on an appointment that is already complete. */
 function TipEditor({
   tipCents,
@@ -827,7 +863,7 @@ function TipEditor({
 }) {
   const t = useTranslations("schedule.panel");
   const [value, setValue] = useState(() => centsToInput(tipCents));
-  const parsed = parseTipDollars(value);
+  const parsed = parseDollars(value);
   const pct = tipCents !== null && priceCents > 0 ? Math.round((tipCents / priceCents) * 1000) / 10 : null;
 
   return (
@@ -895,6 +931,8 @@ function AppointmentPanel({
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
   /** Kept as text so an empty field stays "not recorded" rather than zero. */
   const [tip, setTip] = useState("");
+  /** What they were charged, starting at the listed price. For a "starting at" service it often goes up. */
+  const [finalPrice, setFinalPrice] = useState(() => centsToInput(appt.priceCents));
   // A proposed new time, not a readout of the current one — the header already
   // shows that — so snapping an off-grid appointment to the nearest quarter is
   // honest rather than misleading.
@@ -944,7 +982,10 @@ function AppointmentPanel({
   const chosen = !timesChecked || openStarts.includes(moveMinutes) ? moveMinutes : (openStarts[0] ?? null);
   const nothingOpen = timesChecked && reschedule.isSuccess && openStarts.length === 0;
   /** null = not recorded, undefined = the field does not read as an amount. */
-  const tipCents = parseTipDollars(tip);
+  const tipCents = parseDollars(tip);
+  /** null or undefined (not an amount) fall back to the listed price wherever a number is needed. */
+  const finalCents = parseDollars(finalPrice);
+  const chargedCents = finalCents ?? appt.priceCents;
   // Someone ten minutes late is late, not absent. The API enforces the same gate.
   const markableFrom = noShowMarkableFrom(appt.startAt);
   const canNoShow = now >= markableFrom;
@@ -961,7 +1002,7 @@ function AppointmentPanel({
             <Badge variant={open ? "default" : "outline"}>{f.status(appt.status)}</Badge>
           </CardTitle>
           <CardDescription>
-            {t("summary", { service: appt.serviceName, price: f.servicePrice(appt.priceCents, appt.priceFrom), designer: designer ?? "" })}
+            {t("summary", { service: appt.serviceName, price: appt.finalPriceCents !== null ? f.cents(appt.finalPriceCents) : f.servicePrice(appt.priceCents, appt.priceFrom), designer: designer ?? "" })}
             <br />
             {f.inTz(appt.startAt, salon.timezone)} – {f.inTz(appt.endAt, salon.timezone, "time")}
             {appt.bufferMin ? ` ${t("buffer", { duration: f.duration(appt.bufferMin) })}` : ""}
@@ -1096,9 +1137,20 @@ function AppointmentPanel({
                       <p className="text-xs">{t("confirmComplete", { client: appt.customer.name, service: appt.serviceName })}</p>
                       {appt.deposit?.status === "PAID" && (
                         <p className="text-xs font-medium">
-                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.servicePrice(Math.max(0, appt.priceCents - appt.deposit.cents), appt.priceFrom) })}
+                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, chargedCents - appt.deposit.cents)) })}
                         </p>
                       )}
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="appt-final" className="text-xs font-normal text-muted-foreground">
+                          {t("finalPrice")}
+                        </Label>
+                        <Input id="appt-final" className="h-8 w-24" inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
+                        <p className={cn("text-xs", finalCents === undefined ? "text-destructive" : "text-muted-foreground")}>
+                          {finalCents === undefined
+                            ? t("enterAmount")
+                            : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
+                        </p>
+                      </div>
                       <div className="grid gap-1.5">
                         <p className="text-xs text-muted-foreground">{t("howPaid")}</p>
                         <div className="flex flex-wrap gap-1.5">
@@ -1133,7 +1185,7 @@ function AppointmentPanel({
                               key={percent}
                               size="xs"
                               variant="outline"
-                              onClick={() => setTip(centsToInput(Math.round((appt.priceCents * percent) / 100)))}
+                              onClick={() => setTip(centsToInput(Math.round((chargedCents * percent) / 100)))}
                             >
                               {percent}%
                             </Button>
@@ -1144,10 +1196,12 @@ function AppointmentPanel({
                       <div className="flex gap-2">
                         <Button
                           size="sm"
-                          disabled={update.isPending || tipCents === undefined}
+                          disabled={update.isPending || tipCents === undefined || finalCents === undefined}
                           onClick={() => {
                             setConfirmComplete(false);
-                            update.mutate({ status: "COMPLETED", paymentMethod: payment, tipCents });
+                            // The listed price, or an emptied field, is "nothing different was charged".
+                            const charged = finalCents === appt.priceCents ? null : finalCents;
+                            update.mutate({ status: "COMPLETED", paymentMethod: payment, tipCents, finalPriceCents: charged });
                           }}
                         >
                           {t("yesComplete")}
@@ -1238,11 +1292,12 @@ function AppointmentPanel({
                     {appt.paymentMethod ? t("tapToClear") : t("paymentNotRecorded")}
                   </p>
                 </div>
+                <FinalPriceEditor key={`final-${appt.finalPriceCents}`} appt={appt} saving={update.isPending} onSave={(cents) => update.mutate({ finalPriceCents: cents })} />
                 <TipEditor
                   // Remount on the saved value so the field shows what was stored.
                   key={String(appt.tipCents)}
                   tipCents={appt.tipCents}
-                  priceCents={appt.priceCents}
+                  priceCents={appt.finalPriceCents ?? appt.priceCents}
                   saving={update.isPending}
                   onSave={(cents) => update.mutate({ tipCents: cents })}
                 />

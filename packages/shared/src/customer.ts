@@ -75,6 +75,8 @@ export const customerDetailSchema = customerSchema.extend({
       serviceName: z.string(),
       priceCents: z.number().int(),
       priceFrom: z.boolean(),
+      /** What they were charged, when it differed from the listed price. */
+      finalPriceCents: z.number().int().nullable(),
       tipCents: z.number().int().nullable(),
       designerId: z.string(),
       designerName: z.string(),

@@ -228,6 +228,7 @@ export class AssistantTools {
         priceUsd: usd(a.priceCents),
         // Starting at: the least it costs, not the final price.
         priceIsStartingAt: a.priceFrom,
+        finalPriceUsd: usd(a.finalPriceCents),
         status: a.status,
         bookedBy: a.source === 'ONLINE' ? 'client online' : 'team',
         clientNotes: a.notes,
@@ -288,6 +289,7 @@ export class AssistantTools {
         service: h.serviceName,
         priceUsd: usd(h.priceCents),
         priceIsStartingAt: h.priceFrom,
+        finalPriceUsd: usd(h.finalPriceCents),
         tipUsd: usd(h.tipCents),
         teamMember: h.designerName,
       })),

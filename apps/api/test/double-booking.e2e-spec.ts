@@ -380,6 +380,29 @@ describe('Double booking (e2e)', () => {
     expect(detail.body.stats).toMatchObject({ avgTipPct: 15, tippedVisits: 2, tipCents: 1500 });
   });
 
+  it('records a final price on completion, and counts it in spend and the tip percentage', async () => {
+    const appt = (await bookStaff(cutId, at(addDays(todayIn(LA), -6), 600), 'Long Hair Client').expect(201)).body;
+    // Not before it is completed, like the tip.
+    const early = await api().patch(`/salons/${salonId}/appointments/${appt.id}`).set(auth()).send({ finalPriceCents: 8000 }).expect(409);
+    expect(early.body.message).toMatch(/final price can only be recorded on a completed/i);
+
+    // Cut is listed at $50; this one came to $80, and a $16 tip on it is 20%.
+    const done = await api()
+      .patch(`/salons/${salonId}/appointments/${appt.id}`)
+      .set(auth())
+      .send({ status: 'COMPLETED', finalPriceCents: 8000, tipCents: 1600 })
+      .expect(200);
+    expect(done.body).toMatchObject({ priceCents: 5000, finalPriceCents: 8000 });
+
+    const detail = await api().get(`/salons/${salonId}/customers/${appt.customer.id}`).set(auth()).expect(200);
+    expect(detail.body.stats).toMatchObject({ spentCents: 8000, avgTipPct: 20 });
+    expect(detail.body.history[0]).toMatchObject({ priceCents: 5000, finalPriceCents: 8000 });
+
+    // Correctable afterwards; null goes back to the listed price.
+    const cleared = await api().patch(`/salons/${salonId}/appointments/${appt.id}`).set(auth()).send({ finalPriceCents: null }).expect(200);
+    expect(cleared.body.finalPriceCents).toBeNull();
+  });
+
   it('leaves the average null until a tip is recorded', async () => {
     const appt = (await bookStaff(cutId, at(addDays(todayIn(LA), -5), 600), 'Silent Client').expect(201)).body;
     await api()

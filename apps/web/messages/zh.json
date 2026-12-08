@@ -490,7 +490,10 @@
         "refundOnCancel": "取消将退还 {amount} 定金。从 {time} 起您可以选择保留。",
         "cancelKeepConfirm": "取消并保留 {amount} 定金？",
         "cancelRefundConfirm": "取消并退还 {amount} 定金？"
-      }
+      },
+      "finalPrice": "最终价格",
+      "finalPriceListed": "标价为 {price}。如果实际收费不同，请修改。",
+      "finalPriceListedFrom": "标价为 {price} 起。请输入实际收取的金额。"
     },
     "form": {
       "title": "新建预约",
@@ -1192,7 +1195,9 @@
       "policyLabel": "您自己的条款（可选）",
       "policyPlaceholder": "例如：染发定金在调配染膏后不予退还。",
       "policyHint": "将与上述规则一起展示给客户。",
-      "savePolicy": "保存条款"
+      "savePolicy": "保存条款",
+      "feesTitle": "Morrri 不从你的定金中收取任何费用",
+      "feesBody": "我们不加收任何费用，也不抽成：每笔定金都直接进入你自己的 Stripe 账户。唯一的成本是 Stripe 对每笔付款收取的标准卡处理费（美国为 2.9% + 30¢），在款项到账前由 Stripe 扣除。定金退款时，Stripe 不退还这笔手续费。<link>Stripe 价格</link>"
     }
   },
   "admin": {
@@ -1627,7 +1632,8 @@
         "description": "描述",
         "active": "提供中",
         "displayName": "显示名称",
-        "bio": "简介"
+        "bio": "简介",
+        "finalPrice": "最终价格"
       },
       "notices": {
         "clientEmailed": "系统会发邮件通知客户。",

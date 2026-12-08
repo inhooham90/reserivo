@@ -97,6 +97,7 @@ type ApptRow = {
   allowsDoubleBooking: boolean;
   paymentMethod: 'CARD' | 'CASH' | 'GIFT_CARD' | 'MOBILE_PAY' | 'OTHER' | null;
   tipCents: number | null;
+  finalPriceCents: number | null;
   notes: string | null;
   internalNotes: string | null;
   cancelReason: string | null;
@@ -707,12 +708,12 @@ export class AppointmentsService {
       }
     }
 
-    // What they paid and tipped are notes on a finished appointment, so they
-    // only make sense once it is one. Null clears a mistaken entry.
-    if (input.paymentMethod !== undefined || input.tipCents !== undefined) {
+    // What they paid, tipped and were charged are notes on a finished
+    // appointment, so they only make sense once it is one. Null clears a mistaken entry.
+    if (input.paymentMethod !== undefined || input.tipCents !== undefined || input.finalPriceCents !== undefined) {
       const completed = input.status === 'COMPLETED' || (!input.status && row.status === 'COMPLETED');
       if (!completed) {
-        const what = input.paymentMethod !== undefined ? 'A payment method' : 'A tip';
+        const what = input.paymentMethod !== undefined ? 'A payment method' : input.tipCents !== undefined ? 'A tip' : 'A final price';
         throw new ConflictException(`${what} can only be recorded on a completed appointment`);
       }
     }
@@ -721,6 +722,7 @@ export class AppointmentsService {
     if (input.internalNotes !== undefined) data.internalNotes = input.internalNotes;
     if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
     if (input.tipCents !== undefined) data.tipCents = input.tipCents;
+    if (input.finalPriceCents !== undefined) data.finalPriceCents = input.finalPriceCents;
     if (input.startAt) {
       const startAt = new Date(input.startAt);
       data.startAt = startAt;
@@ -1010,6 +1012,7 @@ export class AppointmentsService {
       allowsDoubleBooking: r.allowsDoubleBooking,
       paymentMethod: r.paymentMethod,
       tipCents: r.tipCents,
+      finalPriceCents: r.finalPriceCents,
       deposit: depositView(r),
       cancelWindowStartsAt: this.cancelWindowStart(r).toISOString(),
       customer: {

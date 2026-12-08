@@ -71,6 +71,7 @@ const inputs = {
     internal_notes: z.string().nullable().optional(),
     payment_method: paymentMethodSchema.optional(),
     tip_usd: z.number().min(0).optional(),
+    final_price_usd: z.number().min(0).optional(),
   }),
   update_business: z.object({
     name: z.string().optional(),
@@ -161,7 +162,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'update_appointment',
     description:
-      'Propose a change to one appointment (id from get_schedule): move it (date and time together), cancel it (status CANCELLED, optional cancel_reason), mark it COMPLETED (optionally with payment_method and tip_usd) or NO_SHOW, confirm a pending booking (CONFIRMED), or set its staff-only notes. Completed is allowed from the start time, no-show from 15 minutes after it.' +
+      'Propose a change to one appointment (id from get_schedule): move it (date and time together), cancel it (status CANCELLED, optional cancel_reason), mark it COMPLETED (optionally with payment_method, tip_usd and final_price_usd, what they were actually charged when it was not the listed price, e.g. a starting-at price) or NO_SHOW, confirm a pending booking (CONFIRMED), or set its staff-only notes. Completed is allowed from the start time, no-show from 15 minutes after it.' +
       CONFIRM,
     input_schema: {
       type: 'object',
@@ -174,6 +175,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
         internal_notes: { type: ['string', 'null'] },
         payment_method: { type: 'string', enum: [...paymentMethodSchema.options] },
         tip_usd: { type: 'number' },
+        final_price_usd: { type: 'number' },
       },
       required: ['appointment_id'],
       additionalProperties: false,
@@ -492,6 +494,7 @@ export class AssistantActions {
           internalNotes: i.internal_notes,
           paymentMethod: i.payment_method,
           tipCents: i.tip_usd === undefined ? undefined : cents(i.tip_usd),
+          finalPriceCents: i.final_price_usd === undefined ? undefined : cents(i.final_price_usd),
         });
         if (Object.values(args).every((v) => v === undefined)) throw new BadRequestException('Nothing to change.');
 
@@ -511,6 +514,7 @@ export class AssistantActions {
         if (args.cancelReason) fields.push({ key: 'cancelReason', value: text(args.cancelReason) });
         if (args.internalNotes !== undefined) fields.push({ key: 'internalNotes', value: text(args.internalNotes ?? '') });
         if (args.paymentMethod) fields.push({ key: 'paymentMethod', value: { t: 'payment', v: args.paymentMethod } });
+        if (args.finalPriceCents !== undefined && args.finalPriceCents !== null) fields.push({ key: 'finalPrice', value: { t: 'money', cents: args.finalPriceCents } });
         if (args.tipCents !== undefined && args.tipCents !== null) fields.push({ key: 'tip', value: { t: 'money', cents: args.tipCents } });
         if ((args.startAt || args.status === 'CANCELLED') && appt.customer.email) notices.push('clientEmailed');
         return done(args, appt.id);

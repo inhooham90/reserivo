@@ -106,6 +106,7 @@ export class CustomersService {
         priceCentsSnapshot: true,
         priceFrom: true,
         tipCents: true,
+        finalPriceCents: true,
         designerId: true,
         designer: { select: { displayName: true } },
       },
@@ -113,13 +114,15 @@ export class CustomersService {
 
     const now = Date.now();
     const completed = appts.filter((a) => a.status === 'COMPLETED');
+    // What a visit cost: the recorded final price, else the listed one.
+    const charged = (a: { finalPriceCents: number | null; priceCentsSnapshot: number }) => a.finalPriceCents ?? a.priceCentsSnapshot;
     // A percentage needs both a recorded tip and something to be a percentage
     // *of*, so a comped visit is left out rather than counted as a 0% tip.
-    const tipped = completed.filter((a) => a.tipCents !== null && a.priceCentsSnapshot > 0);
+    const tipped = completed.filter((a) => a.tipCents !== null && charged(a) > 0);
     // The mean of each visit's percentage, not total tips over total spend —
     // otherwise one expensive color would drown out a year of haircuts.
     const avgTipPct = tipped.length
-      ? Math.round((tipped.reduce((sum, a) => sum + (a.tipCents! / a.priceCentsSnapshot) * 100, 0) / tipped.length) * 10) / 10
+      ? Math.round((tipped.reduce((sum, a) => sum + (a.tipCents! / charged(a)) * 100, 0) / tipped.length) * 10) / 10
       : null;
     const past = appts.filter((a) => a.startAt.getTime() < now);
     return {
@@ -129,7 +132,7 @@ export class CustomersService {
         noShows: appts.filter((a) => a.status === 'NO_SHOW').length,
         cancellations: appts.filter((a) => a.status === 'CANCELLED').length,
         upcoming: appts.filter((a) => a.startAt.getTime() >= now && BLOCKING_STATUSES.includes(a.status)).length,
-        spentCents: completed.reduce((sum, a) => sum + a.priceCentsSnapshot, 0),
+        spentCents: completed.reduce((sum, a) => sum + charged(a), 0),
         tipCents: completed.reduce((sum, a) => sum + (a.tipCents ?? 0), 0),
         tippedVisits: tipped.length,
         avgTipPct,
@@ -143,6 +146,7 @@ export class CustomersService {
         serviceName: a.serviceNameSnapshot,
         priceCents: a.priceCentsSnapshot,
         priceFrom: a.priceFrom,
+        finalPriceCents: a.finalPriceCents,
         tipCents: a.tipCents,
         designerId: a.designerId,
         designerName: a.designer.displayName,
