@@ -1136,6 +1136,10 @@
           "label": "Esperando a Stripe",
           "body": "Stripe necesita algunos datos más antes de que puedas cobrar."
         },
+        "verifying": {
+          "label": "Stripe está revisando tus datos",
+          "body": "Ya le diste a Stripe todo lo que pidió. Suele terminar en unos minutos, a veces en uno o dos días, y esta página se actualiza sola."
+        },
         "ready": {
           "label": "Conectada",
           "body": "Tu cuenta de Stripe puede recibir pagos."

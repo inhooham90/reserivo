@@ -23,6 +23,8 @@ export function usePayments(salonId: string, enabled: boolean) {
     queryKey: paymentsKey(salonId),
     queryFn: () => api<PaymentsStatus>(`/salons/${salonId}/payments`),
     enabled,
+    // While Stripe verifies, its account.updated webhook is what moves this on; keep reading until it lands.
+    refetchInterval: (q) => (q.state.data?.connect === "verifying" ? 10_000 : false),
   });
 }
 
@@ -129,14 +131,15 @@ export default function PaymentsSettings() {
         <SettingsSection title={t("stripeTitle")} hint={t("stripeHint")}>
           <SettingsRows>
             <SettingsRow label={t(`connect.${p.connect}.label`)} description={t(`connect.${p.connect}.body`)} compact>
-              {p.connect !== "ready" && (
+              {/* Verifying: Stripe has everything, and its onboarding would only show an empty confirm page. */}
+              {(p.connect === "none" || p.connect === "pending") && (
                 <Button className={pillButtonSm} disabled={connect.isPending} onClick={openStripe}>
                   {connect.isPending ? t("opening") : p.connect === "none" ? t("connectButton") : t("resumeButton")}
                   <ExternalLink aria-hidden />
                   <span className="sr-only">{t("newTab")}</span>
                 </Button>
               )}
-              {p.connect === "pending" && (
+              {(p.connect === "pending" || p.connect === "verifying") && (
                 <Button variant="outline" className={outlinePillSm} disabled={refresh.isPending} onClick={() => refresh.mutate()}>
                   {t("checkAgain")}
                 </Button>

@@ -50,6 +50,8 @@ export interface StripeAccount {
   id: string;
   charges_enabled: boolean;
   details_submitted: boolean;
+  /** What Stripe still wants. `currently_due` includes `past_due`. */
+  requirements?: { currently_due?: string[] | null; past_due?: string[] | null } | null;
 }
 
 /** The fields of a Checkout Session this app reads. */

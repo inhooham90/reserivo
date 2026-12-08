@@ -26,7 +26,7 @@ class FakeStripe {
   n = 0;
   /** Ids are unique per run: the test database keeps earlier runs' rows, and these columns are unique. */
   readonly run = Date.now().toString(36);
-  accounts = new Map<string, { charges_enabled: boolean }>();
+  accounts = new Map<string, { charges_enabled: boolean; due?: string[] }>();
   sessions = new Map<string, StripeCheckoutSession & { params: Record<string, string>; account: string }>();
   refunds: { paymentIntent: string; account: string; key: string }[] = [];
 
@@ -36,7 +36,12 @@ class FakeStripe {
       this.accounts.set(id, { charges_enabled: false });
       return { id, charges_enabled: false, details_submitted: false };
     });
-    vi.spyOn(client, 'getAccount').mockImplementation(async (id) => ({ id, details_submitted: true, ...this.accounts.get(id)! }));
+    vi.spyOn(client, 'getAccount').mockImplementation(async (id) => {
+      const a = this.accounts.get(id)!;
+      // Not chargeable and nothing said: Stripe still wants a bank account, as after a half-finished onboarding.
+      const due = a.due ?? (a.charges_enabled ? [] : ['external_account']);
+      return { id, details_submitted: true, charges_enabled: a.charges_enabled, requirements: { currently_due: due } };
+    });
     vi.spyOn(client, 'createAccountLink').mockImplementation(async (account) => ({ url: `https://connect.stripe.test/${account}` }));
     vi.spyOn(client, 'createCheckoutSession').mockImplementation(async (params, opts) => {
       const id = `cs_test_${this.run}_${++this.n}_abcdefghij`;
@@ -205,6 +210,10 @@ describe('Deposits (e2e)', () => {
       expect(stripe.accounts.size).toBe(1);
 
       expect((await api().post(`/salons/${salonId}/payments/refresh`).set(auth(ownerToken)).expect(200)).body.connect).toBe('pending');
+      // Everything handed in, Stripe still checking: no onboarding to send the manager back to.
+      stripe.accounts.get(account)!.due = [];
+      expect((await api().post(`/salons/${salonId}/payments/refresh`).set(auth(ownerToken)).expect(200)).body.connect).toBe('verifying');
+      stripe.accounts.get(account)!.due = undefined;
       stripe.accounts.get(account)!.charges_enabled = true;
       expect((await api().post(`/salons/${salonId}/payments/refresh`).set(auth(ownerToken)).expect(200)).body.connect).toBe('ready');
     });

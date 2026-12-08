@@ -1136,6 +1136,10 @@
           "label": "等待 Stripe",
           "body": "Stripe 还需要一些信息，之后才能收款。"
         },
+        "verifying": {
+          "label": "Stripe 正在核验您的信息",
+          "body": "您已提交 Stripe 要求的所有信息。通常几分钟内完成，有时需要一两天，本页面会自动更新。"
+        },
         "ready": {
           "label": "已连接",
           "body": "您的 Stripe 账户可以收款。"

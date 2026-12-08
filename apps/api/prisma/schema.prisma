@@ -163,6 +163,9 @@ model Salon {
   stripeAccountId               String?   @unique
   /// From the Connect webhook's account.updated: Stripe will take charges.
   stripeChargesEnabled          Boolean   @default(false)
+  /// Stripe still wants something from the business (requirements due, or onboarding not submitted).
+  /// False while charges are off means Stripe is verifying by itself: nothing for the manager to do.
+  stripeNeedsInfo               Boolean   @default(true)
   /// The master switch. No deposit is asked for while false, whatever the services say.
   depositsEnabled               Boolean   @default(false)
   /// The business's own words about deposits, shown under the built-in refund rule.

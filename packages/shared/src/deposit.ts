@@ -89,7 +89,8 @@ export type AppointmentDeposit = z.infer<typeof appointmentDepositSchema>;
  * pending  connected, but Stripe cannot take charges yet (onboarding unfinished or under review)
  * ready    charges enabled
  */
-export const CONNECT_STATES = ['off', 'none', 'pending', 'ready'] as const;
+/** pending: Stripe wants something from the business; verifying: it has everything and is checking. */
+export const CONNECT_STATES = ['off', 'none', 'pending', 'verifying', 'ready'] as const;
 export type ConnectState = (typeof CONNECT_STATES)[number];
 
 export const paymentsStatusSchema = z.object({

@@ -7,7 +7,7 @@ import {
   type PaymentsStatus,
   type UpdatePaymentsInput,
 } from '@reserivo/shared';
-import { StripeRequestError, StripeClient, type StripeCheckoutSession } from '../billing/stripe.client.js';
+import { StripeRequestError, StripeClient, type StripeAccount, type StripeCheckoutSession } from '../billing/stripe.client.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -18,6 +18,12 @@ export type DepositSalon = {
   stripeChargesEnabled: boolean;
   depositsEnabled: boolean;
 };
+
+/** What the app keeps of a connected account, from whatever Stripe last said. */
+function accountColumns(account: StripeAccount) {
+  const due = account.requirements?.currently_due?.length ?? 0;
+  return { stripeChargesEnabled: account.charges_enabled, stripeNeedsInfo: !account.details_submitted || due > 0 };
+}
 
 /** What settling a paid Checkout session did. */
 export type SettleOutcome =
@@ -119,14 +125,14 @@ export class DepositsService {
     const salon = await this.salon(salonId);
     if (!this.configured || !salon.stripeAccountId) return this.toStatus(salon);
     const account = await this.stripe.getAccount(salon.stripeAccountId);
-    const row = await this.prisma.salon.update({ where: { id: salon.id }, data: { stripeChargesEnabled: account.charges_enabled } });
+    const row = await this.prisma.salon.update({ where: { id: salon.id }, data: accountColumns(account) });
     return this.toStatus(row);
   }
 
   /** account.updated: whatever Stripe now says about charges. */
   async syncAccount(accountId: string): Promise<void> {
     const account = await this.stripe.getAccount(accountId);
-    await this.prisma.salon.updateMany({ where: { stripeAccountId: accountId }, data: { stripeChargesEnabled: account.charges_enabled } });
+    await this.prisma.salon.updateMany({ where: { stripeAccountId: accountId }, data: accountColumns(account) });
   }
 
   // ---------- Money ----------
@@ -307,8 +313,16 @@ export class DepositsService {
     if (!this.configured) throw new ServiceUnavailableException('Payments aren’t available on this server');
   }
 
-  private toStatus(salon: DepositSalon & { depositPolicy: string | null }): PaymentsStatus {
-    const connect = !this.configured ? 'off' : !salon.stripeAccountId ? 'none' : salon.stripeChargesEnabled ? 'ready' : 'pending';
+  private toStatus(salon: DepositSalon & { depositPolicy: string | null; stripeNeedsInfo: boolean }): PaymentsStatus {
+    const connect = !this.configured
+      ? 'off'
+      : !salon.stripeAccountId
+        ? 'none'
+        : salon.stripeChargesEnabled
+          ? 'ready'
+          : salon.stripeNeedsInfo
+            ? 'pending'
+            : 'verifying';
     return { connect, depositsEnabled: salon.depositsEnabled, depositPolicy: salon.depositPolicy, active: this.isActive(salon) };
   }
 

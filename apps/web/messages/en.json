@@ -1136,6 +1136,10 @@
           "label": "Waiting on Stripe",
           "body": "Stripe needs a few more details before you can take payments."
         },
+        "verifying": {
+          "label": "Stripe is checking your details",
+          "body": "You’ve given Stripe everything it asked for. It usually finishes within a few minutes, sometimes a day or two, and this page updates by itself."
+        },
         "ready": {
           "label": "Connected",
           "body": "Your Stripe account can take payments."
