@@ -74,6 +74,7 @@ export const customerDetailSchema = customerSchema.extend({
       status: appointmentStatusSchema,
       serviceName: z.string(),
       priceCents: z.number().int(),
+      priceFrom: z.boolean(),
       tipCents: z.number().int().nullable(),
       designerId: z.string(),
       designerName: z.string(),

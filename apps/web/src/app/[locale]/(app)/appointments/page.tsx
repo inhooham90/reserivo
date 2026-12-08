@@ -210,8 +210,8 @@ function Reservation({
             <Detail label="With">{a.designerName}</Detail>
             <Detail label="Price">
               {a.deposit?.status === "PAID"
-                ? `${f.cents(a.priceCents)} · ${f.cents(Math.max(0, a.priceCents - a.deposit.cents))} left to pay at the business`
-                : `${f.cents(a.priceCents)} · pay at the business`}
+                ? `${f.servicePrice(a.priceCents, a.priceFrom)} · ${f.servicePrice(Math.max(0, a.priceCents - a.deposit.cents), a.priceFrom)} left to pay at the business`
+                : `${f.servicePrice(a.priceCents, a.priceFrom)} · pay at the business`}
             </Detail>
             {a.deposit && (
               <Detail label="Deposit">

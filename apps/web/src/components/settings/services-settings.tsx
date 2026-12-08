@@ -38,7 +38,7 @@ type OfferingInput = z.input<typeof offeringSchema>;
 type OfferingOutput = z.output<typeof offeringSchema>;
 
 /** A menu item's fields, as a manager edits them. */
-const itemSchema = createServiceSchema.pick({ name: true, category: true, description: true, durationMin: true, allowsDoubleBooking: true, depositType: true }).extend({
+const itemSchema = createServiceSchema.pick({ name: true, category: true, description: true, durationMin: true, allowsDoubleBooking: true, depositType: true, priceFrom: true }).extend({
   bufferMin: z.number().int().min(0).max(120).multipleOf(5),
   priceDollars,
   /** Dollars for a fixed deposit, a percentage for PERCENT. Empty (NaN) when off. */
@@ -261,6 +261,21 @@ export default function ServicesSettings() {
   );
 }
 
+/** "Starting at": the price is the least it costs, e.g. a perm on long hair costs more. */
+export function PriceFromCheckbox(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const t = useTranslations("settings.services");
+  const f = useFormat();
+  return (
+    <label data-component="PriceFromCheckbox" className="flex items-start gap-2.5 text-sm">
+      <input type="checkbox" className="mt-0.5 size-4 accent-foreground" {...props} />
+      <span>
+        <span className="font-medium">{t("priceFrom")}</span>
+        <span className="block text-muted-foreground">{t("priceFromHint", { price: f.servicePrice(12000, true) })}</span>
+      </span>
+    </label>
+  );
+}
+
 function Added({ children }: { children: React.ReactNode }) {
   return (
     <p role="status" className="flex items-center gap-2 rounded-lg bg-lavender px-4 py-3 text-sm font-medium">
@@ -284,7 +299,7 @@ function ServiceSummary({ service: s }: { service: Service }) {
         )}
       </p>
       <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-        {f.cents(s.priceCents)} · {f.duration(s.durationMin)}
+        {f.servicePrice(s.priceCents, s.priceFrom)} · {f.duration(s.durationMin)}
         {s.bufferMin ? ` ${t("buffer", { duration: f.duration(s.bufferMin) })}` : ""}
         {s.category ? ` · ${s.category}` : ""}
       </p>
@@ -501,6 +516,7 @@ function MenuItemForm({
       category: item.category ?? "",
       description: item.description ?? "",
       priceDollars: item.defaultPriceCents / 100,
+      priceFrom: item.priceFrom,
       durationMin: item.defaultDurationMin,
       bufferMin: item.defaultBufferMin,
       allowsDoubleBooking: item.allowsDoubleBooking,
@@ -520,6 +536,7 @@ function MenuItemForm({
           category: v.category || null,
           description: v.description || null,
           defaultPriceCents: Math.round(v.priceDollars * 100),
+          priceFrom: v.priceFrom,
           defaultDurationMin: v.durationMin,
           defaultBufferMin: v.bufferMin,
           allowsDoubleBooking: v.allowsDoubleBooking,
@@ -591,6 +608,7 @@ function MenuItemForm({
             <FieldError message={err.bufferMin?.message} />
           </div>
         </div>
+        <PriceFromCheckbox {...form.register("priceFrom")} />
       </fieldset>
       {canShare && (
         <SettingsRows>

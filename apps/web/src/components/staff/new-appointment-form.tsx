@@ -171,7 +171,7 @@ export function NewAppointmentForm({
               {mine.length === 0 && <option value="">{t("noServices")}</option>}
               {mine.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} · {f.duration(s.durationMin)} · {f.cents(s.priceCents)}
+                  {s.name} · {f.duration(s.durationMin)} · {f.servicePrice(s.priceCents, s.priceFrom)}
                 </option>
               ))}
             </select>

@@ -136,6 +136,7 @@ export const depositPaymentSchema = z.object({
   designerName: z.string(),
   startAt: z.string(),
   priceCents: z.number().int(),
+  priceFrom: z.boolean(),
   depositPolicy: z.string().nullable(),
 });
 export type DepositPayment = z.infer<typeof depositPaymentSchema>;

@@ -316,6 +316,8 @@ model MenuItem {
   /// What a team member's copy starts at when they add the item. Theirs to change.
   defaultPriceCents   Int
   defaultDurationMin  Int
+  /// "Starting at": each team member's price is the least it costs, not a fixed price.
+  priceFrom           Boolean     @default(false)
   defaultBufferMin    Int         @default(0)
   /// Applies to each copy only while that copy is long enough (canAllowDoubleBooking).
   allowsDoubleBooking Boolean     @default(false)
@@ -344,6 +346,8 @@ model Service {
   category    String?
   description String?
   priceCents  Int
+  /// Copied from the menu item: the price is where it starts ("$120+"), e.g. a perm costs more on long hair.
+  priceFrom   Boolean  @default(false)
   durationMin Int
   bufferMin   Int      @default(0)
   active      Boolean  @default(true)
@@ -514,6 +518,8 @@ model Appointment {
   source              AppointmentSource
   serviceNameSnapshot String
   priceCentsSnapshot  Int
+  /// Snapshot of the service's "starting at": priceCentsSnapshot is the least it costs, not the final price.
+  priceFrom           Boolean           @default(false)
   durationMinSnapshot Int
   notes               String?
   internalNotes       String?

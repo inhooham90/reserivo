@@ -40,6 +40,8 @@ export function useFormat() {
 
       cents: (c: number) => formatCents(c, locale),
       price: (c: number) => formatPrice(c, locale),
+      /** A service price: "$120.00", or "$120.00+" (in the locale's own way) when it is a starting-at price. */
+      servicePrice: (c: number, from: boolean) => (from ? t("priceFrom", { price: formatCents(c, locale) }) : formatCents(c, locale)),
       duration: (min: number) => formatDuration(min, locale),
       inTz: (iso: string | Date, timeZone: string, style?: DateStyle) => formatInTz(iso, timeZone, locale, style),
       localDate: (ymd: string, style?: DateStyle) => formatLocalDate(ymd, locale, style),

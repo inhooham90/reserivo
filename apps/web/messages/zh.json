@@ -30,7 +30,8 @@
       "GIFT_CARD": "礼品卡",
       "MOBILE_PAY": "移动支付",
       "OTHER": "其他"
-    }
+    },
+    "priceFrom": "{price}起"
   },
   "home": {
     "signIn": "登录",
@@ -780,7 +781,9 @@
       "itemHint": "将为所有提供此服务的人保存：{names}。每人的价格和时长保持不变。",
       "itemHintNobody": "还没有人提供。",
       "defaultsLabel": "起始价格、时长和缓冲",
-      "defaultsHint": "团队成员添加此服务时的起始价格、时长和缓冲时间。他们只能修改这三项，其余都跟随菜单。超过 {min} 分钟可允许重叠预约。"
+      "defaultsHint": "团队成员添加此服务时的起始价格、时长和缓冲时间。他们只能修改这三项，其余都跟随菜单。超过 {min} 分钟可允许重叠预约。",
+      "priceFrom": "起价",
+      "priceFromHint": "该价格为起价：实际可能更高，例如长发烫发。客户看到的是 {price}。"
     },
     "serviceSetup": {
       "step": "第 {n} 步，共 {total} 步",
@@ -905,7 +908,8 @@
       "menuNothingLeftMember": "商家菜单上的服务都已在你的列表中。如需新服务，请联系经理添加。",
       "onMenu": "已在商家菜单中：请在上方选择",
       "ownLabelMenu": "添加服务",
-      "detailsHintMenu": "这些只是起始值：团队成员添加时会设定自己的价格和时长。"
+      "detailsHintMenu": "这些只是起始值：团队成员添加时会设定自己的价格和时长。",
+      "priceFrom": "起价"
     },
     "hours": {
       "salonTitle": "商家营业时间",

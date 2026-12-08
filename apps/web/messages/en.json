@@ -30,7 +30,8 @@
       "GIFT_CARD": "Gift card",
       "MOBILE_PAY": "Mobile pay",
       "OTHER": "Other"
-    }
+    },
+    "priceFrom": "{price}+"
   },
   "home": {
     "signIn": "Sign in",
@@ -780,7 +781,9 @@
       "itemHint": "Saved for everyone who offers it: {names}. Each keeps their own price and time.",
       "itemHintNobody": "No one offers this yet.",
       "defaultsLabel": "Starting price, time and buffer",
-      "defaultsHint": "Where a team member’s price, time and buffer start when they add it. They can change those three; everything else follows the menu. Over {min} minutes you can allow double booking."
+      "defaultsHint": "Where a team member’s price, time and buffer start when they add it. They can change those three; everything else follows the menu. Over {min} minutes you can allow double booking.",
+      "priceFrom": "Starting at",
+      "priceFromHint": "The price is where it starts: it can cost more, like a perm on long hair. Clients see {price}."
     },
     "serviceSetup": {
       "step": "Step {n} of {total}",
@@ -905,7 +908,8 @@
       "menuNothingLeftMember": "Everything on the business menu is already on your list. Ask a manager to add new services.",
       "onMenu": "Already on the business menu: pick it above",
       "ownLabelMenu": "Add a service",
-      "detailsHintMenu": "Starting points only: each team member sets their own price and time when they add it."
+      "detailsHintMenu": "Starting points only: each team member sets their own price and time when they add it.",
+      "priceFrom": "Starting at"
     },
     "hours": {
       "salonTitle": "Business hours",

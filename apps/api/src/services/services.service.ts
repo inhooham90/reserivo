@@ -26,6 +26,7 @@ type Tx = Prisma.TransactionClient;
 /** The menu item's columns that every copy carries. */
 type ItemShared = {
   name: string;
+  priceFrom: boolean;
   category: string | null;
   description: string | null;
   allowsDoubleBooking: boolean;
@@ -75,6 +76,7 @@ export class ServicesService {
     const row = await this.prisma.$transaction(async (tx) => {
       const item = await this.itemByName(tx, tenant, rest.name, {
         name: rest.name,
+        priceFrom: rest.priceFrom,
         category: rest.category ?? null,
         description: rest.description ?? null,
         allowsDoubleBooking: rest.allowsDoubleBooking,
@@ -103,6 +105,7 @@ export class ServicesService {
       for (const s of input.services) {
         const item = await this.itemByName(tx, tenant, s.name, {
           name: s.name,
+          priceFrom: s.priceFrom,
           category: s.category ?? null,
           description: s.description ?? null,
           allowsDoubleBooking: s.allowsDoubleBooking,
@@ -301,6 +304,7 @@ export class ServicesService {
   private newItemData(i: Omit<NewItem, 'category' | 'description'> & { category?: string | null; description?: string | null }) {
     return {
       name: i.name.trim(),
+      priceFrom: i.priceFrom,
       category: i.category ?? null,
       description: i.description ?? null,
       defaultPriceCents: i.defaultPriceCents,
@@ -331,6 +335,7 @@ export class ServicesService {
         designerId,
         menuItemId: item.id,
         name: item.name,
+        priceFrom: item.priceFrom,
         category: item.category,
         description: item.description,
         depositType: item.depositType,
@@ -398,6 +403,7 @@ export class ServicesService {
     });
     const shared = {
       name: updated.name,
+      priceFrom: updated.priceFrom,
       category: updated.category,
       description: updated.description,
       depositType: updated.depositType,
@@ -430,6 +436,7 @@ export class ServicesService {
     category: string | null;
     description: string | null;
     priceCents: number;
+    priceFrom: boolean;
     durationMin: number;
     bufferMin: number;
     active: boolean;
@@ -451,6 +458,7 @@ export class ServicesService {
     category: string | null;
     description: string | null;
     defaultPriceCents: number;
+    priceFrom: boolean;
     defaultDurationMin: number;
     defaultBufferMin: number;
     allowsDoubleBooking: boolean;
@@ -464,6 +472,7 @@ export class ServicesService {
     category: r.category,
     description: r.description,
     defaultPriceCents: r.defaultPriceCents,
+    priceFrom: r.priceFrom,
     defaultDurationMin: r.defaultDurationMin,
     defaultBufferMin: r.defaultBufferMin,
     allowsDoubleBooking: r.allowsDoubleBooking,

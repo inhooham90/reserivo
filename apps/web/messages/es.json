@@ -30,7 +30,8 @@
       "GIFT_CARD": "Tarjeta regalo",
       "MOBILE_PAY": "Pago móvil",
       "OTHER": "Otro"
-    }
+    },
+    "priceFrom": "{price}+"
   },
   "home": {
     "signIn": "Iniciar sesión",
@@ -780,7 +781,9 @@
       "itemHint": "Se guarda para todos los que lo ofrecen: {names}. Cada uno mantiene su propio precio y tiempo.",
       "itemHintNobody": "Nadie lo ofrece todavía.",
       "defaultsLabel": "Precio, tiempo y margen iniciales",
-      "defaultsHint": "Donde empiezan el precio, el tiempo y el margen de un miembro del equipo cuando lo agrega. Puede cambiar esos tres; todo lo demás sigue al menú. Con más de {min} minutos puedes permitir la doble reserva."
+      "defaultsHint": "Donde empiezan el precio, el tiempo y el margen de un miembro del equipo cuando lo agrega. Puede cambiar esos tres; todo lo demás sigue al menú. Con más de {min} minutos puedes permitir la doble reserva.",
+      "priceFrom": "Precio desde",
+      "priceFromHint": "El precio es el mínimo: puede costar más, como una permanente en cabello largo. Los clientes ven {price}."
     },
     "serviceSetup": {
       "step": "Paso {n} de {total}",
@@ -905,7 +908,8 @@
       "menuNothingLeftMember": "Todo lo del menú del negocio ya está en tu lista. Pide a un gerente que agregue servicios nuevos.",
       "onMenu": "Ya está en el menú del negocio: elígelo arriba",
       "ownLabelMenu": "Agregar un servicio",
-      "detailsHintMenu": "Solo son puntos de partida: cada miembro del equipo pone su propio precio y tiempo al agregarlo."
+      "detailsHintMenu": "Solo son puntos de partida: cada miembro del equipo pone su propio precio y tiempo al agregarlo.",
+      "priceFrom": "Precio desde"
     },
     "hours": {
       "salonTitle": "Horario del negocio",

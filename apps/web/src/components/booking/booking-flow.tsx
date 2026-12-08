@@ -85,14 +85,15 @@ function anyoneOffers(designers: Designer[]): Offer[] {
 
 const range = (values: number[]) => ({ min: Math.min(...values), max: Math.max(...values) });
 
-/** "$45.00", or "$45.00–$65.00" when the team members price it differently. The same for length. */
+/** "$45.00", or "$45.00–$65.00" when the team members price it differently, with a "+" when it is a starting price. The same for length. */
 function useOfferText() {
   const f = useFormat();
   const t = useTranslations("booking.anyone");
   return {
     price: (offer: Offer) => {
       const { min, max } = range(offer.options.map((o) => o.service.priceCents));
-      return min === max ? f.cents(min) : t("range", { min: f.cents(min), max: f.cents(max) });
+      const from = offer.options.some((o) => o.service.priceFrom);
+      return min === max ? f.servicePrice(min, from) : t("range", { min: f.cents(min), max: f.servicePrice(max, from) });
     },
     duration: (offer: Offer) => {
       const { min, max } = range(offer.options.map((o) => o.service.durationMin));
@@ -444,7 +445,7 @@ function Menu({
                 <li key={s.id}>
                   <MenuItem
                     name={s.name}
-                    price={f.cents(s.priceCents)}
+                    price={f.servicePrice(s.priceCents, s.priceFrom)}
                     meta={[f.duration(s.durationMin), s.category, s.depositCents && t("deposit.menu", { amount: f.cents(s.depositCents) })]
                       .filter(Boolean)
                       .join(" · ")}
@@ -953,8 +954,8 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
         <p className="text-3xl font-semibold tracking-[-0.02em]">{f.inTz(appt.startAt, appt.salon.timezone, "dateTimeLong")}</p>
         <p className="text-body">
           {appt.deposit?.status === "PAID"
-            ? t("depositPaid", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, appt.priceCents - appt.deposit.cents)) })
-            : t("payAtSalon", { price: f.cents(appt.priceCents) })}
+            ? t("depositPaid", { deposit: f.cents(appt.deposit.cents), rest: f.servicePrice(Math.max(0, appt.priceCents - appt.deposit.cents), appt.priceFrom) })
+            : t("payAtSalon", { price: f.servicePrice(appt.priceCents, appt.priceFrom) })}
           {appt.cancellableUntil && (
             <>
               {" "}

@@ -961,7 +961,7 @@ function AppointmentPanel({
             <Badge variant={open ? "default" : "outline"}>{f.status(appt.status)}</Badge>
           </CardTitle>
           <CardDescription>
-            {t("summary", { service: appt.serviceName, price: f.cents(appt.priceCents), designer: designer ?? "" })}
+            {t("summary", { service: appt.serviceName, price: f.servicePrice(appt.priceCents, appt.priceFrom), designer: designer ?? "" })}
             <br />
             {f.inTz(appt.startAt, salon.timezone)} – {f.inTz(appt.endAt, salon.timezone, "time")}
             {appt.bufferMin ? ` ${t("buffer", { duration: f.duration(appt.bufferMin) })}` : ""}
@@ -1096,7 +1096,7 @@ function AppointmentPanel({
                       <p className="text-xs">{t("confirmComplete", { client: appt.customer.name, service: appt.serviceName })}</p>
                       {appt.deposit?.status === "PAID" && (
                         <p className="text-xs font-medium">
-                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, appt.priceCents - appt.deposit.cents)) })}
+                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.servicePrice(Math.max(0, appt.priceCents - appt.deposit.cents), appt.priceFrom) })}
                         </p>
                       )}
                       <div className="grid gap-1.5">

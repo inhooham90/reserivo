@@ -27,6 +27,8 @@ interface Draft {
   category: string | null;
   description: string | null;
   allowsDoubleBooking: boolean;
+  /** "Starting at" price. For a menu item it is the menu's and shown, not changed. */
+  priceFrom: boolean;
   /** Picked from the business menu: the name is the menu's and cannot be edited here. */
   menuItemId?: string;
 }
@@ -106,7 +108,7 @@ export function ServiceSetup({
   }, [step]);
 
   const save = useMutation({
-    mutationFn: async (services: { name: string; priceCents: number; durationMin: number; bufferMin: number; category: string | null; description: string | null; allowsDoubleBooking: boolean }[]) => {
+    mutationFn: async (services: { name: string; priceCents: number; durationMin: number; bufferMin: number; priceFrom: boolean; category: string | null; description: string | null; allowsDoubleBooking: boolean }[]) => {
       if (designerId) return (await api<Service[]>(`/salons/${salonId}/services/bulk`, { method: "POST", json: { designerId, services } })).length;
       const items = services.map(({ priceCents, durationMin, bufferMin, ...s }) => ({ ...s, defaultPriceCents: priceCents, defaultDurationMin: durationMin, defaultBufferMin: bufferMin }));
       return (await api<MenuItem[]>(`/salons/${salonId}/menu`, { method: "POST", json: { items } })).length;
@@ -150,6 +152,7 @@ export function ServiceSetup({
         bufferMin: d.bufferMin,
         category: d.category,
         description: d.description,
+        priceFrom: d.priceFrom,
         // A copied long service may have been shortened here.
         allowsDoubleBooking: d.allowsDoubleBooking && canAllowDoubleBooking(d.durationMin),
       })),
@@ -277,6 +280,7 @@ function Pick({
     category: null,
     description: null,
     allowsDoubleBooking: false,
+    priceFrom: false,
   });
 
   // The menu items this person doesn't offer yet. Adding to the menu alone has none to offer.
@@ -293,6 +297,7 @@ function Pick({
     category: m.category,
     description: m.description,
     allowsDoubleBooking: m.allowsDoubleBooking,
+    priceFrom: m.priceFrom,
     menuItemId: m.id,
   });
 
@@ -329,7 +334,7 @@ function Pick({
                     <button type="button" aria-pressed={on} onClick={() => toggle(menuDraft(m))} className={cn(chipBase, on ? chipOn : chipOff)}>
                       {on ? <Check aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
                       {m.name}
-                      <span className={cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>{f.cents(m.defaultPriceCents)}</span>
+                      <span className={cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>{f.servicePrice(m.defaultPriceCents, m.priceFrom)}</span>
                     </button>
                   </li>
                 );
@@ -519,6 +524,14 @@ function DraftCard({
             />
           </div>
           <FieldError message={errors.price} />
+          {draft.menuItemId ? (
+            draft.priceFrom && <p className="text-sm text-muted-foreground">{t("priceFrom")}</p>
+          ) : (
+            <label className="mt-1 flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-foreground" checked={draft.priceFrom} onChange={(e) => onChange({ priceFrom: e.target.checked })} />
+              {t("priceFrom")}
+            </label>
+          )}
         </div>
 
         <fieldset className="grid content-start gap-1.5">

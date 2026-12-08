@@ -189,6 +189,8 @@ export const customerAppointmentSchema = z.object({
   endAt: z.string(),
   serviceName: z.string(),
   priceCents: z.number().int(),
+  /** Snapshot: priceCents is where the price starts ("starting at"). */
+  priceFrom: z.boolean(),
   designerId: z.string(),
   designerName: z.string(),
   /** phone and address are the business's public contact details: how a client changes a booking they can no longer cancel. */
@@ -283,6 +285,8 @@ export const staffAppointmentSchema = z.object({
   serviceId: z.string().nullable(),
   serviceName: z.string(),
   priceCents: z.number().int(),
+  /** Snapshot: priceCents is where the price starts ("starting at"), not the final price. */
+  priceFrom: z.boolean(),
   durationMin: z.number().int(),
   /** Snapshot: other appointments may overlap this one. */
   allowsDoubleBooking: z.boolean(),

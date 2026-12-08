@@ -60,7 +60,7 @@ export function PayDepositCard({ token }: { token: string }) {
         <h1 className="text-4xl leading-[1.2]">{p.state === "paid" ? t("paidTitle") : t("refundedTitle")}</h1>
         <p className="text-lg text-body">
           {p.state === "paid"
-            ? t("paidBody", { amount, service: p.serviceName, salon: p.salon.name, rest: f.cents(Math.max(0, p.priceCents - p.amountCents)) })
+            ? t("paidBody", { amount, service: p.serviceName, salon: p.salon.name, rest: f.servicePrice(Math.max(0, p.priceCents - p.amountCents), p.priceFrom) })
             : t("refundedBody", { amount, salon: p.salon.name })}
         </p>
         <p className="text-2xl font-semibold tracking-[-0.02em]">{when}</p>
@@ -76,7 +76,7 @@ export function PayDepositCard({ token }: { token: string }) {
       <dl className="grid gap-2 rounded-lg bg-muted p-5">
         <div className="flex items-baseline justify-between">
           <dt className="text-sm text-muted-foreground">{t("price")}</dt>
-          <dd className="tabular-nums">{f.cents(p.priceCents)}</dd>
+          <dd className="tabular-nums">{f.servicePrice(p.priceCents, p.priceFrom)}</dd>
         </div>
         <div className="flex items-baseline justify-between">
           <dt className="text-sm text-muted-foreground">{t("depositNow")}</dt>

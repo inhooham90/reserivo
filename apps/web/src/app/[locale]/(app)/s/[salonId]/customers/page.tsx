@@ -179,7 +179,7 @@ function CustomerRecord({ id }: { id: string }) {
                   <span className="font-medium">{f.inTz(h.startAt, salon.timezone, "dateTimeWithYear")}</span>
                   <span className="text-muted-foreground">
                     {" "}
-                    · {h.serviceName} with {h.designerName} · {f.cents(h.priceCents)}
+                    · {h.serviceName} with {h.designerName} · {f.servicePrice(h.priceCents, h.priceFrom)}
                     {h.tipCents !== null && ` + ${f.cents(h.tipCents)} tip`}
                   </span>
                 </span>

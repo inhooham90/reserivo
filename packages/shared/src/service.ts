@@ -28,6 +28,8 @@ export const serviceSchema = z.object({
   category: z.string().nullable(),
   description: z.string().nullable(),
   priceCents: z.number().int(),
+  /** "Starting at": priceCents is the least it costs (a perm on long hair costs more). The menu item's. */
+  priceFrom: z.boolean(),
   durationMin: z.number().int(),
   bufferMin: z.number().int(),
   active: z.boolean(),
@@ -52,6 +54,7 @@ const serviceFields = z.object({
   category: z.string().trim().max(60).nullable().optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   priceCents: z.number().int().min(0).max(1_000_000),
+  priceFrom: z.boolean(),
   /** 5-minute steps keep slot math sane and match how salons actually book. */
   durationMin: z.number().int().min(5).max(600).multipleOf(5),
   bufferMin: z.number().int().min(0).max(120).multipleOf(5),
@@ -67,6 +70,7 @@ export const createServiceSchema = serviceFields.extend({
   bufferMin: serviceFields.shape.bufferMin.optional(),
   active: serviceFields.shape.active.default(true),
   allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking.default(false),
+  priceFrom: serviceFields.shape.priceFrom.default(false),
   /** Deposits are opt-in: NONE unless a member turns one on (Edit form, never the guided setup). */
   depositType: serviceFields.shape.depositType.default('NONE'),
   depositValue: serviceFields.shape.depositValue.default(null),
@@ -112,7 +116,7 @@ export type UpdateServiceInput = z.infer<typeof updateServiceSchema>;
  * The fields that belong to the menu item, not to a team member: changing one
  * through a service changes the item, and every copy of it (managers only).
  */
-export const MENU_ITEM_FIELDS = ['name', 'category', 'description', 'allowsDoubleBooking', 'depositType', 'depositValue'] as const;
+export const MENU_ITEM_FIELDS = ['name', 'category', 'description', 'priceFrom', 'allowsDoubleBooking', 'depositType', 'depositValue'] as const;
 
 /** The business menu: what the business offers. Team members choose items from it. */
 export const menuItemSchema = z.object({
@@ -122,6 +126,7 @@ export const menuItemSchema = z.object({
   description: z.string().nullable(),
   /** Where a team member's price and duration start when they add the item. */
   defaultPriceCents: z.number().int(),
+  priceFrom: z.boolean(),
   defaultDurationMin: z.number().int(),
   defaultBufferMin: z.number().int(),
   allowsDoubleBooking: z.boolean(),
@@ -137,6 +142,7 @@ const menuItemFields = z.object({
   category: serviceFields.shape.category,
   description: serviceFields.shape.description,
   defaultPriceCents: serviceFields.shape.priceCents,
+  priceFrom: serviceFields.shape.priceFrom,
   defaultDurationMin: serviceFields.shape.durationMin,
   defaultBufferMin: serviceFields.shape.bufferMin,
   allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking,
@@ -162,6 +168,7 @@ export const createMenuItemsSchema = z.object({
         .extend({
           defaultBufferMin: menuItemFields.shape.defaultBufferMin.default(0),
           allowsDoubleBooking: menuItemFields.shape.allowsDoubleBooking.default(false),
+          priceFrom: menuItemFields.shape.priceFrom.default(false),
           depositType: menuItemFields.shape.depositType.default('NONE'),
           depositValue: menuItemFields.shape.depositValue.default(null),
         })
@@ -186,6 +193,7 @@ export const publicServiceSchema = serviceSchema.pick({
   category: true,
   description: true,
   priceCents: true,
+  priceFrom: true,
   durationMin: true,
 });
 export type PublicService = z.infer<typeof publicServiceSchema>;

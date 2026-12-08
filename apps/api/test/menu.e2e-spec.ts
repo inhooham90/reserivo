@@ -161,6 +161,31 @@ describe('Business menu (e2e)', () => {
     expect(items.filter((i) => i === cutItem)).toHaveLength(2);
   });
 
+  it('a "starting at" price reaches every copy, the booking page and the booking itself', async () => {
+    const perm = (await menu()).find((m) => m.name === 'Perm')!;
+    await api().patch(`/salons/${salonId}/menu/${perm.id}`).set(auth(mgrToken)).send({ priceFrom: true }).expect(200);
+    // A team member cannot turn it off: it is the menu's.
+    const mineToo = ((await api().get(`/salons/${salonId}/services`).set(auth(dsgToken)).query({ designerId: dsgMemberId })).body as { id: string; menuItemId: string; priceFrom: boolean }[]).find(
+      (s) => s.menuItemId === perm.id,
+    )!;
+    expect(mineToo.priceFrom).toBe(true);
+    await api().patch(`/salons/${salonId}/services/${mineToo.id}`).set(auth(dsgToken)).send({ priceFrom: false }).expect(403);
+
+    const pub = await api().get(`/salons/by-slug/${slug}`).expect(200);
+    const listed = (pub.body.designers as { services: { menuItemId: string; priceFrom: boolean }[] }[]).flatMap((d) => d.services).filter((s) => s.menuItemId === perm.id);
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.every((s) => s.priceFrom)).toBe(true);
+
+    const startAt = new Date(Date.now() + 40 * 86_400_000);
+    startAt.setUTCHours(18, 0, 0, 0);
+    const appt = await api()
+      .post(`/salons/${salonId}/appointments`)
+      .set(auth(mgrToken))
+      .send({ designerId: dsgMemberId, serviceId: mineToo.id, startAt: startAt.toISOString(), customer: { name: 'Long Hair' } })
+      .expect(201);
+    expect(appt.body).toMatchObject({ priceFrom: true, priceCents: 9000 });
+  });
+
   it('removing an offering leaves the item; deleting the item removes every copy', async () => {
     await api().delete(`/salons/${salonId}/services/${dsgCut}`).set(auth(dsgToken)).expect(204);
     expect((await menu()).find((m) => m.id === cutItem)!.offeredBy).toEqual([mgrMemberId]);

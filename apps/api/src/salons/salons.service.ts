@@ -97,7 +97,7 @@ export class SalonsService {
             services: {
               where: { active: true },
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-              select: { id: true, menuItemId: true, name: true, category: true, description: true, priceCents: true, durationMin: true, depositType: true, depositValue: true },
+              select: { id: true, menuItemId: true, name: true, category: true, description: true, priceCents: true, priceFrom: true, durationMin: true, depositType: true, depositValue: true },
             },
           },
         },

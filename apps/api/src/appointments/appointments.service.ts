@@ -92,6 +92,7 @@ type ApptRow = {
   bufferMin: number;
   serviceNameSnapshot: string;
   priceCentsSnapshot: number;
+  priceFrom: boolean;
   durationMinSnapshot: number;
   allowsDoubleBooking: boolean;
   paymentMethod: 'CARD' | 'CASH' | 'GIFT_CARD' | 'MOBILE_PAY' | 'OTHER' | null;
@@ -356,6 +357,7 @@ export class AppointmentsService {
       designerName: row.designer.displayName,
       startAt: row.startAt.toISOString(),
       priceCents: row.priceCentsSnapshot,
+      priceFrom: row.priceFrom,
       depositPolicy: salon.depositPolicy,
     };
   }
@@ -821,6 +823,7 @@ export class AppointmentsService {
       id: string;
       name: string;
       priceCents: number;
+      priceFrom: boolean;
       durationMin: number;
       bufferMin: number;
       allowsDoubleBooking: boolean;
@@ -857,6 +860,7 @@ export class AppointmentsService {
           source: args.source,
           serviceNameSnapshot: args.service.name,
           priceCentsSnapshot: args.service.priceCents,
+          priceFrom: args.service.priceFrom,
           durationMinSnapshot: args.service.durationMin,
           // Snapshotted like the price: changing the service later must not
           // silently move an existing appointment in or out of the constraint.
@@ -977,6 +981,7 @@ export class AppointmentsService {
       endAt: r.endAt.toISOString(),
       serviceName: r.serviceNameSnapshot,
       priceCents: r.priceCentsSnapshot,
+      priceFrom: r.priceFrom,
       designerId: r.designerId,
       designerName: r.designer.displayName,
       salon: { id: r.salon.id, name: r.salon.name, slug: r.salon.slug, timezone: r.salon.timezone, phone: r.salon.phone, address: formatAddress(storedAddress(r.salon)) },
@@ -1000,6 +1005,7 @@ export class AppointmentsService {
       serviceId: r.serviceId,
       serviceName: r.serviceNameSnapshot,
       priceCents: r.priceCentsSnapshot,
+      priceFrom: r.priceFrom,
       durationMin: r.durationMinSnapshot,
       allowsDoubleBooking: r.allowsDoubleBooking,
       paymentMethod: r.paymentMethod,

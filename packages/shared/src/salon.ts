@@ -207,6 +207,8 @@ export const publicSalonSchema = salonSchema.extend({
           category: z.string().nullable(),
           description: z.string().nullable(),
           priceCents: z.number().int(),
+          /** "Starting at": the least it costs. */
+          priceFrom: z.boolean(),
           durationMin: z.number().int(),
           /** What booking it costs up front. Null when it takes no deposit, or deposits are off. */
           depositCents: z.number().int().nullable(),
