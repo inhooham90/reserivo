@@ -243,7 +243,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'add_services',
     description:
-      'Propose adding services to one team member’s menu (their own if team_member_id is left out). Prices in US dollars; durations and buffers in minutes, multiples of 5. Never guess a price: ask.' +
+      'Propose adding services to one team member’s menu (their own if team_member_id is left out). Prices in US dollars; durations and buffers in minutes, multiples of 5. Never guess a price: ask. A name already on the business menu adds that service at this person’s own price and duration; a new name also adds it to the menu, which only a manager may do.' +
       CONFIRM,
     input_schema: {
       type: 'object',
@@ -271,7 +271,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'update_service',
-    description: 'Propose changing one service (id from list_services): name, price, duration, buffer, description, or whether it is offered (active).' + CONFIRM,
+    description: 'Propose changing one service (id from list_services): name, price, duration, buffer, description, or whether it is offered (active). Price, duration, buffer and active are that team member’s own; the name and description belong to the business menu, change it for everyone who offers the service, and are managers only.' + CONFIRM,
     input_schema: {
       type: 'object',
       properties: {
@@ -590,6 +590,7 @@ export class AssistantActions {
             description: s.description ?? null,
           })),
         });
+        await this.services.assertCanOffer(tenant, designerId, args.services.map((s) => s.name));
         fields.push(
           { key: 'teamMember', value: text(member.displayName) },
           { key: 'services', value: { t: 'services', v: args.services.map((s) => ({ name: s.name, cents: s.priceCents, min: s.durationMin })) } },
@@ -610,6 +611,12 @@ export class AssistantActions {
           active: i.active,
         });
         if (Object.values(args).every((v) => v === undefined)) throw new BadRequestException('Nothing to change.');
+        // The name and description are the menu item's: only a manager changes them, and for everyone who offers it.
+        const itemChange = (args.name !== undefined && args.name !== service.name) || (args.description !== undefined && args.description !== service.description);
+        if (itemChange) {
+          assertManager(tenant);
+          notices.push('everyonesCopy');
+        }
         fields.push({ key: 'service', value: text(service.name) });
         if (args.name) fields.push({ key: 'name', value: text(args.name) });
         if (args.priceCents !== undefined) fields.push({ key: 'price', value: { t: 'money', cents: args.priceCents } });

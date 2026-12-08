@@ -54,6 +54,7 @@ describe('Salon hours (e2e)', () => {
       await api().post(`/invitations/${inv.body.inviteUrl.split('/invite/')[1]}/accept`).set(auth(dsgToken)).expect(200)
     ).body.membershipId;
 
+    await api().post(`/salons/${salonId}/menu`).set(auth(mgrToken)).send({ items: [{ name: 'Cut', defaultPriceCents: 5000, defaultDurationMin: 60 }] }).expect(201);
     serviceId = (
       await api()
         .post(`/salons/${salonId}/services`)

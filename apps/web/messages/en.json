@@ -1607,7 +1607,8 @@
       "notices": {
         "clientEmailed": "The client will be emailed about it.",
         "notAnOpenTime": "This isn't one of the open times on the schedule. It will still be booked if you confirm.",
-        "replacesWeek": "Replaces the whole week. Days not listed will be closed."
+        "replacesWeek": "Replaces the whole week. Days not listed will be closed.",
+        "everyonesCopy": "Changes the business menu: everyone who offers this service gets the new version."
       }
     },
     "stop": "Stop",

@@ -1607,7 +1607,8 @@
       "notices": {
         "clientEmailed": "Se le enviará un correo al cliente.",
         "notAnOpenTime": "Esta no es una de las horas libres de la agenda. Si confirmas, se reservará igualmente.",
-        "replacesWeek": "Reemplaza toda la semana. Los días que no aparecen quedarán cerrados."
+        "replacesWeek": "Reemplaza toda la semana. Los días que no aparecen quedarán cerrados.",
+        "everyonesCopy": "Cambia el menú del negocio: todos los que ofrecen este servicio verán la nueva versión."
       }
     },
     "stop": "Detener",

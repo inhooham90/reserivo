@@ -161,7 +161,22 @@ describe('Phase 1 (e2e)', () => {
 
   // ---------- Services ----------
 
-  it('a designer creates a service for themselves without naming designerId', async () => {
+  it('a designer adds a menu service for themselves without naming designerId, but cannot invent one', async () => {
+    await api()
+      .post(`/salons/${salonId}/services`)
+      .set(auth(dsgToken))
+      .send({ name: 'Balayage', priceCents: 18000, durationMin: 150 })
+      .expect(403);
+    await api()
+      .post(`/salons/${salonId}/menu`)
+      .set(auth(dsgToken))
+      .send({ items: [{ name: 'Balayage', defaultPriceCents: 18000, defaultDurationMin: 150 }] })
+      .expect(403);
+    await api()
+      .post(`/salons/${salonId}/menu`)
+      .set(auth(mgrToken))
+      .send({ items: [{ name: 'Balayage', category: 'Color', defaultPriceCents: 17000, defaultDurationMin: 150 }] })
+      .expect(201);
     const res = await api()
       .post(`/salons/${salonId}/services`)
       .set(auth(dsgToken))

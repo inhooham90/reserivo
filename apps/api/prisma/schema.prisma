@@ -176,6 +176,7 @@ model Salon {
 
   memberships     SalonMembership[]
   invitations     Invitation[]
+  menuItems       MenuItem[]
   services        Service[]
   customers       Customer[]
   appointments    Appointment[]
@@ -298,10 +299,46 @@ model Invitation {
 // ---------- Catalog ----------
 
 /// A bookable service offered by one member. Price in integer cents.
+/// The business's menu: what it offers, decided by managers. Team members
+/// don't own menu items; they choose which ones they do (a Service row each),
+/// with their own price and duration. Name, category, description, deposit and
+/// double booking belong to the item and are copied onto every Service row
+/// linked to it, in the same transaction as any change (MenuService), so the
+/// many readers of Service (booking, appointments, emails, Mona) need no join.
+model MenuItem {
+  id                  String      @id @default(uuid()) @db.Uuid
+  salonId             String      @db.Uuid
+  name                String
+  /// serviceNameKey(name): case and spacing ignored. One item per key per business.
+  nameKey             String
+  category            String?
+  description         String?
+  /// What a team member's copy starts at when they add the item. Theirs to change.
+  defaultPriceCents   Int
+  defaultDurationMin  Int
+  /// Applies to each copy only while that copy is long enough (canAllowDoubleBooking).
+  allowsDoubleBooking Boolean     @default(false)
+  depositType         DepositType @default(NONE)
+  depositValue        Int?
+  sortOrder           Int         @default(0)
+  createdAt           DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(6)
+
+  salon    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  services Service[]
+
+  @@unique([salonId, nameKey])
+  @@map("menu_items")
+}
+
+/// One team member's offering of a menu item. name, category, description,
+/// allowsDoubleBooking and the deposit are copies of the item's (see MenuItem);
+/// price, duration, buffer, active and sortOrder are the member's own.
 model Service {
   id          String   @id @default(uuid()) @db.Uuid
   salonId     String   @db.Uuid
   designerId  String   @db.Uuid
+  menuItemId  String   @db.Uuid
   name        String
   category    String?
   description String?
@@ -321,10 +358,12 @@ model Service {
 
   salon        Salon           @relation(fields: [salonId], references: [id], onDelete: Cascade)
   designer     SalonMembership @relation(fields: [designerId], references: [id], onDelete: Cascade)
+  menuItem     MenuItem        @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
   appointments Appointment[]
 
   @@index([salonId])
   @@index([designerId, active])
+  @@index([menuItemId])
   @@map("services")
 }
 

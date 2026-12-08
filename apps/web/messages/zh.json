@@ -1607,7 +1607,8 @@
       "notices": {
         "clientEmailed": "系统会发邮件通知客户。",
         "notAnOpenTime": "这不是日程中的可预约时间。确认后仍会预约。",
-        "replacesWeek": "将替换整周设置。未列出的日子将设为休息。"
+        "replacesWeek": "将替换整周设置。未列出的日子将设为休息。",
+        "everyonesCopy": "将修改商家菜单：提供此服务的所有团队成员都会更新为新版本。"
       }
     },
     "stop": "停止",

@@ -467,6 +467,7 @@ describe('Deposits (e2e)', () => {
     });
 
     it('can be sent by the team member whose appointment it is, never by another', async () => {
+      await api().post(`/salons/${salonId}/menu`).set(auth(ownerToken)).send({ items: [{ name: 'Sid cut', defaultPriceCents: 4000, defaultDurationMin: 60 }] }).expect(201);
       const own = (
         await api().post(`/salons/${salonId}/services`).set(auth(stylistToken)).send({ name: 'Sid cut', priceCents: 4000, durationMin: 60 }).expect(201)
       ).body.id;

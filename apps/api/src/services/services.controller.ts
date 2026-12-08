@@ -1,11 +1,16 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
+  createMenuItemsSchema,
   createServiceInputSchema,
   createServicesInputSchema,
+  updateMenuItemSchema,
   updateServiceSchema,
+  type CreateMenuItemsInput,
   type CreateServiceInput,
   type CreateServicesInput,
+  type MenuItem,
   type Service,
+  type UpdateMenuItemInput,
   type UpdateServiceInput,
 } from '@reserivo/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -53,5 +58,43 @@ export class ServicesController {
   @Delete(':id')
   remove(@Tenant() tenant: TenantContext, @Param('id') id: string): Promise<void> {
     return this.services.remove(tenant, id);
+  }
+}
+
+/** The business menu. Everyone reads it (it is what they choose from); only managers change it. */
+@Controller('salons/:salonId/menu')
+@SalonRoles('MANAGER', 'DESIGNER')
+export class MenuController {
+  constructor(private readonly services: ServicesService) {}
+
+  @Get()
+  list(@Tenant() tenant: TenantContext): Promise<MenuItem[]> {
+    return this.services.listMenu(tenant);
+  }
+
+  @Post()
+  @SalonRoles('MANAGER')
+  create(
+    @Tenant() tenant: TenantContext,
+    @Body(new ZodValidationPipe(createMenuItemsSchema)) body: CreateMenuItemsInput,
+  ): Promise<MenuItem[]> {
+    return this.services.createMenuItems(tenant, body);
+  }
+
+  @Patch(':id')
+  @SalonRoles('MANAGER')
+  update(
+    @Tenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateMenuItemSchema)) body: UpdateMenuItemInput,
+  ): Promise<MenuItem> {
+    return this.services.updateMenuItem(tenant, id, body);
+  }
+
+  @HttpCode(204)
+  @Delete(':id')
+  @SalonRoles('MANAGER')
+  remove(@Tenant() tenant: TenantContext, @Param('id') id: string): Promise<void> {
+    return this.services.removeMenuItem(tenant, id);
   }
 }

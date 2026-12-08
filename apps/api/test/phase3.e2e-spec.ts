@@ -56,6 +56,7 @@ describe('Phase 3 (e2e)', () => {
     const inv = await api().post(`/salons/${salonId}/invitations`).set(auth(ownToken)).send({ email: designer.email, roles: ['DESIGNER'] }).expect(201);
     dsgMemberId = (await api().post(`/invitations/${inv.body.inviteUrl.split('/invite/')[1]}/accept`).set(auth(dsgToken)).expect(200)).body.membershipId;
     await api().put(`/salons/${salonId}/members/${dsgMemberId}/availability/rules`).set(auth(dsgToken)).send({ rules: allWeek }).expect(200);
+    await api().post(`/salons/${salonId}/menu`).set(auth(ownToken)).send({ items: [{ name: 'Cut', defaultPriceCents: 6000, defaultDurationMin: 60 }] }).expect(201);
     serviceId = (await api().post(`/salons/${salonId}/services`).set(auth(dsgToken)).send({ name: 'Cut', priceCents: 6000, durationMin: 60 }).expect(201)).body.id;
 
     // Cleo books Dee online (signed in) — that is what entitles her to message.

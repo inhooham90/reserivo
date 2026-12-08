@@ -113,6 +113,8 @@ export const ASSISTANT_PREVIEW_NOTICES = [
   'notAnOpenTime',
   /** Replacing the weekly hours: days not listed become closed. */
   'replacesWeek',
+  /** A change to the menu item's own text or settings: every team member who offers it gets it. */
+  'everyonesCopy',
 ] as const;
 
 export const actionPreviewSchema = z.object({

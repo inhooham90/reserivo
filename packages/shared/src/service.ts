@@ -22,6 +22,8 @@ export const serviceSchema = z.object({
   id: z.string(),
   salonId: z.string(),
   designerId: z.string(),
+  /** The business menu item this is one team member's offering of. */
+  menuItemId: z.string(),
   name: z.string(),
   category: z.string().nullable(),
   description: z.string().nullable(),
@@ -105,10 +107,77 @@ export const updateServiceSchema = serviceFields.partial().extend({
 });
 export type UpdateServiceInput = z.infer<typeof updateServiceSchema>;
 
+/**
+ * The fields that belong to the menu item, not to a team member: changing one
+ * through a service changes the item, and every copy of it (managers only).
+ */
+export const MENU_ITEM_FIELDS = ['name', 'category', 'description', 'allowsDoubleBooking', 'depositType', 'depositValue'] as const;
+
+/** The business menu: what the business offers. Team members choose items from it. */
+export const menuItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.string().nullable(),
+  description: z.string().nullable(),
+  /** Where a team member's price and duration start when they add the item. */
+  defaultPriceCents: z.number().int(),
+  defaultDurationMin: z.number().int(),
+  allowsDoubleBooking: z.boolean(),
+  ...serviceDepositShape,
+  sortOrder: z.number().int(),
+  /** Membership ids of the team members who offer it. */
+  offeredBy: z.array(z.string()),
+});
+export type MenuItem = z.infer<typeof menuItemSchema>;
+
+const menuItemFields = z.object({
+  name: serviceFields.shape.name,
+  category: serviceFields.shape.category,
+  description: serviceFields.shape.description,
+  defaultPriceCents: serviceFields.shape.priceCents,
+  defaultDurationMin: serviceFields.shape.durationMin,
+  allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking,
+  ...serviceDepositShape,
+});
+
+const menuItemRefine = (v: Partial<z.infer<typeof menuItemFields>>, ctx: z.RefinementCtx) => {
+  if (v.defaultDurationMin !== undefined) {
+    const problem = assertDoubleBookingAllowed(v.defaultDurationMin, v.allowsDoubleBooking);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['allowsDoubleBooking'] });
+  }
+  if (v.defaultPriceCents !== undefined && v.depositType !== undefined) {
+    const deposit = depositProblem(v.defaultPriceCents, v.depositType, v.depositValue);
+    if (deposit) ctx.addIssue({ code: 'custom', message: deposit, path: ['depositValue'] });
+  }
+};
+
+/** New menu items, from the guided setup. `offerTo`: also add them, at the defaults, to that team member. */
+export const createMenuItemsSchema = z.object({
+  items: z
+    .array(
+      menuItemFields
+        .extend({
+          allowsDoubleBooking: menuItemFields.shape.allowsDoubleBooking.default(false),
+          depositType: menuItemFields.shape.depositType.default('NONE'),
+          depositValue: menuItemFields.shape.depositValue.default(null),
+        })
+        .superRefine(menuItemRefine),
+    )
+    .min(1)
+    .max(MAX_SERVICES_PER_BATCH),
+  offerTo: z.string().optional(),
+});
+export type CreateMenuItemsInput = z.infer<typeof createMenuItemsSchema>;
+
+/** A manager's change to an item. Copied onto every team member's copy of it. */
+export const updateMenuItemSchema = menuItemFields.partial().extend({ sortOrder: z.number().int().min(0).optional() }).superRefine(menuItemRefine);
+export type UpdateMenuItemInput = z.infer<typeof updateMenuItemSchema>;
+
 /** What a customer sees on the booking page. */
 export const publicServiceSchema = serviceSchema.pick({
   id: true,
   designerId: true,
+  menuItemId: true,
   name: true,
   category: true,
   description: true,
