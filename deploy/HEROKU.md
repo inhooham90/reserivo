@@ -207,6 +207,20 @@ Checkout then asks for a billing address and adds the tax Stripe calculates. Sub
 
 A week before a business's discounted price ends (the intro months or a promo), its managers get a `billing.price_change` email with the date, the full price and how to cancel. The date comes from the subscription's discount in Stripe, recorded on each webhook event, so a subscription created before this shipped gets its date at its next monthly renewal event. The restricted Stripe key needs read access to subscriptions including discounts; without it syncing still works and only this email is lost.
 
+### Deposits (Stripe Connect)
+
+Businesses can take deposits from their clients into their **own** Stripe account (Connect *Standard*; we take no fee yet). Off until `STRIPE_CONNECT_WEBHOOK_SECRET` is set; Settings → Payments then says deposits aren't available. Do it all in **test mode first**, run one real test booking end to end, then repeat in live mode.
+
+1. Stripe dashboard → **Connect → Get started**: choose *Platform*, accounts that onboard through Stripe (Standard). Fill in the platform profile (what Morrri does, that businesses are paid directly). Set the branding (name, icon, colour) under Connect settings; it shows on onboarding and Checkout.
+2. **Developers → Webhooks → Add endpoint**, and choose **"Events on Connected accounts"** (not "Your account"; Stripe sends Connect events only there):
+   - URL: `https://api.morrri.com/billing/webhook/connect`
+   - Events: `account.updated`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`
+3. Copy that endpoint's signing secret (different from the subscription webhook's): `heroku config:set -a reserivo-api STRIPE_CONNECT_WEBHOOK_SECRET=whsec_...`
+4. The restricted key (`STRIPE_SECRET_KEY`) needs write access to **Accounts, Account Links, Checkout Sessions and Refunds**, and the *Connect* permission. A missing permission surfaces as a 503 on Connect or on paying.
+5. Test: as a manager, Settings → Payments → Connect Stripe, finish Stripe's test onboarding, turn on Take deposits, give one service a deposit, book it from the public page with card `4242 4242 4242 4242`, then cancel it and check the refund in the connected account's dashboard.
+
+The page never waits on the webhook alone: returning from Stripe re-reads the account or the Checkout session. The webhook covers people who close the tab before the return.
+
 ### Bot check on booking (Cloudflare Turnstile, optional)
 
 Off until both keys are set. In the Cloudflare dashboard → Turnstile → Add widget: hostname `morrri.com` (plus any old hosts that still serve the booking page), mode **Managed**. It gives a public **site key** and a **secret key**.

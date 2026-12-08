@@ -56,9 +56,14 @@ export class DepositsService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** Deposits need the platform's Stripe key, like billing. Without it they do not exist. */
+  /**
+   * Deposits need the platform's Stripe key and the Connect webhook's secret.
+   * Requiring the secret too is the switch: production already has the key for
+   * subscriptions, and offering "Connect Stripe" before Connect is set up in the
+   * dashboard would fail for every manager who tried it.
+   */
   get configured(): boolean {
-    return Boolean(this.config.get('STRIPE_SECRET_KEY'));
+    return Boolean(this.config.get('STRIPE_SECRET_KEY')) && Boolean(this.config.get('STRIPE_CONNECT_WEBHOOK_SECRET'));
   }
 
   /** Deposits are being taken: the platform can, the business connected a ready account, and switched them on. */

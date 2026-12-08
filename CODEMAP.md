@@ -49,6 +49,7 @@ Biggest files (read with offset/limit or grep first):
 | `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
 | `ratings` | designer ratings (under `me/`) | |
 | `assistant` | Mona: read tools and confirm-first change actions over the services above, streaming chat and confirm (SSE over POST), conversations with a pending proposal, monthly cap and daily limit | `assistant.service.ts` (loop, pause/confirm, metering), `assistant.tools.ts` (reads), `assistant.actions.ts` (prepare/execute changes), `assistant.prompt.ts` |
+| `deposits` | Settings → Payments: Connect onboarding, the deposits switch, the business's terms; `isActive`, settle, refund | `deposits.service.ts`, `payments.controller.ts`; client/staff/webhook routes in `appointments/deposits.controller.ts` |
 | `billing` | Stripe over fetch, webhook, checkout/portal; Free/Trial admin override | `billing.service.ts`, `billing-state.ts` (who may take online bookings), `stripe-signature.ts` |
 | `setup` | setup-guide progress | `setup.service.ts`, `mark-setup-step.ts` |
 | `calendar` | iCal subscribe feeds (`/calendar/{token}.ics`) | `calendar-feeds.service.ts` |
@@ -60,15 +61,15 @@ Biggest files (read with offset/limit or grep first):
 
 ## 3. Shared (`packages/shared/src`)
 
-`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
+`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events) · `deposit.ts` (deposit types, `depositCentsFor`, payments status, pay page). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
 
 ## 4. Web routes (`apps/web/src/app/[locale]`)
 
 - Public: `page.tsx` (home), `[slug]` (booking page), `pricing`, `terms`, `privacy`, `accessibility`, `sms`, `invite/[token]`, `u/[token]` (unsubscribe)
 - `(auth)`: login, register, forgot-password, reset-password, verify-email
 - `(app)`: `dashboard` (redirector only), `appointments` (client's bookings + personal calendar feed), `messages[/id]`, `settings` (account: your businesses, create, **business request**)
-- Public also: `confirm/[token]` (guest booking confirmation, button press). `[slug]` reads `?invite=` and shows an invitation-only notice without one.
-- `(app)/s/[salonId]`: `calendar` (the schedule), `customers[/campaigns]` (block/unblock on a record), `messages`, `settings/{,team,services,hours,booking,calendar,billing}`, each mirrored under `@modal/(.)settings/*` as one-line re-exports of `components/settings/*`
+- Public also: `confirm/[token]` (guest booking confirmation, button press). `[slug]` reads `?invite=` and shows an invitation-only notice without one, and `?deposit=`/`?deposit_cancelled=` on return from Stripe. `pay/[token]`: the deposit request link staff send.
+- `(app)/s/[salonId]`: `calendar` (the schedule), `customers[/campaigns]` (block/unblock on a record), `messages`, `settings/{,team,services,hours,booking,calendar,billing,payments}`, each mirrored under `@modal/(.)settings/*` as one-line re-exports of `components/settings/*`
 - `(admin)/admin`: overview, `requests` (business requests), `audit`, `users/[userId]`, `salons/[salonId]`
 
 ## 5. Web components and lib
@@ -132,9 +133,10 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 | **Mona assistant** (chat bubble, Claude tool use) | **Phase 1 (read-only Q&A) built 2026-11-29**; **live in production since 2026-11-30** (commit c3033df, API v25, web v19; workspace-scoped key with a workspace spend limit). 2026-11-30: moved to Sonnet 5.5 for cost, off-topic declines plus hard limits (message length, reply size, 30 questions per chat, 100 messages per person per day), and a shared cache marker on the fixed prompt. Measured live: ~$0.003 for a lookup question, ~$0.001 for an off-topic one when the cache is warm, ~$0.007 for the first chat after five quiet minutes. A 1-hour cache on the fixed prompt is the next lever once there are a few chats an hour. For phase 2 and setup help, measure Haiku/Sonnet/Opus per kind of task before choosing (discussed 2026-11-30: setup is rare enough that a stronger model costs little). **Phase 2 built 2026-11-30**: books, moves, cancels and completes appointments, and sets up the business (details and booking rules, opening hours, closures, team hours and time off, services, profiles), each behind a Confirm card; live-tested with Sonnet 5.5 (booking, move, two-part setup, hours plus day off: all correct, ~$0.05 for 5 messages and 4 confirmations). Next: an eval set from real questions; team invitations stay out (see CLAUDE.md). |
 | Google Calendar two-way busy sync | Not built. One-way iCal feed exists. Needs OAuth (free/busy scope), Google verification (weeks, privacy update, demo video), encrypted token storage, sync job; busy blocks public slots only. |
 | Admin email on new business request | Not built: only the console badge. Offered. |
-| Booking abuse, layer 3 | "Account required to book" toggle and deposits (Stripe Connect). Not built; layers 1–2 are. |
+| Booking abuse, layer 3 | "Account required to book" toggle. Not built; layers 1–2 are, and deposits are built (not deployed). |
 | "Invite to book" from a customer record | Not built: invitations are sent from Settings → Online booking. Natural next step. |
-| Stripe deposits, written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
+| Deposits | **Built 2026-12-08, not deployed.** Waits on Stripe Connect setup (deploy/HEROKU.md → Deposits) and one test-mode booking end to end. Terms §20 and the Privacy additions are drafts for the lawyer; bump `LEGAL.lastUpdated` when they ship. |
+| Written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
 | Translations still hardcoded English | customers, campaigns, messages, `appointments` page, invite pages, `/sms`, consent text, legal prose, every API message and email. Zod messages are English. |
 | SMS | Off (`SMS_PROGRAM_ENABLED=false`) until A2P 10DLC re-filed. |
 | Railway | Not needed for AI; move only for cost/tooling reasons (checklist given 2026-11-25: DB dump, env, domains incl. `api.reserivo.com`, Stripe webhook URL, web rebuild if API URL changes). |

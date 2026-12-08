@@ -139,6 +139,17 @@ See README.md for how to run things. This file is the non-obvious stuff. **CODEM
 - **A site admin can make a business Free or put it on Trial** (`Salon.billingOverride`, `PUT /admin/salons/:id/billing-override`, the Billing card on the admin business page; null = Paid, Stripe decides). **FREE** outranks everything: booking always on, checkout refused, no team-size limit, and Mona capped at `FREE_MONA_CAP_USD` ($1) even with billing off, with its own `FREE_CAP_REACHED` message. **TRIAL** keeps the booking page closed until the business subscribes, outranking the grace period and applying **even with billing off** (it is our decision about the business, not Stripe's, so it does not fail open); the first live subscription sync clears it. Both live in `billingState`/`acceptsOnlineBookings` in `billing/billing-state.ts`. A new business with no subscription already behaves like a trial; the flag makes it explicit and survives a grace date.
 - **Managers only.** `/salons/:id/billing` is `@SalonRoles('MANAGER')`; the Billing rail item and the schedule's `BillingNotice` are hidden from everyone else.
 
+## Deposits (Stripe Connect)
+
+- **Optional at every level, and never a setup step.** Off until `STRIPE_SECRET_KEY` *and* `STRIPE_CONNECT_WEBHOOK_SECRET` are set (`DepositsService.configured`); then a manager connects a Stripe account (Settings → Payments), turns on "Take deposits", and gives services a deposit (`Service.depositType` NONE/FIXED/PERCENT + `depositValue`, cents or percent). `isActive` needs all of it: configured, an account with charges enabled, and the switch. The setup guide only mentions it in one line for managers.
+- **Connect Standard, direct charges, no platform fee.** The money goes to the business's own account (`Stripe-Account` header); we never hold it. Checkout sessions, refunds and the onboarding links all go over `fetch` in `billing/stripe.client.ts`.
+- **The amount is snapshotted onto the appointment** (`depositCents`), like price, from `depositCentsFor` in `packages/shared/src/deposit.ts`. A percent rounds to cents; under `MIN_DEPOSIT_CENTS` (50, Stripe's minimum) is refused on save.
+- **Paying replaces email confirmation for a guest.** An online booking with a deposit is a PENDING hold (`depositStatus` AWAITING, `confirmBy` +35 min against a 30-min Checkout session) and becomes CONFIRMED when paid, because paying proves more than clicking a link. The release sweep skips PAID rows. A payment that lands after the hold was released (or cancelled) is refunded automatically, and the page says so.
+- **Settling is idempotent and never believes the caller.** The return page (`?deposit={CHECKOUT_SESSION_ID}`) and the Connect webhook both call `settle`, which re-reads the session from Stripe and claims AWAITING/REQUESTED with a conditional `updateMany`, so it runs and emails once.
+- **Refund rule** (the "built-in rule", shown beside the business's own `Salon.depositPolicy` text everywhere a client pays): client cancels before the cancel window → refunded; inside it or no-show → the business may keep it; business cancels → refunded unless staff tick "keep" (`keepDeposit`, accepted only on a cancel after `cancelWindowStart`). Refunds claim first, call Stripe with an `Idempotency-Key`, and revert the claim if Stripe fails. A manager can also refund a paid deposit by hand. A full refund made in Stripe's dashboard comes back through `charge.refunded`.
+- **Staff bookings can ask for a deposit afterwards** (`POST …/appointments/:id/deposit/request`): REQUESTED, an emailed `/pay/{token}` link (SHA-256 stored, like invites), and the booking stays put whether or not it is paid. Designers may ask for their own bookings; the client's address never reaches them.
+- **Zod 4's `.partial()` keeps `.default()`s.** `updateServiceSchema` is built from `serviceFields` (no defaults), because a partial of the create schema silently reset every defaulted field on each PATCH. Watch for it in any new update schema.
+
 ## Information architecture
 
 - **Signing in lands on a schedule, not a dashboard.** `/dashboard` is a redirector: it sends staff to `/s/{id}/calendar` (the salon they last used, remembered in `localStorage` via `lib/current-salon.ts` and always re-validated against `/salons/mine`), and anyone with no membership to `/appointments` (or to `/settings` when the account is approved to create its first business). `?to=messages` opens the business inbox instead of the schedule. Don't turn it back into a landing page.
@@ -245,6 +256,7 @@ Two decisions already taken: legal pages get translated with an **English-govern
 - Phase 5 — Launch readiness: email confirmation, password reset, rate limiting, production images ✅
 - Phase 6 — Accessibility pass and appointment reminders (email now, SMS behind Twilio config) ✅
 - Business subscriptions through Stripe ($29/month, $1 intro, promo codes) ✅
-- Next — Stripe deposits, reviews, salon suspend; all discussed, none built
+- Deposits through Stripe Connect (optional, per service, refunds by rule) — built 2026-12-08, not yet deployed
+- Next — reviews, salon suspend; discussed, not built
 
 Not built yet, previously discussed: suspending a salon (needs `Salon.suspendedAt` plus enforcement on the public page and new bookings).
