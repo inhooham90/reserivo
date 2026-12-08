@@ -117,11 +117,10 @@ export default function PrivacyPage() {
       <h3>Who sees your number</h3>
       <p>
         <strong>
-          We do not sell, rent or share mobile numbers, or the fact that you consented to messages, with third parties
-          for their own marketing.
+          No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent are excluded from every kind of sharing this policy describes, and will not be shared with any third party.
         </strong>{" "}
-        Your number is passed to our messaging provider for the sole purpose of delivering the reminders you asked
-        for. Within a business, contact details are visible to its managers only.
+        We do not sell or rent mobile numbers. Your number is passed to our messaging provider for the sole purpose of
+        delivering the reminders you asked for, and it may not use it for anything else. Within a business, contact details are visible to its managers only.
       </p>
 
       <h2>Email from the business</h2>
@@ -252,7 +251,9 @@ export default function PrivacyPage() {
         <li>Our hosting and database provider, which stores the service’s data</li>
       </ul>
       <p>
-        They may only use it to provide that service to us. <strong>We do not sell personal information.</strong> We
+        They may only use it to provide that service to us. <strong>We do not sell personal information.</strong> None of
+        this sharing includes text messaging opt-in data or consent, which is never shared with any third party (see
+        “Text messages” above). We
         may also disclose information if the law requires it, or to protect the rights and safety of people using the
         service.
       </p>

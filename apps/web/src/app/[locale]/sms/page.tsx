@@ -168,11 +168,10 @@ export default function SmsPage() {
       <h2>How the number is handled</h2>
       <p>
         <strong>
-          We do not sell, rent or share mobile numbers, or the fact that a client consented to messages, with third
-          parties for their own marketing.
+          No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent are excluded from every kind of sharing this policy describes, and will not be shared with any third party.
         </strong>{" "}
-        A number is passed to our messaging provider for the sole purpose of delivering the reminders the client asked
-        for. The date and time of consent are recorded against the client’s record at that business. The full detail
+        We do not sell or rent mobile numbers. A number is passed to our messaging provider for the sole purpose of
+        delivering the reminders the client asked for. The date and time of consent are recorded against the client’s record at that business. The full detail
         is in the{" "}
         <Link href="/privacy" className="underline">
           Privacy Policy

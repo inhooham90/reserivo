@@ -41,4 +41,4 @@ export const LEGAL = {
  * Turn it on *before* re-submitting the campaign: the reviewer has to find
  * /sms and the live checkbox (see deploy/A2P-10DLC.md).
  */
-export const SMS_PROGRAM_ENABLED = false;
+export const SMS_PROGRAM_ENABLED = true;

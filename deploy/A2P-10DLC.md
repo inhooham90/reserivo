@@ -1,11 +1,12 @@
 # A2P 10DLC campaign registration
 
-> **The SMS program is currently switched off** (`SMS_PROGRAM_ENABLED = false` in
-> `packages/shared/src/legal.ts`): no consent checkbox, no `/sms` program page,
-> no footer or home-page links, no texts sent. **Set it to `true` and deploy
-> before submitting or re-submitting the campaign** — the reviewer must be able
-> to find `/sms` from the site root and see the live checkbox, or it is rejected
-> again with 30909.
+> **The SMS program was switched on 2026-12-08** (`SMS_PROGRAM_ENABLED = true`
+> in `packages/shared/src/legal.ts`) so a reviewer can find `/sms` from the site
+> root and see the live checkbox. No text is sent until `TWILIO_ACCOUNT_SID` and
+> the other Twilio vars are set on the API, and **they stay unset until the
+> campaign is approved**: traffic on an unregistered number is blocked (Twilio
+> error 30034). Consent ticked in the meantime is recorded and honoured once
+> texts start.
 
 What is filed with Twilio for the campaign, kept here so it can be diffed against
 the texts it has to agree with: the consent checkbox
@@ -90,9 +91,10 @@ wrong.
 > consent are stored against the client's record.
 >
 > This is the only opt-in path. Numbers are never bought, rented or imported,
-> and a business cannot add a number on a client's behalf. Mobile numbers and
-> consent are not sold, rented or shared with third parties for their own
-> marketing.
+> and a business cannot add a number on a client's behalf. No mobile information
+> will be shared with third parties or affiliates for marketing or promotional
+> purposes. Text messaging opt-in data and consent are excluded from every kind of
+> sharing this policy describes, and will not be shared with any third party.
 
 **Opt-in URL:** `https://morrri.com/sms`
 **Privacy policy:** `https://morrri.com/privacy` (SMS terms under "Text messages")
@@ -145,6 +147,18 @@ problems:
 - Verify the brand status is approved before resubmitting the campaign, or the
   campaign is reviewed against a brand that is not ready.
 
+## Twilio console settings the reviewer tests
+
+Reviewers text the number. Under the Messaging Service → Opt-Out Management
+(Advanced Opt-Out), set each reply so it names the brand:
+
+- **STOP:** `Morrri: you're unsubscribed from appointment reminders and won't get any more texts. Reply START to resubscribe.`
+- **HELP:** `Morrri appointment reminders for businesses you book with. 1-2 msgs per appointment. Msg & data rates may apply. Help: team@morrri.com. Reply STOP to opt out.`
+- **START:** `Morrri: you're resubscribed to appointment reminders. Reply STOP to opt out.`
+
+A HELP reply without the brand, a contact, the frequency, rates and STOP fails
+on its own.
+
 ## After approval
 
 Approval routes nothing by itself. The numbers still have to be attached to the
@@ -153,6 +167,10 @@ Messaging Service the campaign is linked to.
 ## Before resubmitting
 
 - [ ] `https://morrri.com/sms` returns 200 and shows the checkbox.
+- [ ] The privacy policy's "Text messages" section and `/sms` carry the
+      sentence quoted at the end of the Call-to-Action word for word, and the
+      privacy policy's service-providers list excludes opt-in data.
+- [ ] STOP, HELP and START replies are set as above.
 - [ ] `https://morrri.com/terms` and `/privacy` return 200, and the home page
       describes the business and links to `/sms`.
 - [ ] The consent wording is identical in all four places: the `SmsConsent`
