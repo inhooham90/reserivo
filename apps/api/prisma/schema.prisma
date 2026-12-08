@@ -157,6 +157,17 @@ model Salon {
   /// null lets Stripe decide. See billing-state.ts.
   billingOverride               String?
 
+  /// Deposits (deposit.ts in packages/shared): the business's own Stripe
+  /// account, connected through Stripe Connect (Standard). Deposits are direct
+  /// charges on it, so the money, refunds and disputes are the business's.
+  stripeAccountId               String?   @unique
+  /// From the Connect webhook's account.updated: Stripe will take charges.
+  stripeChargesEnabled          Boolean   @default(false)
+  /// The master switch. No deposit is asked for while false, whatever the services say.
+  depositsEnabled               Boolean   @default(false)
+  /// The business's own words about deposits, shown under the built-in refund rule.
+  depositPolicy                 String?
+
   createdAt         DateTime @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime @updatedAt @db.Timestamptz(6)
 
@@ -298,6 +309,9 @@ model Service {
   /// Lets another appointment share this time: long services have processing
   /// gaps where the designer is free. Only meaningful above ~35 minutes.
   allowsDoubleBooking Boolean @default(false)
+  /// NONE, a fixed amount (depositValue in cents) or a percentage of the price (depositValue in %).
+  depositType  DepositType @default(NONE)
+  depositValue Int?
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
@@ -390,6 +404,20 @@ model EmailSuppression {
   @@map("email_suppressions")
 }
 
+/// See packages/shared/src/deposit.ts.
+enum DepositType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+enum DepositStatus {
+  AWAITING
+  REQUESTED
+  PAID
+  REFUNDED
+}
+
 enum AppointmentStatus {
   PENDING
   CONFIRMED
@@ -462,6 +490,16 @@ model Appointment {
   confirmBy           DateTime?         @db.Timestamptz(6)
   /// The booking invitation it was made through, if any.
   bookingInviteId     String?           @db.Uuid
+  /// The deposit, snapshotted at booking like the price. Null: none was asked for.
+  depositCents            Int?
+  depositStatus           DepositStatus?
+  /// The latest Stripe Checkout session for it (on the business's account).
+  depositCheckoutSessionId String?        @unique
+  depositPaymentIntentId  String?         @unique
+  depositPaidAt           DateTime?       @db.Timestamptz(6)
+  depositRefundedAt       DateTime?       @db.Timestamptz(6)
+  /// SHA-256 of the /pay/{token} link staff emailed for a booking they made.
+  depositRequestTokenHash String?         @unique
   createdAt           DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt           DateTime          @updatedAt @db.Timestamptz(6)
 

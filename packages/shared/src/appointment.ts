@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { appointmentDepositSchema } from './deposit';
 import { emailSchema } from './auth';
 import { localDateSchema } from './availability';
 import { inviteTokenSchema } from './booking-invite';
+import { LOCALES } from './locale';
 
 export const AppointmentStatus = {
   PENDING: 'PENDING',
@@ -142,6 +144,8 @@ export const bookAppointmentSchema = z.object({
   invite: inviteTokenSchema.optional(),
   /** Cloudflare Turnstile response, when bot checking is configured (TURNSTILE_SECRET_KEY). */
   turnstileToken: z.string().max(2048).optional(),
+  /** The page's language, so a deposit payment returns to the booking page in it. */
+  locale: z.enum(LOCALES).optional(),
 });
 export type BookAppointmentInput = z.infer<typeof bookAppointmentSchema>;
 
@@ -204,6 +208,13 @@ export const customerAppointmentSchema = z.object({
    * PENDING): the moment the slot is released if nobody clicks the link.
    */
   confirmBy: z.string().nullable(),
+  /** The deposit on this booking, or null when none was asked for. */
+  deposit: appointmentDepositSchema.nullable(),
+  /**
+   * Only in the answer to an online booking that takes a deposit: Stripe's
+   * payment page. The booking is held PENDING until it is paid there.
+   */
+  checkoutUrl: z.string().nullable().optional(),
 });
 export type CustomerAppointment = z.infer<typeof customerAppointmentSchema>;
 
@@ -250,6 +261,12 @@ export const updateAppointmentSchema = z
     paymentMethod: paymentMethodSchema.nullable(),
     /** Tip in cents, same rules as paymentMethod. Null clears it; 0 records "no tip". */
     tipCents: z.number().int().min(0).max(1_000_000).nullable(),
+    /**
+     * With status CANCELLED: keep a paid deposit instead of refunding it. Only
+     * accepted inside the cancel window (a late cancellation); otherwise a
+     * business cancelling always refunds.
+     */
+    keepDeposit: z.boolean(),
   })
   .partial();
 export type UpdateAppointmentInput = z.infer<typeof updateAppointmentSchema>;
@@ -273,6 +290,10 @@ export const staffAppointmentSchema = z.object({
   paymentMethod: paymentMethodSchema.nullable(),
   /** Tip in cents. Null when nobody recorded one, 0 when they recorded none. */
   tipCents: z.number().int().nullable(),
+  /** Not contact data, so every staff member sees it. Null when no deposit was asked for. */
+  deposit: appointmentDepositSchema.nullable(),
+  /** The last moment a client could cancel online: inside it, a business cancelling may keep the deposit. */
+  cancelWindowStartsAt: z.string(),
   customer: z.object({
     id: z.string(),
     name: z.string(),

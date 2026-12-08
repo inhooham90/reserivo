@@ -8,6 +8,6 @@ import { StripeClient } from './stripe.client.js';
   controllers: [SalonBillingController, StripeWebhookController],
   providers: [BillingService, StripeClient, PriceNoticeScheduler],
   // Salons and appointments ask it whether a business takes online bookings.
-  exports: [BillingService],
+  exports: [BillingService, StripeClient],
 })
 export class BillingModule {}

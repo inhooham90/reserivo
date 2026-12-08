@@ -41,13 +41,36 @@ function contactLines(d: { salonName: string; salonPhone?: string | null; salonA
   return lines;
 }
 
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/**
+ * The deposit rule in words. It is generated from the same cancel window the
+ * system enforces, so it can never promise a refund the system will not make;
+ * the business's own text is added under it, never instead of it.
+ */
+export function depositRuleText(salonName: string, cancelWindowHours: number): string {
+  const until = cancelWindowHours > 0 ? `at least ${cancelWindowHours} hour${cancelWindowHours === 1 ? '' : 's'} before` : 'before it starts';
+  return `It's refunded in full if you cancel ${until}, or if ${salonName} cancels. It's kept if you cancel later or don't come, and it counts toward the price when you do.`;
+}
+
+/** What happened to the deposit, on a booked or cancelled email. Nothing when there was none. */
+function depositLines(type: 'booked' | 'cancelled', d: { salonName: string; deposit?: { cents: number; status: string } | null }): string[] {
+  const dep = d.deposit;
+  if (!dep) return [];
+  if (dep.status === 'REFUNDED') return [`Your ${usd(dep.cents)} deposit has been refunded. It can take 5 to 10 business days to show on your statement.`];
+  if (dep.status !== 'PAID') return [];
+  return type === 'booked'
+    ? [`Deposit paid: ${usd(dep.cents)}. It counts toward the price of your service.`]
+    : [`Your ${usd(dep.cents)} deposit was kept, under ${d.salonName}'s cancellation policy.`];
+}
+
 /** Plain-text first; HTML is the same content with a button. */
 export function render(event: NotificationEvent, webUrl: string): RenderedEmail {
   switch (event.type) {
     case 'appointment.booked': {
       const d = event.data;
       const at = when(d.startAt, d.timezone);
-      const lines = [`Hi ${event.to.name},`, `You're booked for ${d.serviceName} with ${d.designerName} at ${d.salonName}.`, at, ...contactLines(d)];
+      const lines = [`Hi ${event.to.name},`, `You're booked for ${d.serviceName} with ${d.designerName} at ${d.salonName}.`, at, ...depositLines('booked', d), ...contactLines(d)];
       const cta = { label: 'See my appointments', href: `${webUrl}/appointments` };
       return {
         subject: `Booked: ${d.serviceName} at ${d.salonName}`,
@@ -69,7 +92,7 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
     case 'appointment.cancelled': {
       const d = event.data;
       const at = when(d.startAt, d.timezone);
-      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} with ${d.designerName} at ${d.salonName} on ${at} has been cancelled.`];
+      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} with ${d.designerName} at ${d.salonName} on ${at} has been cancelled.`, ...depositLines('cancelled', d)];
       const cta = { label: 'Book again', href: `${webUrl}/appointments` };
       return {
         subject: `Cancelled: ${d.serviceName} at ${d.salonName}`,
@@ -120,6 +143,24 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         subject: 'Reset your Morrri password',
         text: `${lines.join('\n\n')}\n\n${cta.href}`,
         html: wrap('Reset your password', lines, cta),
+      };
+    }
+    case 'appointment.deposit_request': {
+      const d = event.data;
+      const lines = [
+        `Hi ${event.to.name},`,
+        `${d.salonName} asks for a ${usd(d.amountCents)} deposit for your ${d.serviceName} with ${d.designerName}.`,
+        when(d.startAt, d.timezone),
+        depositRuleText(d.salonName, d.cancelWindowHours),
+        ...(d.depositPolicy ? [`From ${d.salonName}: ${d.depositPolicy}`] : []),
+        `Payment goes to ${d.salonName} and is processed securely by Stripe.`,
+        ...contactLines(d),
+      ];
+      const cta = { label: `Pay ${usd(d.amountCents)} deposit`, href: d.link };
+      return {
+        subject: `Deposit for your appointment at ${d.salonName}`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap('Your deposit', lines, cta),
       };
     }
     case 'appointment.confirm_request': {

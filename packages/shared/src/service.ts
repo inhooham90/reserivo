@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { depositProblem, serviceDepositShape } from './deposit';
 
 /**
  * A service has to be longer than this before it can be marked
@@ -23,24 +24,42 @@ export const serviceSchema = z.object({
   active: z.boolean(),
   /** Another appointment may share this time — the designer is not hands-on throughout. */
   allowsDoubleBooking: z.boolean(),
+  ...serviceDepositShape,
   sortOrder: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type Service = z.infer<typeof serviceSchema>;
 
-export const createServiceSchema = z.object({
-  /** Managers set this to create on a designer's behalf; designers may omit it. */
-  designerId: z.string().optional(),
+/**
+ * The editable fields, with no defaults. Zod 4 applies a field's default even
+ * inside `.partial()`, so building the update schema from one with defaults
+ * filled in every field the caller left out: a PATCH of the price alone reset
+ * the buffer to 0, turned double booking off and re-activated the service
+ * (Mona's update_service sent exactly such patches). Defaults belong on create only.
+ */
+const serviceFields = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.string().trim().max(60).nullable().optional(),
   description: z.string().trim().max(1000).nullable().optional(),
   priceCents: z.number().int().min(0).max(1_000_000),
   /** 5-minute steps keep slot math sane and match how salons actually book. */
   durationMin: z.number().int().min(5).max(600).multipleOf(5),
-  bufferMin: z.number().int().min(0).max(120).multipleOf(5).default(0),
-  active: z.boolean().default(true),
-  allowsDoubleBooking: z.boolean().default(false),
+  bufferMin: z.number().int().min(0).max(120).multipleOf(5),
+  active: z.boolean(),
+  allowsDoubleBooking: z.boolean(),
+  ...serviceDepositShape,
+});
+
+export const createServiceSchema = serviceFields.extend({
+  /** Managers set this to create on a designer's behalf; designers may omit it. */
+  designerId: z.string().optional(),
+  bufferMin: serviceFields.shape.bufferMin.default(0),
+  active: serviceFields.shape.active.default(true),
+  allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking.default(false),
+  /** Deposits are opt-in: NONE unless a member turns one on (Edit form, never the guided setup). */
+  depositType: serviceFields.shape.depositType.default('NONE'),
+  depositValue: serviceFields.shape.depositValue.default(null),
 });
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
 
@@ -53,6 +72,8 @@ export function assertDoubleBookingAllowed(durationMin: number, allowsDoubleBook
 export const createServiceInputSchema = createServiceSchema.superRefine((v, ctx) => {
   const problem = assertDoubleBookingAllowed(v.durationMin, v.allowsDoubleBooking);
   if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['allowsDoubleBooking'] });
+  const deposit = depositProblem(v.priceCents, v.depositType, v.depositValue);
+  if (deposit) ctx.addIssue({ code: 'custom', message: deposit, path: ['depositValue'] });
 });
 
 /** A whole menu at once, from the guided setup. Enough for any real menu, small enough to review on one screen. */
@@ -62,7 +83,7 @@ export const createServicesInputSchema = z.object({
   designerId: z.string().optional(),
   services: z
     .array(
-      createServiceSchema.omit({ designerId: true }).superRefine((v, ctx) => {
+      createServiceSchema.omit({ designerId: true, depositType: true, depositValue: true }).superRefine((v, ctx) => {
         const problem = assertDoubleBookingAllowed(v.durationMin, v.allowsDoubleBooking);
         if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['allowsDoubleBooking'] });
       }),
@@ -72,7 +93,7 @@ export const createServicesInputSchema = z.object({
 });
 export type CreateServicesInput = z.infer<typeof createServicesInputSchema>;
 
-export const updateServiceSchema =createServiceSchema.omit({ designerId: true }).partial().extend({
+export const updateServiceSchema = serviceFields.partial().extend({
   sortOrder: z.number().int().min(0).optional(),
 });
 export type UpdateServiceInput = z.infer<typeof updateServiceSchema>;

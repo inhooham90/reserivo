@@ -40,7 +40,35 @@ export interface StripePrice {
 export interface StripeEvent {
   id: string;
   type: string;
-  data: { object: { id?: string; object?: string; subscription?: string | { id: string } | null } };
+  /** Set on Connect events: the connected account the event happened on. */
+  account?: string;
+  data: { object: { id?: string; object?: string; subscription?: string | { id: string } | null; payment_intent?: string | { id: string } | null } };
+}
+
+/** The fields of a connected account this app reads. */
+export interface StripeAccount {
+  id: string;
+  charges_enabled: boolean;
+  details_submitted: boolean;
+}
+
+/** The fields of a Checkout Session this app reads. */
+export interface StripeCheckoutSession {
+  id: string;
+  url: string | null;
+  status: 'open' | 'complete' | 'expired';
+  payment_status: 'paid' | 'unpaid' | 'no_payment_required';
+  amount_total: number | null;
+  payment_intent: string | { id: string } | null;
+  metadata?: Record<string, string>;
+}
+
+/** Which call acts on a connected account (Connect direct charges), and how to make it safe to retry. */
+interface RequestOptions {
+  /** Sent as Stripe-Account: the call acts on the business's own account. */
+  account?: string;
+  /** Stripe replays the first result for a repeated key, so a retried refund cannot refund twice. */
+  idempotencyKey?: string;
 }
 
 /** A 4xx from Stripe about the request itself (a bad promo code, an unknown customer). */
@@ -67,8 +95,43 @@ export class StripeClient {
 
   constructor(private readonly config: ConfigService<Env, true>) {}
 
-  createCheckoutSession(params: Record<string, string>): Promise<{ id: string; url: string }> {
-    return this.request('POST', '/v1/checkout/sessions', params);
+  createCheckoutSession(params: Record<string, string>, opts?: RequestOptions): Promise<StripeCheckoutSession & { url: string }> {
+    return this.request('POST', '/v1/checkout/sessions', params, opts);
+  }
+
+  getCheckoutSession(id: string, account: string): Promise<StripeCheckoutSession> {
+    return this.request('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`, undefined, { account });
+  }
+
+  /** Ends an open session so it can no longer be paid. */
+  expireCheckoutSession(id: string, account: string): Promise<StripeCheckoutSession> {
+    return this.request('POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, {}, { account });
+  }
+
+  // ---------- Connect (deposits) ----------
+
+  /** A Standard account: the business's own Stripe account, with its own dashboard, refunds and disputes. */
+  createAccount(email: string, salonId: string): Promise<StripeAccount> {
+    return this.request('POST', '/v1/accounts', { type: 'standard', country: 'US', email, 'metadata[salonId]': salonId });
+  }
+
+  getAccount(id: string): Promise<StripeAccount> {
+    return this.request('GET', `/v1/accounts/${encodeURIComponent(id)}`);
+  }
+
+  /** Stripe's hosted onboarding. The link is single use and short lived, so it is made on each press. */
+  createAccountLink(account: string, refreshUrl: string, returnUrl: string): Promise<{ url: string }> {
+    return this.request('POST', '/v1/account_links', {
+      account,
+      refresh_url: refreshUrl,
+      return_url: returnUrl,
+      type: 'account_onboarding',
+    });
+  }
+
+  /** A full refund of a payment on a connected account. */
+  createRefund(paymentIntent: string, account: string, idempotencyKey: string): Promise<{ id: string; status: string }> {
+    return this.request('POST', '/v1/refunds', { payment_intent: paymentIntent }, { account, idempotencyKey });
   }
 
   createPortalSession(customer: string, returnUrl: string): Promise<{ url: string }> {
@@ -115,9 +178,11 @@ export class StripeClient {
     }
   }
 
-  private async request<T>(method: 'GET' | 'POST', path: string, params?: Record<string, string>): Promise<T> {
+  private async request<T>(method: 'GET' | 'POST', path: string, params?: Record<string, string>, opts: RequestOptions = {}): Promise<T> {
     const form = new URLSearchParams(params);
-    const auth = { Authorization: `Bearer ${this.config.get('STRIPE_SECRET_KEY')}` };
+    const auth: Record<string, string> = { Authorization: `Bearer ${this.config.get('STRIPE_SECRET_KEY')}` };
+    if (opts.account) auth['Stripe-Account'] = opts.account;
+    if (opts.idempotencyKey) auth['Idempotency-Key'] = opts.idempotencyKey;
     const res =
       method === 'GET'
         ? await fetch(`https://api.stripe.com${path}${params ? `?${form}` : ''}`, { headers: auth })

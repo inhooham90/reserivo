@@ -17,6 +17,7 @@ export * from './message';
 export * from './rating';
 export * from './admin';
 export * from './billing';
+export * from './deposit';
 export * from './calendar';
 export * from './business-request';
 export * from './booking-invite';

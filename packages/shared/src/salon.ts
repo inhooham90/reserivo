@@ -26,6 +26,7 @@ const RESERVED_SLUGS = new Set([
   'ko',
   'login',
   'messages',
+  'pay',
   'pricing',
   'privacy',
   'register',
@@ -184,6 +185,10 @@ export type MySalon = z.infer<typeof mySalonSchema>;
 export const publicSalonSchema = salonSchema.extend({
   /** False while the business has no live subscription (see billing.ts): the page shows a notice instead of the flow. */
   acceptingBookings: z.boolean(),
+  /** Deposits are being taken here (connected to Stripe and switched on). Each service says how much. */
+  depositsActive: z.boolean(),
+  /** The business's own words about deposits, shown under the built-in rule. Null when none, or when deposits are off. */
+  depositPolicy: z.string().nullable(),
   hours: z.array(z.object({ weekday: z.number().int(), startMinutes: z.number().int(), endMinutes: z.number().int() })),
   designers: z.array(
     z.object({
@@ -201,6 +206,8 @@ export const publicSalonSchema = salonSchema.extend({
           description: z.string().nullable(),
           priceCents: z.number().int(),
           durationMin: z.number().int(),
+          /** What booking it costs up front. Null when it takes no deposit, or deposits are off. */
+          depositCents: z.number().int().nullable(),
         }),
       ),
     }),

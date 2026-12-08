@@ -57,6 +57,15 @@ const envSchema = z.object({
   STRIPE_INTRO_COUPON_ID: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   /**
+   * Deposits (Stripe Connect). The whsec_… of the *Connect* endpoint pointing at
+   * /billing/connect-webhook, a separate endpoint from the one above, with its
+   * own secret, that receives events from businesses' connected accounts.
+   * Optional: without it deposits still work, because the return from Stripe
+   * settles a payment and the settings pane re-reads the account, but refunds
+   * made in a business's own Stripe dashboard are not mirrored here.
+   */
+  STRIPE_CONNECT_WEBHOOK_SECRET: optionalString,
+  /**
    * The three plans (packages/shared billing.ts): one recurring monthly Price
    * each, and optionally one intro coupon each (the plan's price less $1,
    * repeating for 3 months). Set all three prices or none. With none, the

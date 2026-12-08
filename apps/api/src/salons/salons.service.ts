@@ -11,6 +11,7 @@ import {
   type UpdateSalonInput,
 } from '@reserivo/shared';
 import { BillingService } from '../billing/billing.service.js';
+import { DepositsService } from '../deposits/deposits.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RatingsService } from '../ratings/ratings.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
@@ -23,6 +24,7 @@ export class SalonsService {
     private readonly salonHours: SalonHoursService,
     private readonly ratings: RatingsService,
     private readonly billing: BillingService,
+    private readonly deposits: DepositsService,
   ) {}
 
   /**
@@ -95,7 +97,7 @@ export class SalonsService {
             services: {
               where: { active: true },
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-              select: { id: true, name: true, category: true, description: true, priceCents: true, durationMin: true },
+              select: { id: true, name: true, category: true, description: true, priceCents: true, durationMin: true, depositType: true, depositValue: true },
             },
           },
         },
@@ -106,9 +108,22 @@ export class SalonsService {
     // One grouped query for the whole page. Every designer gets a score even
     // with no ratings, because the prior means one always exists.
     const scores = await this.ratings.forDesigners(salon.memberships.map((m) => m.id));
-    const designers = salon.memberships.map((m) => ({ ...m, rating: scores.get(m.id)! }));
+    // Each service's deposit in cents (null when none, or deposits are off); the rule itself stays server-side.
+    const designers = salon.memberships.map((m) => ({
+      ...m,
+      rating: scores.get(m.id)!,
+      services: m.services.map(({ depositType, depositValue, ...s }) => ({ ...s, depositCents: this.deposits.depositFor(salon, { priceCents: s.priceCents, depositType, depositValue }) })),
+    }));
+    const depositsActive = this.deposits.isActive(salon);
 
-    return { ...this.toSalon(salon), acceptingBookings: this.billing.acceptsBookings(salon), hours: salon.hours, designers };
+    return {
+      ...this.toSalon(salon),
+      acceptingBookings: this.billing.acceptsBookings(salon),
+      depositsActive,
+      depositPolicy: depositsActive ? salon.depositPolicy : null,
+      hours: salon.hours,
+      designers,
+    };
   }
 
   /** Managers edit identity and booking policies. Saving counts as the setup guide's "business details" step. */

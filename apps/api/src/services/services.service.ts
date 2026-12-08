@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  depositProblem,
   assertDoubleBookingAllowed,
   BLOCKING_STATUSES,
   canAllowDoubleBooking,
@@ -78,6 +79,16 @@ export class ServicesService {
       data.allowsDoubleBooking = false;
     }
 
+    // Same for the deposit: a fixed deposit has to stay within the new price,
+    // and a percentage has to come to at least Stripe's minimum.
+    if (input.priceCents !== undefined || input.depositType !== undefined || input.depositValue !== undefined) {
+      const depositType = input.depositType ?? existing.depositType;
+      const depositValue = depositType === 'NONE' ? null : input.depositValue !== undefined ? input.depositValue : existing.depositValue;
+      const problem = depositProblem(input.priceCents ?? existing.priceCents, depositType, depositValue);
+      if (problem) throw new BadRequestException(problem);
+      if (depositType === 'NONE') data.depositValue = null;
+    }
+
     const row = await this.prisma.service.update({ where: { id }, data });
     return this.toService(row);
   }
@@ -116,6 +127,8 @@ export class ServicesService {
     bufferMin: number;
     active: boolean;
     allowsDoubleBooking: boolean;
+    depositType: 'NONE' | 'FIXED' | 'PERCENT';
+    depositValue: number | null;
     sortOrder: number;
     createdAt: Date;
     updatedAt: Date;

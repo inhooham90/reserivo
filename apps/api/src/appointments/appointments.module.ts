@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SlotsService } from '../availability/slots.service.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
+import { DepositsModule } from '../deposits/deposits.module.js';
 import {
   BookingConfirmController,
   MyAppointmentsController,
@@ -9,12 +10,21 @@ import {
   StaffAppointmentsController,
 } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
+import { ConnectWebhookController, PublicDepositsController, StaffDepositsController } from './deposits.controller.js';
 import { BookingGuard } from './booking-guard.service.js';
 import { PendingBookingsScheduler } from './pending-bookings.scheduler.js';
 
 @Module({
-  imports: [CustomersModule, BillingModule],
-  controllers: [PublicBookingController, BookingConfirmController, MyAppointmentsController, StaffAppointmentsController],
+  imports: [CustomersModule, BillingModule, DepositsModule],
+  controllers: [
+    PublicBookingController,
+    BookingConfirmController,
+    MyAppointmentsController,
+    StaffAppointmentsController,
+    PublicDepositsController,
+    StaffDepositsController,
+    ConnectWebhookController,
+  ],
   providers: [AppointmentsService, SlotsService, BookingGuard, PendingBookingsScheduler],
   exports: [AppointmentsService],
 })

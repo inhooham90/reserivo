@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -29,6 +30,13 @@ import {
   type StaffBookAppointmentInput,
   type UpdateAppointmentInput,
 } from '@reserivo/shared';
+import {
+  DEPOSIT_HOLD_MINUTES,
+  type AppointmentDeposit,
+  type DepositPayment,
+  type Locale,
+  type RequestDepositInput,
+} from '@reserivo/shared';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
@@ -37,6 +45,7 @@ import type { Env } from '../config/env.js';
 import { BookingGuard, type Admission } from './booking-guard.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import { CustomersService } from '../customers/customers.service.js';
+import { DEPOSIT_UNPAID_REASON, DepositsService } from '../deposits/deposits.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertCanManageMember, isManager } from '../tenancy/access.js';
@@ -91,6 +100,10 @@ type ApptRow = {
   internalNotes: string | null;
   cancelReason: string | null;
   confirmBy: Date | null;
+  depositCents: number | null;
+  depositStatus: 'AWAITING' | 'REQUESTED' | 'PAID' | 'REFUNDED' | null;
+  depositPaidAt: Date | null;
+  depositRefundedAt: Date | null;
   createdAt: Date;
   customer: { id: string; name: string; email: string | null; phone: string | null; userId: string | null };
   designer: { displayName: string };
@@ -105,6 +118,8 @@ const APPT_INCLUDE = {
 
 @Injectable()
 export class AppointmentsService {
+  private readonly logger = new Logger('Appointments');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly slots: SlotsService,
@@ -113,6 +128,7 @@ export class AppointmentsService {
     private readonly billing: BillingService,
     private readonly guard: BookingGuard,
     private readonly config: ConfigService<Env, true>,
+    private readonly deposits: DepositsService,
   ) {}
 
   // ---------- Public ----------
@@ -164,15 +180,29 @@ export class AppointmentsService {
     }
 
     const customer = await this.customers.resolveForBooking(salon.id, user, input.customer);
-    return this.insertOnline(admission, {
-      salonId: salon.id,
-      designerId: input.designerId,
-      customerId: customer.id,
-      service,
-      startAt,
-      notes: input.notes ?? null,
-      createdByUserId: user?.id ?? null,
-    });
+    return this.insertOnline(
+      admission,
+      {
+        salonId: salon.id,
+        designerId: input.designerId,
+        customerId: customer.id,
+        service,
+        startAt,
+        notes: input.notes ?? null,
+        createdByUserId: user?.id ?? null,
+      },
+      this.depositPlan(salon, service, input.locale),
+    );
+  }
+
+  /** The deposit an online booking of this service must pay, or null. Each person's own copy decides, so "anyone available" asks for whoever gets it. */
+  private depositPlan(
+    salon: { id: string; slug: string; stripeAccountId: string | null; stripeChargesEnabled: boolean; depositsEnabled: boolean },
+    service: Parameters<DepositsService['depositFor']>[1],
+    locale: Locale | undefined,
+  ): DepositPlan | null {
+    const cents = this.deposits.depositFor(salon, service);
+    return cents && salon.stripeAccountId ? { cents, account: salon.stripeAccountId, slug: salon.slug, locale } : null;
   }
 
   /**
@@ -182,8 +212,10 @@ export class AppointmentsService {
    */
   private async insertOnline(
     admission: Admission,
-    args: Omit<Parameters<AppointmentsService['insert']>[0], 'source' | 'status' | 'confirm' | 'bookingInviteId'>,
+    args: Omit<Parameters<AppointmentsService['insert']>[0], 'source' | 'status' | 'confirm' | 'bookingInviteId' | 'deposit'>,
+    deposit: DepositPlan | null = null,
   ): Promise<CustomerAppointment> {
+    if (deposit) return this.insertWithDeposit(admission, args, deposit);
     if (admission.invite) await this.guard.consume(admission.invite);
     const token = admission.needsConfirmation ? randomBytes(32).toString('base64url') : null;
     let row: ApptRow;
@@ -220,6 +252,144 @@ export class AppointmentsService {
       this.notify('appointment.booked', row);
     }
     return this.toCustomerView(row);
+  }
+
+  /**
+   * An online booking that takes a deposit: held PENDING while the client pays
+   * on Stripe's page, and confirmed by the payment (settleDeposit), which takes
+   * the place of the emailed confirmation link: paying is a stronger check
+   * than an inbox. Nothing is emailed until it is paid. A failure to reach
+   * Stripe gives the slot and the invitation back at once.
+   */
+  private async insertWithDeposit(
+    admission: Admission,
+    args: Omit<Parameters<AppointmentsService['insert']>[0], 'source' | 'status' | 'confirm' | 'bookingInviteId' | 'deposit'>,
+    plan: DepositPlan,
+  ): Promise<CustomerAppointment> {
+    if (admission.invite) await this.guard.consume(admission.invite);
+    let row: ApptRow;
+    try {
+      row = await this.insert({
+        ...args,
+        source: 'ONLINE',
+        status: 'PENDING',
+        deposit: { cents: plan.cents, holdUntil: new Date(Date.now() + DEPOSIT_HOLD_MINUTES * 60_000) },
+        bookingInviteId: admission.invite?.id ?? null,
+      });
+    } catch (err) {
+      if (admission.invite) await this.guard.release(admission.invite);
+      throw err;
+    }
+
+    const page = `${this.config.get('WEB_URL')}${plan.locale && plan.locale !== 'en' ? `/${plan.locale}` : ''}/${plan.slug}`;
+    let checkoutUrl: string;
+    try {
+      checkoutUrl = await this.deposits.createCheckout({
+        appointmentId: row.id,
+        salonId: row.salonId,
+        account: plan.account,
+        amountCents: plan.cents,
+        ...this.checkoutText(row),
+        customerEmail: row.customer.email,
+        // Stripe fills in {CHECKOUT_SESSION_ID}; the page settles with it on return.
+        successUrl: `${page}?deposit={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${page}?deposit_cancelled=${row.id}`,
+      });
+    } catch (err) {
+      await this.prisma.appointment.updateMany({
+        where: { id: row.id, status: 'PENDING' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: DEPOSIT_UNPAID_REASON },
+      });
+      if (admission.invite) await this.guard.release(admission.invite);
+      throw err;
+    }
+    return { ...this.toCustomerView(row), checkoutUrl };
+  }
+
+  /** What the client sees on Stripe's page and their bank statement line. */
+  private checkoutText(row: ApptRow) {
+    const when = new Intl.DateTimeFormat('en-US', { timeZone: row.salon.timezone, dateStyle: 'medium', timeStyle: 'short' }).format(row.startAt);
+    return { productName: `Deposit: ${row.serviceNameSnapshot}`, productDescription: `${row.salon.name}, with ${row.designer.displayName}, ${when}` };
+  }
+
+  /**
+   * Back from Stripe (the session id in the return URL), or a Connect webhook.
+   * Reads the session from Stripe itself, so a forged id settles nothing. The
+   * booking email goes out once, from whichever of the two gets here first.
+   */
+  async settleDeposit(sessionId: string, account?: string): Promise<CustomerAppointment> {
+    const outcome = await this.deposits.settleSessionId(sessionId, account);
+    if (!outcome) throw new NotFoundException('Payment not found');
+    const row = await this.prisma.appointment.findUniqueOrThrow({ where: { id: outcome.appointmentId }, include: APPT_INCLUDE });
+    if (outcome.kind === 'paid' && outcome.confirmed) this.notify('appointment.booked', row);
+    return this.toCustomerView(row);
+  }
+
+  /** The client pressed back on Stripe's page: release the hold now rather than in 35 minutes. */
+  async abandonDeposit(appointmentId: string): Promise<void> {
+    const outcome = await this.deposits.abandon(appointmentId);
+    if (outcome && typeof outcome === 'object' && outcome.kind === 'paid' && outcome.confirmed) {
+      const row = await this.prisma.appointment.findUniqueOrThrow({ where: { id: outcome.appointmentId }, include: APPT_INCLUDE });
+      this.notify('appointment.booked', row);
+    }
+  }
+
+  /** A Connect webhook's checkout.session.completed: the same settling as the return page. */
+  async settleDepositFromWebhook(sessionId: string, account: string): Promise<void> {
+    try {
+      await this.settleDeposit(sessionId, account);
+    } catch (err) {
+      if (!(err instanceof NotFoundException)) throw err;
+    }
+  }
+
+  // ---------- Deposit requests (/pay/{token}) ----------
+
+  /** The pay page. A replaced or unknown link is a 404; a settled or closed one says so. */
+  async depositPayment(token: string): Promise<DepositPayment> {
+    const { row, salon } = await this.byPayToken(token);
+    return {
+      state: this.payState(row, salon),
+      amountCents: row.depositCents ?? 0,
+      salon: { name: row.salon.name, slug: row.salon.slug, timezone: row.salon.timezone, cancelWindowHours: row.salon.cancelWindowHours },
+      serviceName: row.serviceNameSnapshot,
+      designerName: row.designer.displayName,
+      startAt: row.startAt.toISOString(),
+      priceCents: row.priceCentsSnapshot,
+      depositPolicy: salon.depositPolicy,
+    };
+  }
+
+  /** "Pay deposit" on the pay page: a fresh Checkout session each press, since a session lasts at most a day. */
+  async depositPaymentCheckout(token: string): Promise<{ url: string }> {
+    const { row, salon } = await this.byPayToken(token);
+    if (this.payState(row, salon) !== 'open') throw new ConflictException('This deposit can’t be paid any more.');
+    const page = `${this.config.get('WEB_URL')}/pay/${token}`;
+    const url = await this.deposits.createCheckout({
+      appointmentId: row.id,
+      salonId: row.salonId,
+      account: salon.stripeAccountId!,
+      amountCents: row.depositCents!,
+      ...this.checkoutText(row),
+      customerEmail: row.customer.email,
+      successUrl: `${page}?paid={CHECKOUT_SESSION_ID}`,
+      cancelUrl: page,
+    });
+    return { url };
+  }
+
+  private async byPayToken(token: string) {
+    const row = await this.prisma.appointment.findUnique({ where: { depositRequestTokenHash: hashToken(token) }, include: APPT_INCLUDE });
+    if (!row) throw new NotFoundException('This payment link isn’t valid. The business may have sent a newer one.');
+    const salon = await this.salonById(row.salonId);
+    return { row, salon };
+  }
+
+  private payState(row: ApptRow, salon: Parameters<DepositsService['isActive']>[0]): DepositPayment['state'] {
+    if (row.depositStatus === 'PAID') return 'paid';
+    if (row.depositStatus === 'REFUNDED') return 'refunded';
+    const open = row.depositStatus === 'REQUESTED' && BLOCKING_STATUSES.includes(row.status) && row.startAt > new Date();
+    return open && this.deposits.isActive(salon) && row.depositCents ? 'open' : 'closed';
   }
 
   /**
@@ -274,7 +444,13 @@ export class AppointmentsService {
    */
   async releaseUnconfirmed(now = new Date()): Promise<number> {
     const { count } = await this.prisma.appointment.updateMany({
-      where: { status: 'PENDING', source: 'ONLINE', confirmBy: { lte: now } },
+      // A paid hold is about to be confirmed by settle(); never release it.
+      where: {
+        status: 'PENDING',
+        source: 'ONLINE',
+        confirmBy: { lte: now },
+        OR: [{ depositStatus: null }, { depositStatus: { in: ['AWAITING', 'REQUESTED', 'REFUNDED'] } }],
+      },
       data: { status: 'CANCELLED', cancelledAt: now, cancelReason: UNCONFIRMED_REASON },
     });
     return count;
@@ -357,15 +533,19 @@ export class AppointmentsService {
     const customer = await this.customers.resolveForBooking(salon.id, user, input.customer);
     for (const { service } of ranked) {
       try {
-        return await this.insertOnline(admission, {
-          salonId: salon.id,
-          designerId: service.designerId,
-          customerId: customer.id,
-          service,
-          startAt,
-          notes: input.notes ?? null,
-          createdByUserId: user?.id ?? null,
-        });
+        return await this.insertOnline(
+          admission,
+          {
+            salonId: salon.id,
+            designerId: service.designerId,
+            customerId: customer.id,
+            service,
+            startAt,
+            notes: input.notes ?? null,
+            createdByUserId: user?.id ?? null,
+          },
+          this.depositPlan(salon, service, input.locale),
+        );
       } catch (err) {
         // Taken a moment ago by someone else: try the next free person.
         if (!(err instanceof ConflictException)) throw err;
@@ -407,8 +587,11 @@ export class AppointmentsService {
       data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByUserId: user.id, cancelReason: 'Cancelled by customer' },
       include: APPT_INCLUDE,
     });
-    this.notify('appointment.cancelled', updated);
-    return this.toCustomerView(updated);
+    // Online cancelling is only open before the window closes, which is exactly
+    // when the rule says a deposit comes back.
+    const final = await this.refundAfterCancel(updated);
+    this.notify('appointment.cancelled', final);
+    return this.toCustomerView(final);
   }
 
   // ---------- Staff ----------
@@ -511,6 +694,17 @@ export class AppointmentsService {
       }
     }
 
+    // Keeping a deposit is the late-cancellation case: only on a cancel, and
+    // only once the client could no longer have cancelled online themselves.
+    if (input.keepDeposit) {
+      if (input.status !== 'CANCELLED') throw new BadRequestException('A deposit can only be kept when cancelling');
+      if (new Date() < this.cancelWindowStart(row)) {
+        throw new ConflictException(
+          `The client could still cancel online and get their deposit back, so it is refunded until ${formatLocalTime(this.cancelWindowStart(row), row.salon.timezone)}.`,
+        );
+      }
+    }
+
     // What they paid and tipped are notes on a finished appointment, so they
     // only make sense once it is one. Null clears a mistaken entry.
     if (input.paymentMethod !== undefined || input.tipCents !== undefined) {
@@ -548,8 +742,72 @@ export class AppointmentsService {
       throw err;
     }
 
-    if (input.status === 'CANCELLED') this.notify('appointment.cancelled', updated);
-    else if (input.startAt) this.notify('appointment.rescheduled', updated);
+    if (input.status === 'CANCELLED') {
+      if (updated.depositStatus === 'REQUESTED') {
+        // The pay link stops working; settle() would refuse a cancelled booking anyway.
+        await this.prisma.appointment.update({ where: { id }, data: { depositRequestTokenHash: null } });
+      }
+      if (!input.keepDeposit) updated = await this.refundAfterCancel(updated);
+      this.notify('appointment.cancelled', updated);
+    } else if (input.startAt) this.notify('appointment.rescheduled', updated);
+    return this.toStaffView(updated, isManager(tenant));
+  }
+
+  /**
+   * Emails the client a link to pay a deposit on a booking staff made (by
+   * phone, in person). The booking stands whether or not it is paid; staff
+   * see "requested" until it is. Sending again replaces the link.
+   *
+   * Any staff member who manages the appointment may send it: the email goes
+   * to the client without the address ever reaching the sender.
+   */
+  async requestDeposit(tenant: TenantContext, id: string, input: RequestDepositInput): Promise<StaffAppointment> {
+    const row = await this.prisma.appointment.findFirst({ where: { id, salonId: tenant.salonId }, include: APPT_INCLUDE });
+    if (!row) throw new NotFoundException('Appointment not found');
+    assertCanManageMember(tenant, row.designerId);
+    if (!BLOCKING_STATUSES.includes(row.status) || row.startAt <= new Date()) {
+      throw new ConflictException('A deposit can only be requested for an upcoming appointment');
+    }
+    if (row.depositStatus === 'PAID') throw new ConflictException('The deposit for this appointment is already paid');
+    if (row.depositStatus === 'AWAITING') throw new ConflictException('The client is paying for this booking online right now');
+    const salon = await this.salonById(row.salonId);
+    if (!this.deposits.isActive(salon)) throw new ConflictException('Turn on deposits in Settings → Payments first');
+    if (!row.customer.email) throw new ConflictException('This client has no email address on record');
+
+    const service = row.serviceId ? await this.prisma.service.findUnique({ where: { id: row.serviceId } }) : null;
+    const suggested = service ? this.deposits.depositFor(salon, { ...service, priceCents: row.priceCentsSnapshot }) : null;
+    const amount = input.amountCents ?? suggested;
+    if (!amount) throw new BadRequestException('This service has no deposit set. Enter an amount.');
+    if (row.priceCentsSnapshot > 0 && amount > row.priceCentsSnapshot) throw new BadRequestException('A deposit cannot be more than the price');
+
+    const token = randomBytes(32).toString('base64url');
+    const updated = await this.prisma.appointment.update({
+      where: { id },
+      data: { depositCents: amount, depositStatus: 'REQUESTED', depositRequestTokenHash: hashToken(token) },
+      include: APPT_INCLUDE,
+    });
+    this.notifications.emit({
+      type: 'appointment.deposit_request',
+      to: { email: updated.customer.email, name: updated.customer.name },
+      data: {
+        ...this.notifyData(updated),
+        amountCents: amount,
+        priceCents: updated.priceCentsSnapshot,
+        cancelWindowHours: updated.salon.cancelWindowHours,
+        depositPolicy: salon.depositPolicy,
+        link: `${this.config.get('WEB_URL')}/pay/${token}`,
+      },
+    });
+    return this.toStaffView(updated, isManager(tenant));
+  }
+
+  /** A full refund, at any time. Managers only (the controller says so): it is the business's money. */
+  async refundDeposit(tenant: TenantContext, id: string): Promise<StaffAppointment> {
+    const row = await this.prisma.appointment.findFirst({ where: { id, salonId: tenant.salonId }, select: { depositStatus: true } });
+    if (!row) throw new NotFoundException('Appointment not found');
+    if (row.depositStatus !== 'PAID') throw new ConflictException('There is no paid deposit to refund');
+    await this.deposits.refund(id);
+    const updated = await this.prisma.appointment.findUniqueOrThrow({ where: { id }, include: APPT_INCLUDE });
     return this.toStaffView(updated, isManager(tenant));
   }
 
@@ -572,6 +830,8 @@ export class AppointmentsService {
     /** CONFIRMED unless an online booking is waiting on its email confirmation. */
     status?: 'PENDING' | 'CONFIRMED';
     confirm?: { tokenHash: string; by: Date };
+    /** An online booking held while its deposit is paid on Stripe's page. */
+    deposit?: { cents: number; holdUntil: Date };
     bookingInviteId?: string | null;
     notes?: string | null;
     internalNotes?: string | null;
@@ -590,7 +850,9 @@ export class AppointmentsService {
           bufferMin: args.service.bufferMin,
           status: args.status ?? 'CONFIRMED',
           confirmTokenHash: args.confirm?.tokenHash ?? null,
-          confirmBy: args.confirm?.by ?? null,
+          confirmBy: args.confirm?.by ?? args.deposit?.holdUntil ?? null,
+          depositCents: args.deposit?.cents ?? null,
+          depositStatus: args.deposit ? 'AWAITING' : null,
           bookingInviteId: args.bookingInviteId ?? null,
           source: args.source,
           serviceNameSnapshot: args.service.name,
@@ -658,26 +920,52 @@ export class AppointmentsService {
     return service;
   }
 
+  /** The last moment a client may cancel online. */
+  private cancelWindowStart(row: ApptRow): Date {
+    return new Date(row.startAt.getTime() - row.salon.cancelWindowHours * 3_600_000);
+  }
+
+  /**
+   * Gives a paid deposit back after a cancellation. The cancellation stands if
+   * Stripe fails: the deposit then stays PAID on a cancelled booking, which
+   * the panel shows with its Refund button, and the failure is logged.
+   */
+  private async refundAfterCancel(row: ApptRow): Promise<ApptRow> {
+    if (row.depositStatus !== 'PAID') return row;
+    try {
+      await this.deposits.refund(row.id);
+    } catch (err) {
+      this.logger.error(`Refund failed for cancelled appointment ${row.id}: ${err instanceof Error ? err.message : String(err)}`);
+      return row;
+    }
+    return this.prisma.appointment.findUniqueOrThrow({ where: { id: row.id }, include: APPT_INCLUDE });
+  }
+
   private cancellableUntil(row: ApptRow): Date | null {
     if (!BLOCKING_STATUSES.includes(row.status)) return null;
     return new Date(row.startAt.getTime() - row.salon.cancelWindowHours * 3_600_000);
   }
 
   private notify(type: 'appointment.booked' | 'appointment.cancelled' | 'appointment.rescheduled', row: ApptRow) {
+    const deposit = depositView(row);
     this.notifications.emit({
       type,
       to: { email: row.customer.email, name: row.customer.name },
-      data: {
-        appointmentId: row.id,
-        salonName: row.salon.name,
-        designerName: row.designer.displayName,
-        serviceName: row.serviceNameSnapshot,
-        startAt: row.startAt.toISOString(),
-        timezone: row.salon.timezone,
-        salonPhone: row.salon.phone,
-        salonAddress: formatAddress(storedAddress(row.salon)),
-      },
+      data: { ...this.notifyData(row), deposit: deposit && { cents: deposit.cents, status: deposit.status } },
     });
+  }
+
+  private notifyData(row: ApptRow) {
+    return {
+      appointmentId: row.id,
+      salonName: row.salon.name,
+      designerName: row.designer.displayName,
+      serviceName: row.serviceNameSnapshot,
+      startAt: row.startAt.toISOString(),
+      timezone: row.salon.timezone,
+      salonPhone: row.salon.phone,
+      salonAddress: formatAddress(storedAddress(row.salon)),
+    };
   }
 
   private toCustomerView(r: ApptRow): CustomerAppointment {
@@ -694,7 +982,9 @@ export class AppointmentsService {
       salon: { id: r.salon.id, name: r.salon.name, slug: r.salon.slug, timezone: r.salon.timezone, phone: r.salon.phone, address: formatAddress(storedAddress(r.salon)) },
       cancellableUntil: until && until > new Date() ? until.toISOString() : null,
       notes: r.notes,
-      confirmBy: r.status === 'PENDING' && r.confirmBy ? r.confirmBy.toISOString() : null,
+      // A deposit hold also has a deadline, but it is not an emailed link to click.
+      confirmBy: r.status === 'PENDING' && r.confirmBy && r.depositStatus !== 'AWAITING' ? r.confirmBy.toISOString() : null,
+      deposit: depositView(r),
     };
   }
 
@@ -714,6 +1004,8 @@ export class AppointmentsService {
       allowsDoubleBooking: r.allowsDoubleBooking,
       paymentMethod: r.paymentMethod,
       tipCents: r.tipCents,
+      deposit: depositView(r),
+      cancelWindowStartsAt: this.cancelWindowStart(r).toISOString(),
       customer: {
         id: r.customer.id,
         name: r.customer.name,
@@ -725,6 +1017,23 @@ export class AppointmentsService {
       createdAt: r.createdAt.toISOString(),
     };
   }
+}
+
+type DepositPlan = { cents: number; account: string; slug: string; locale: Locale | undefined };
+
+/**
+ * The deposit as the client and staff see it. A hold that was never paid, or
+ * a request on a booking that was cancelled, is no deposit at all.
+ */
+function depositView(r: ApptRow): AppointmentDeposit | null {
+  if (!r.depositCents || !r.depositStatus) return null;
+  if ((r.depositStatus === 'AWAITING' || r.depositStatus === 'REQUESTED') && !BLOCKING_STATUSES.includes(r.status)) return null;
+  return {
+    cents: r.depositCents,
+    status: r.depositStatus,
+    paidAt: r.depositPaidAt?.toISOString() ?? null,
+    refundedAt: r.depositRefundedAt?.toISOString() ?? null,
+  };
 }
 
 /** Re-exported for tests that need to assert on the exact refusal. */

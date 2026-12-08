@@ -23,6 +23,32 @@ export type NotificationEvent =
         /** The business's public contact details, so the client can reach them to change it. */
         salonPhone?: string | null;
         salonAddress?: string | null;
+        /** The deposit on it, if any: paid (kept, on a cancellation) or refunded. */
+        deposit?: { cents: number; status: 'AWAITING' | 'REQUESTED' | 'PAID' | 'REFUNDED' } | null;
+      };
+    }
+  | {
+      /**
+       * Staff asked the client to pay a deposit on a booking they made. `link`
+       * is the /pay/{token} page and is never logged. The terms are the
+       * built-in rule (from cancelWindowHours) plus the business's own words.
+       */
+      type: 'appointment.deposit_request';
+      to: Recipient;
+      data: {
+        appointmentId: string;
+        salonName: string;
+        designerName: string;
+        serviceName: string;
+        startAt: string;
+        timezone: string;
+        salonPhone?: string | null;
+        salonAddress?: string | null;
+        amountCents: number;
+        priceCents: number;
+        cancelWindowHours: number;
+        depositPolicy: string | null;
+        link: string;
       };
     }
   | {
