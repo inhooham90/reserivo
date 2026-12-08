@@ -205,7 +205,7 @@ function BlockClient({ customer: c, salonId }: { customer: CustomerDetail; salon
     mutationFn: () => api<CustomerDetail>(`/salons/${salonId}/customers/${c.id}/block`, { method: c.blockedAt ? "DELETE" : "POST" }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salonId), "customers"] });
-      // Their cancelled bookings leave the schedule too.
+      // Their canceled bookings leave the schedule too.
       void queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salonId), "appointments"] });
     },
   });
@@ -225,8 +225,8 @@ function BlockClient({ customer: c, salonId }: { customer: CustomerDetail; salon
           disabled={toggle.isPending}
           onClick={() => {
             const ask = c.blockedAt
-              ? `Let ${c.name} book online again? Bookings cancelled by the block stay cancelled.`
-              : `Block ${c.name}? Their ${c.stats.upcoming === 1 ? "upcoming booking" : `${c.stats.upcoming} upcoming bookings`} will be cancelled.`;
+              ? `Let ${c.name} book online again? Bookings canceled by the block stay canceled.`
+              : `Block ${c.name}? Their ${c.stats.upcoming === 1 ? "upcoming booking" : `${c.stats.upcoming} upcoming bookings`} will be canceled.`;
             if (confirm(ask)) toggle.mutate();
           }}
         >

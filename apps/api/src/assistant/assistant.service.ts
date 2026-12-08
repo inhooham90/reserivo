@@ -259,7 +259,7 @@ export class AssistantService {
     for (const p of pending.proposals) {
       let outcome: { content: string; isError: boolean };
       if (!turn.approve) {
-        outcome = { content: 'Not done: the person cancelled it in the app. Do not propose it again unless they ask.', isError: false };
+        outcome = { content: 'Not done: the person canceled it in the app. Do not propose it again unless they ask.', isError: false };
       } else if (expired) {
         outcome = { content: 'Not done: it waited too long for confirmation. Ask whether they still want it.', isError: false };
       } else {

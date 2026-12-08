@@ -58,7 +58,7 @@ export const ASSISTANT_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_schedule',
     description:
-      'Appointments between two dates (inclusive, at most 31 days), in the business’s local time, with client, service, price, status and notes. Includes cancelled and no-show appointments; check status. Optionally one team member only.',
+      'Appointments between two dates (inclusive, at most 31 days), in the business’s local time, with client, service, price, status and notes. Includes canceled and no-show appointments; check status. Optionally one team member only.',
     input_schema: {
       type: 'object',
       properties: { from: date, to: date, team_member_id: memberId },

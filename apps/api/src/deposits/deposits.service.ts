@@ -31,7 +31,7 @@ export type SettleOutcome =
   | { kind: 'paid'; appointmentId: string; confirmed: boolean }
   /** Already recorded (a second webhook, or the return page after the webhook). */
   | { kind: 'already'; appointmentId: string }
-  /** Paid, but the booking was gone (released, cancelled) or already paid: given straight back. */
+  /** Paid, but the booking was gone (released, canceled) or already paid: given straight back. */
   | { kind: 'refunded'; appointmentId: string }
   /** Not paid (yet). */
   | { kind: 'unpaid'; appointmentId: string };
@@ -199,7 +199,7 @@ export class DepositsService {
   /**
    * A paid session. Claims the appointment (deposit AWAITING or REQUESTED on a
    * booking still open), then confirms an online booking that was held for it.
-   * Anything else that was paid (the hold was released, the booking cancelled,
+   * Anything else that was paid (the hold was released, the booking canceled,
    * a second tab paid twice) is refunded at once: money is never kept for a
    * booking that does not stand.
    */

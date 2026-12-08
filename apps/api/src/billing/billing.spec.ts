@@ -22,8 +22,8 @@ describe('billingState / acceptsOnlineBookings', () => {
     // Stripe is still retrying the card; pausing on the first decline would be harsher than a cancellation.
     ['past due', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'past_due' }, 'pastDue', true],
     ['retries exhausted', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'unpaid' }, 'inactive', false],
-    ['cancelled', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled' }, 'inactive', false],
-    ['cancelled, still in grace', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled', billingGraceUntil: new Date('2026-12-01') }, 'grace', true],
+    ['canceled', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled' }, 'inactive', false],
+    ['canceled, still in grace', { stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled', billingGraceUntil: new Date('2026-12-01') }, 'grace', true],
     ['free, never subscribed', { billingOverride: 'FREE' }, 'free', true],
     ['free, subscription ended', { billingOverride: 'FREE', stripeSubscriptionId: 'sub_1', subscriptionStatus: 'canceled' }, 'free', true],
     // An admin's "not committed yet" outranks the rollout grace period.

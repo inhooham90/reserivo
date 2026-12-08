@@ -107,7 +107,7 @@ export const previewValueSchema = z.discriminatedUnion('t', [
 export type PreviewValue = z.infer<typeof previewValueSchema>;
 
 export const ASSISTANT_PREVIEW_NOTICES = [
-  /** The client gets the usual booked/moved/cancelled email. */
+  /** The client gets the usual booked/moved/canceled email. */
   'clientEmailed',
   /** The time is not one the schedule would offer (closed, taken, or off the grid); staff may still book it. */
   'notAnOpenTime',

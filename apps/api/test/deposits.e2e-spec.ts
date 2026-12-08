@@ -352,7 +352,7 @@ describe('Deposits (e2e)', () => {
 
   // ---------- Where the money goes ----------
 
-  describe('cancelling and refunds', () => {
+  describe('canceling and refunds', () => {
     it('refunds a client who cancels online', async () => {
       const reg = await api().post('/auth/register').send({ email: `dep-client-${stamp}@test.local`, password: pw, name: 'Cleo Client' }).expect(201);
       await prisma.user.update({ where: { id: reg.body.user.id }, data: { emailVerifiedAt: new Date() } });
@@ -444,7 +444,7 @@ describe('Deposits (e2e)', () => {
       await api().post(`/salons/${salonId}/appointments/${id}/deposit/request`).set(auth(ownerToken)).send({}).expect(409);
     });
 
-    it('replaces the link when sent again, and closes it when the booking is cancelled', async () => {
+    it('replaces the link when sent again, and closes it when the booking is canceled', async () => {
       const id = await staffBook(guest('resend'));
       const tokens: string[] = [];
       for (let i = 0; i < 2; i++) {

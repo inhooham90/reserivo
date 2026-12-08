@@ -154,14 +154,14 @@ describe('Reminders (e2e)', () => {
     expect(await rowsFor(late)).toEqual([]);
   });
 
-  it('stops reminding once an appointment is cancelled', async () => {
+  it('stops reminding once an appointment is canceled', async () => {
     const date = addDays(todayIn(LA), 4);
     const futureStart = localToUtc(date, 780, LA);
     const doomed = (
       await api()
         .post(`/salons/${salonId}/appointments`)
         .set(auth(ownToken))
-        .send({ designerId: memberId, serviceId, startAt: futureStart.toISOString(), customer: { name: 'Cancelling Customer' } })
+        .send({ designerId: memberId, serviceId, startAt: futureStart.toISOString(), customer: { name: 'Canceling Customer' } })
         .expect(201)
     ).body.id;
     await api().patch(`/salons/${salonId}/appointments/${doomed}`).set(auth(ownToken)).send({ status: 'CANCELLED' }).expect(200);

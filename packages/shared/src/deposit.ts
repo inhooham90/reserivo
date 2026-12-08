@@ -128,7 +128,7 @@ export type RequestDepositInput = z.infer<typeof requestDepositSchema>;
 // ---------- The pay page (/pay/{token}) and the return from Stripe ----------
 
 export const depositPaymentSchema = z.object({
-  /** open: payable. paid / refunded: already settled. closed: cancelled, started, or no longer requested. */
+  /** open: payable. paid / refunded: already settled. closed: canceled, started, or no longer requested. */
   state: z.enum(['open', 'paid', 'refunded', 'closed']),
   amountCents: z.number().int(),
   salon: z.object({ name: z.string(), slug: z.string(), timezone: z.string(), cancelWindowHours: z.number().int() }),

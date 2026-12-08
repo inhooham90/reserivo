@@ -52,7 +52,7 @@ export function ConfirmBookingCard({ token }: { token: string }) {
       <Button size="lg" className={pillButton} disabled={confirm.isPending} onClick={() => confirm.mutate()}>
         {confirm.isPending ? t("confirming") : t("confirm")}
       </Button>
-      {/* The API's own message says which: unknown link, released for being late, or cancelled. */}
+      {/* The API's own message says which: unknown link, released for being late, or canceled. */}
       <FieldError message={confirm.error ? (confirm.error instanceof ApiError ? confirm.error.message : t("failed")) : undefined} />
     </div>
   );

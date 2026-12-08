@@ -291,7 +291,7 @@ describe('Double booking (e2e)', () => {
   });
 
   it('refuses one alongside a cancellation', async () => {
-    const appt = (await bookStaff(cutId, at(D1, 960), 'Cancelling Client').expect(201)).body;
+    const appt = (await bookStaff(cutId, at(D1, 960), 'Canceling Client').expect(201)).body;
     await api()
       .patch(`/salons/${salonId}/appointments/${appt.id}`)
       .set(auth())

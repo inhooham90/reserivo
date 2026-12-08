@@ -406,7 +406,7 @@ export class AppointmentsService {
         throw new ConflictException(
           found.cancelReason === UNCONFIRMED_REASON
             ? 'This booking was released because it wasn’t confirmed in time. Please book again.'
-            : 'This booking was cancelled.',
+            : 'This booking was canceled.',
         );
       }
       return this.toCustomerView(found);
@@ -573,7 +573,7 @@ export class AppointmentsService {
       include: APPT_INCLUDE,
     });
     if (!row) throw new NotFoundException('Appointment not found');
-    if (!BLOCKING_STATUSES.includes(row.status)) throw new ConflictException('This appointment cannot be cancelled');
+    if (!BLOCKING_STATUSES.includes(row.status)) throw new ConflictException('This appointment cannot be canceled');
 
     const until = this.cancellableUntil(row);
     if (!until || until < new Date()) {
@@ -584,10 +584,10 @@ export class AppointmentsService {
 
     const updated = await this.prisma.appointment.update({
       where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByUserId: user.id, cancelReason: 'Cancelled by customer' },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByUserId: user.id, cancelReason: 'Canceled by customer' },
       include: APPT_INCLUDE,
     });
-    // Online cancelling is only open before the window closes, which is exactly
+    // Online canceling is only open before the window closes, which is exactly
     // when the rule says a deposit comes back.
     const final = await this.refundAfterCancel(updated);
     this.notify('appointment.cancelled', final);
@@ -695,9 +695,9 @@ export class AppointmentsService {
     }
 
     // Keeping a deposit is the late-cancellation case: only on a cancel, and
-    // only once the client could no longer have cancelled online themselves.
+    // only once the client could no longer have canceled online themselves.
     if (input.keepDeposit) {
-      if (input.status !== 'CANCELLED') throw new BadRequestException('A deposit can only be kept when cancelling');
+      if (input.status !== 'CANCELLED') throw new BadRequestException('A deposit can only be kept when canceling');
       if (new Date() < this.cancelWindowStart(row)) {
         throw new ConflictException(
           `The client could still cancel online and get their deposit back, so it is refunded until ${formatLocalTime(this.cancelWindowStart(row), row.salon.timezone)}.`,
@@ -730,7 +730,7 @@ export class AppointmentsService {
       if (input.status === 'CANCELLED') {
         data.cancelledAt = new Date();
         data.cancelledByUserId = user.id;
-        data.cancelReason = input.cancelReason ?? 'Cancelled by the business';
+        data.cancelReason = input.cancelReason ?? 'Canceled by the business';
       }
     }
 
@@ -744,7 +744,7 @@ export class AppointmentsService {
 
     if (input.status === 'CANCELLED') {
       if (updated.depositStatus === 'REQUESTED') {
-        // The pay link stops working; settle() would refuse a cancelled booking anyway.
+        // The pay link stops working; settle() would refuse a canceled booking anyway.
         await this.prisma.appointment.update({ where: { id }, data: { depositRequestTokenHash: null } });
       }
       if (!input.keepDeposit) updated = await this.refundAfterCancel(updated);
@@ -927,7 +927,7 @@ export class AppointmentsService {
 
   /**
    * Gives a paid deposit back after a cancellation. The cancellation stands if
-   * Stripe fails: the deposit then stays PAID on a cancelled booking, which
+   * Stripe fails: the deposit then stays PAID on a canceled booking, which
    * the panel shows with its Refund button, and the failure is logged.
    */
   private async refundAfterCancel(row: ApptRow): Promise<ApptRow> {
@@ -935,7 +935,7 @@ export class AppointmentsService {
     try {
       await this.deposits.refund(row.id);
     } catch (err) {
-      this.logger.error(`Refund failed for cancelled appointment ${row.id}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Refund failed for canceled appointment ${row.id}: ${err instanceof Error ? err.message : String(err)}`);
       return row;
     }
     return this.prisma.appointment.findUniqueOrThrow({ where: { id: row.id }, include: APPT_INCLUDE });
@@ -1023,7 +1023,7 @@ type DepositPlan = { cents: number; account: string; slug: string; locale: Local
 
 /**
  * The deposit as the client and staff see it. A hold that was never paid, or
- * a request on a booking that was cancelled, is no deposit at all.
+ * a request on a booking that was canceled, is no deposit at all.
  */
 function depositView(r: ApptRow): AppointmentDeposit | null {
   if (!r.depositCents || !r.depositStatus) return null;

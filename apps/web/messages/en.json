@@ -21,7 +21,7 @@
       "PENDING": "Pending",
       "CONFIRMED": "Confirmed",
       "COMPLETED": "Completed",
-      "CANCELLED": "Cancelled",
+      "CANCELLED": "Canceled",
       "NO_SHOW": "No-show"
     },
     "payment": {
@@ -241,7 +241,7 @@
       "menu": "{amount} deposit",
       "submit": "Pay {amount} deposit and book",
       "checking": "Checking your payment…",
-      "cancelled": "Payment cancelled, so nothing was booked. Choose a time again whenever you’re ready.",
+      "cancelled": "Payment canceled, so nothing was booked. Choose a time again whenever you’re ready.",
       "title": "A {amount} deposit is due now",
       "rule": "{hours, plural, one {Cancel at least # hour before and you get it back in full.} other {Cancel at least # hours before and you get it back in full.}} If you cancel later or don’t come, the business may keep it.",
       "ruleNoWindow": "Cancel before your appointment and you get it back in full. If you don’t come, the business may keep it.",
@@ -365,7 +365,7 @@
       "goToDate": "Go to date",
       "showDesigner": "Show team member",
       "everyone": "Everyone",
-      "showCancelled": "Show cancelled",
+      "showCancelled": "Show canceled",
       "newAppointment": "New appointment"
     },
     "noDesigners": "Nobody takes appointments yet. Give someone the “Takes appointments” role under <link>Settings, Team</link>.",
@@ -385,10 +385,10 @@
       "closedDay": "The business is closed this day",
       "openTime": "Open time",
       "freeInside": "Free inside business hours",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "noneCancelled": "None this day",
       "cancelledShown": "Shown with a dashed outline",
-      "cancelledHidden": "Tick Show cancelled to see them"
+      "cancelledHidden": "Tick Show canceled to see them"
     },
     "grid": {
       "label": "Day calendar",
@@ -429,7 +429,7 @@
       "buffer": "(+{duration} buffer)",
       "close": "Close",
       "customerNote": "Customer note:",
-      "cancelledReason": "Cancelled: {reason}",
+      "cancelledReason": "Canceled: {reason}",
       "bookedOnline": "Booked online.",
       "bookedStaff": "Booked by staff.",
       "internalNotes": "Internal notes",
@@ -485,8 +485,8 @@
         "resend": "Send again",
         "request": "Ask for a deposit",
         "toCollect": "{deposit} deposit already paid. Collect {rest}.",
-        "keepLate": "Keep the {amount} deposit: the client cancelled late",
-        "refundOnCancel": "Cancelling refunds the {amount} deposit. From {time} you can choose to keep it.",
+        "keepLate": "Keep the {amount} deposit: the client canceled late",
+        "refundOnCancel": "Canceling refunds the {amount} deposit. From {time} you can choose to keep it.",
         "cancelKeepConfirm": "Cancel and keep the {amount} deposit?",
         "cancelRefundConfirm": "Cancel and refund the {amount} deposit?"
       }
@@ -985,12 +985,12 @@
           "body": "Set everything up and try it out. Your booking page opens to clients once you subscribe."
         }
       },
-      "cancelling": "Cancelling",
+      "cancelling": "Canceling",
       "cancellingBody": "Your subscription ends on {date}. Online booking pauses after that.",
       "onlineBooking": "Online booking",
       "bookingOn": "On: clients can book from your page.",
       "bookingPaused": "Paused: your page is up but takes no bookings. Your team can still add appointments.",
-      "manageTitle": "Card, invoices and cancelling",
+      "manageTitle": "Card, invoices and canceling",
       "manageHint": "Opens Stripe’s secure billing page.",
       "manage": "Manage billing",
       "subscribeTitle": "Subscribe",
@@ -1158,7 +1158,7 @@
       "termsTitle": "Deposit terms",
       "termsHint": "Clients see these before they pay, and in the email that asks them for a deposit.",
       "ruleLabel": "The rule for every deposit",
-      "rule": "{hours, plural, =0 {A client who cancels before the appointment gets the deposit back. A no-show loses it.} one {A client who cancels at least # hour before gets the deposit back. A later cancellation or a no-show loses it.} other {A client who cancels at least # hours before gets the deposit back. A later cancellation or a no-show loses it.}} When you cancel, it is refunded, unless the client cancelled late and you choose to keep it.",
+      "rule": "{hours, plural, =0 {A client who cancels before the appointment gets the deposit back. A no-show loses it.} one {A client who cancels at least # hour before gets the deposit back. A later cancellation or a no-show loses it.} other {A client who cancels at least # hours before gets the deposit back. A later cancellation or a no-show loses it.}} When you cancel, it is refunded, unless the client canceled late and you choose to keep it.",
       "policyLabel": "Your own terms (optional)",
       "policyPlaceholder": "For example: color deposits can’t be refunded once the color is mixed.",
       "policyHint": "Shown to clients beside the rule above.",
@@ -1548,7 +1548,7 @@
       "cancel": "Cancel",
       "answered": {
         "confirmed": "Confirmed",
-        "cancelled": "Cancelled",
+        "cancelled": "Canceled",
         "skipped": "Not confirmed"
       },
       "closed": "Closed",

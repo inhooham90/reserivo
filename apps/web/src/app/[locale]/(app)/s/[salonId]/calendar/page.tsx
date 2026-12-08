@@ -224,7 +224,7 @@ export default function CalendarPage() {
   const open = hours.data ? windowsForDate(date, hours.data.rules, hours.data.exceptions) : [];
   const closed = hours.data ? closedSpans(open) : [];
 
-  /** What actually reserves time. Cancelled appointments free their slot up again. */
+  /** What actually reserves time. Canceled appointments free their slot up again. */
   const busy: Busy[] = (appts.data ?? [])
     .filter((a) => a.status !== "CANCELLED")
     .map((a) => {
@@ -241,7 +241,7 @@ export default function CalendarPage() {
   /**
    * What the eye sees. Every rendered block captures its own click, so a ghost
    * drawn under one would lie about where clicking lands, including under a
-   * cancelled block, whose time is free but which is still on screen.
+   * canceled block, whose time is free but which is still on screen.
    */
   const drawn = visible.map((a) => {
     const start = utcToLocal(new Date(a.startAt), salon.timezone).minutes;
@@ -1306,7 +1306,7 @@ function DateLabel({ date }: { date: string }) {
  * The deposit on an appointment, for every staff member (it is not contact
  * data). Whoever can edit the appointment may email a request for one on an
  * upcoming booking; only a manager may refund, in two presses, because it is
- * the business's money. A deposit on a cancelled or no-show booking that was
+ * the business's money. A deposit on a canceled or no-show booking that was
  * not refunded reads as kept.
  */
 function DepositSection({

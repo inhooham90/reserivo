@@ -264,7 +264,7 @@ export const updateAppointmentSchema = z
     /**
      * With status CANCELLED: keep a paid deposit instead of refunding it. Only
      * accepted inside the cancel window (a late cancellation); otherwise a
-     * business cancelling always refunds.
+     * business canceling always refunds.
      */
     keepDeposit: z.boolean(),
   })
@@ -292,7 +292,7 @@ export const staffAppointmentSchema = z.object({
   tipCents: z.number().int().nullable(),
   /** Not contact data, so every staff member sees it. Null when no deposit was asked for. */
   deposit: appointmentDepositSchema.nullable(),
-  /** The last moment a client could cancel online: inside it, a business cancelling may keep the deposit. */
+  /** The last moment a client could cancel online: inside it, a business canceling may keep the deposit. */
   cancelWindowStartsAt: z.string(),
   customer: z.object({
     id: z.string(),

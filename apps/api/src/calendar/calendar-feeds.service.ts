@@ -105,7 +105,7 @@ export class CalendarFeedsService {
     const rows = await this.prisma.appointment.findMany({
       where: {
         startAt: window,
-        // A cancelled appointment is left out, which is how a subscribed
+        // A canceled appointment is left out, which is how a subscribed
         // calendar learns to remove it.
         status: { not: 'CANCELLED' },
         ...(scope.kind === 'PERSONAL'

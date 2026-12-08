@@ -142,7 +142,7 @@ describe('Calendar feeds (e2e)', () => {
     }
   });
 
-  it('drops a cancelled appointment so the calendar removes it', async () => {
+  it('drops a canceled appointment so the calendar removes it', async () => {
     const url = (await issue(clientToken, { kind: 'PERSONAL' }).expect(201)).body.url as string;
     await api().post(`/me/appointments/${appointmentId}/cancel`).set(auth(clientToken)).expect(200);
     const ics = (await api().get(pathOf(url)).expect(200)).text;

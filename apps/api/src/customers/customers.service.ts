@@ -210,7 +210,7 @@ export class CustomersService {
     return this.detail(tenant, id);
   }
 
-  /** Online booking works again. Bookings cancelled by the block stay cancelled. */
+  /** Online booking works again. Bookings canceled by the block stay canceled. */
   async unblock(tenant: TenantContext, id: string): Promise<CustomerDetail> {
     if (!isManager(tenant)) throw new ForbiddenException('Only managers can unblock a client');
     await this.findInSalon(tenant.salonId, id);

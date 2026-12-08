@@ -201,8 +201,8 @@ export default function TermsPage() {
         business’s managers about a week beforehand with the date and the price that follows.
       </p>
       <p>
-        <strong>Cancelling.</strong> A manager can cancel at any time, online, from Settings, then Billing, then Manage
-        billing. Cancelling stops the next renewal; the subscription stays active until the end of the month already
+        <strong>Canceling.</strong> A manager can cancel at any time, online, from Settings, then Billing, then Manage
+        billing. Canceling stops the next renewal; the subscription stays active until the end of the month already
         paid for, and online booking pauses after that. We do not refund a month that has already started, except
         where the law requires it.
       </p>

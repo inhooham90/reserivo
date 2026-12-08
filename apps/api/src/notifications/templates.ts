@@ -53,7 +53,7 @@ export function depositRuleText(salonName: string, cancelWindowHours: number): s
   return `It's refunded in full if you cancel ${until}, or if ${salonName} cancels. It's kept if you cancel later or don't come, and it counts toward the price when you do.`;
 }
 
-/** What happened to the deposit, on a booked or cancelled email. Nothing when there was none. */
+/** What happened to the deposit, on a booked or canceled email. Nothing when there was none. */
 function depositLines(type: 'booked' | 'cancelled', d: { salonName: string; deposit?: { cents: number; status: string } | null }): string[] {
   const dep = d.deposit;
   if (!dep) return [];
@@ -92,12 +92,12 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
     case 'appointment.cancelled': {
       const d = event.data;
       const at = when(d.startAt, d.timezone);
-      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} with ${d.designerName} at ${d.salonName} on ${at} has been cancelled.`, ...depositLines('cancelled', d)];
+      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} with ${d.designerName} at ${d.salonName} on ${at} has been canceled.`, ...depositLines('cancelled', d)];
       const cta = { label: 'Book again', href: `${webUrl}/appointments` };
       return {
-        subject: `Cancelled: ${d.serviceName} at ${d.salonName}`,
+        subject: `Canceled: ${d.serviceName} at ${d.salonName}`,
         text: `${lines.join('\n\n')}\n\n${cta.href}`,
-        html: wrap('Appointment cancelled', lines, cta),
+        html: wrap('Appointment canceled', lines, cta),
       };
     }
     case 'appointment.reminder': {

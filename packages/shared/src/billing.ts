@@ -110,7 +110,7 @@ export const billingStatusSchema = z.object({
   acceptingBookings: z.boolean(),
   state: billingStateSchema,
   graceUntil: z.string().nullable(),
-  /** When the current period ends: the next charge, or the last day if cancelling. */
+  /** When the current period ends: the next charge, or the last day if canceling. */
   currentPeriodEnd: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
   /** A Stripe customer exists, so the billing portal can open. */

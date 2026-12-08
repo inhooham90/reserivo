@@ -223,7 +223,7 @@ function Reservation({
               </Detail>
             )}
             {!past && (
-              <Detail label="Cancelling">
+              <Detail label="Canceling">
                 {a.cancellableUntil
                   ? `Free online until ${f.inTz(a.cancellableUntil, a.salon.timezone)}${a.deposit?.status === "PAID" ? ", and your deposit is refunded" : ""}`
                   : "Too close to the time to cancel online. Contact the business."}

@@ -430,7 +430,7 @@ describe('Mona, the assistant (e2e)', () => {
 
       const first = conversationOf(await chat(ownerToken, { message: 'Cancel Casey' }))!;
       await confirm(ownerToken, { conversationId: first, approve: false });
-      expect((requests[1].messages.at(-1) as { content: { content: string }[] }).content[0].content).toMatch(/cancelled it in the app/);
+      expect((requests[1].messages.at(-1) as { content: { content: string }[] }).content[0].content).toMatch(/canceled it in the app/);
 
       const second = conversationOf(await chat(ownerToken, { message: 'Cancel Casey' }))!;
       const row = await prisma.assistantConversation.findUniqueOrThrow({ where: { id: second } });
