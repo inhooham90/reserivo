@@ -69,11 +69,11 @@ export function PayDepositCard({ token }: { token: string }) {
   }
 
   return (
-    <div data-component="PayDeposit" className="grid gap-5 rounded-lg bg-lavender p-8">
+    <div data-component="PayDeposit" className="grid gap-5 rounded-lg bg-card p-8">
       <h1 className="text-4xl leading-[1.2]">{t("title", { salon: p.salon.name })}</h1>
       <p className="text-lg text-body">{t("summary", { service: p.serviceName, designer: p.designerName })}</p>
       <p className="text-2xl font-semibold tracking-[-0.02em]">{when}</p>
-      <dl className="grid gap-2 rounded-lg bg-card p-5">
+      <dl className="grid gap-2 rounded-lg bg-muted p-5">
         <div className="flex items-baseline justify-between">
           <dt className="text-sm text-muted-foreground">{t("price")}</dt>
           <dd className="tabular-nums">{f.cents(p.priceCents)}</dd>

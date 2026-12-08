@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { requireLocale } from "@/i18n/require-locale";
+import { LinkPageFrame } from "@/components/link-page-frame";
 import { LEGAL } from "@/lib/legal";
 import { ConfirmBookingCard } from "./confirm-booking-card";
 
@@ -25,8 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ConfirmBookingPage({ params }: Props) {
   const { token } = await params;
   return (
-    <main id="main" tabIndex={-1} className="theme-morrri mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-6 py-16 outline-none">
+    <LinkPageFrame>
       <ConfirmBookingCard token={token} />
-    </main>
+    </LinkPageFrame>
   );
 }

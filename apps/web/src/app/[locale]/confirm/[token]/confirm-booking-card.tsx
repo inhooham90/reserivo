@@ -46,7 +46,7 @@ export function ConfirmBookingCard({ token }: { token: string }) {
   }
 
   return (
-    <div data-component="ConfirmBooking" className="grid gap-5 rounded-lg bg-lavender p-8">
+    <div data-component="ConfirmBooking" className="grid gap-5 rounded-lg bg-card p-8">
       <h1 className="text-4xl leading-[1.2]">{t("title")}</h1>
       <p className="text-lg text-body">{t("body")}</p>
       <Button size="lg" className={pillButton} disabled={confirm.isPending} onClick={() => confirm.mutate()}>
