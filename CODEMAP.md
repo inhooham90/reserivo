@@ -135,7 +135,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 | Admin email on new business request | Not built: only the console badge. Offered. |
 | Booking abuse, layer 3 | "Account required to book" toggle. Not built; layers 1–2 are, and deposits are built (not deployed). |
 | "Invite to book" from a customer record | Not built: invitations are sent from Settings → Online booking. Natural next step. |
-| Deposits | **Built 2026-12-08, not deployed.** Waits on Stripe Connect setup (deploy/HEROKU.md → Deposits) and one test-mode booking end to end. Terms §20 and the Privacy additions are drafts for the lawyer; bump `LEGAL.lastUpdated` when they ship. |
+| Deposits | **Deployed 2026-12-08** (API v30, web v25; migrations `20261208120000_deposits`, `20261208130000_stripe_needs_info`), **off in production** until live Stripe Connect is set up and `STRIPE_CONNECT_WEBHOOK_SECRET` is set (deploy/HEROKU.md → Deposits). Tested end to end in test mode locally. Terms §20 and the Privacy additions published the same day, at the owner's choice, before a lawyer read them; still worth a review. |
 | Written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
 | Translations still hardcoded English | customers, campaigns, messages, `appointments` page, invite pages, `/sms`, consent text, legal prose, every API message and email. Zod messages are English. |
 | SMS | Off (`SMS_PROGRAM_ENABLED=false`) until A2P 10DLC re-filed. |
