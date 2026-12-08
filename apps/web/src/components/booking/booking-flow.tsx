@@ -14,10 +14,12 @@ import {
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronRight, Mail, UsersRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Locale } from "@/i18n/routing";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,6 +98,12 @@ function useOfferText() {
       const { min, max } = range(offer.options.map((o) => o.service.durationMin));
       return min === max ? f.duration(min) : t("range", { min: f.duration(min), max: f.duration(max) });
     },
+    /** What booking it costs up front, or null when nobody who offers it asks for a deposit. A missing one counts as $0 in a range. */
+    deposit: (offer: Offer) => {
+      const { min, max } = range(offer.options.map((o) => o.service.depositCents ?? 0));
+      if (max === 0) return null;
+      return min === max ? f.cents(min) : t("range", { min: f.cents(min), max: f.cents(max) });
+    },
   };
 }
 
@@ -124,11 +132,13 @@ type StepKey = (typeof STEPS_WITH_MEMBER)[number];
  */
 export function BookingFlow({ salon, invite }: { salon: PublicSalon; invite?: string }) {
   const t = useTranslations("booking.invite");
+  const dep = useTranslations("booking.deposit");
   const withServices = salon.designers.filter((d) => d.services.length > 0);
   const pickMember = withServices.length > 1;
   const steps: readonly StepKey[] = pickMember ? STEPS_WITH_MEMBER : STEPS;
   const [step, setStep] = useState<Step>(pickMember ? { kind: "member" } : { kind: "pick" });
   const [bookedAs, setBookedAs] = useState("");
+  const returned = useDepositReturn(salon.slug);
 
   // An invitation is read once, up front: a personal one pre-fills the form,
   // and a dead one is said plainly instead of failing at the last step.
@@ -150,6 +160,10 @@ export function BookingFlow({ salon, invite }: { salon: PublicSalon; invite?: st
   }
   const access: Access = invitation.data ? { token: invite!, invited: invitation.data } : null;
 
+  if (returned.kind === "settling") return <p className="text-lg text-muted-foreground">{dep("checking")}</p>;
+  if (returned.kind === "settled") {
+    return returned.appt.status === "CANCELLED" ? <DepositRefunded appt={returned.appt} /> : <Confirmation appt={returned.appt} email="" />;
+  }
   if (step.kind === "done") return <Confirmation appt={step.appt} email={bookedAs} />;
 
   const current = steps.indexOf(step.kind === "member" ? "member" : step.kind === "pick" ? "service" : step.kind);
@@ -198,6 +212,11 @@ export function BookingFlow({ salon, invite }: { salon: PublicSalon; invite?: st
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
       <div className="grid content-start gap-8 lg:col-span-8">
+        {returned.kind === "released" && (
+          <p role="status" className="rounded-lg bg-butter p-4">
+            {dep("cancelled")}
+          </p>
+        )}
         <Steps steps={steps} current={current} />
         {body}
       </div>
@@ -380,6 +399,7 @@ function Menu({
                     text.duration(offer),
                     offer.category,
                     t("anyone.teamCount", { count: offer.options.length }),
+                    text.deposit(offer) && t("deposit.menu", { amount: text.deposit(offer)! }),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -425,7 +445,9 @@ function Menu({
                   <MenuItem
                     name={s.name}
                     price={f.cents(s.priceCents)}
-                    meta={`${f.duration(s.durationMin)}${s.category ? ` · ${s.category}` : ""}`}
+                    meta={[f.duration(s.durationMin), s.category, s.depositCents && t("deposit.menu", { amount: f.cents(s.depositCents) })]
+                      .filter(Boolean)
+                      .join(" · ")}
                     description={s.description}
                     onClick={() => onPick(offerOf(d, s))}
                   />
@@ -531,6 +553,12 @@ function BookingSummary({
                 <dt className="text-sm text-muted-foreground">{t("price")}</dt>
                 <dd className="text-lg tabular-nums">{text.price(offer)}</dd>
               </div>
+              {text.deposit(offer) && (
+                <div className="flex items-baseline justify-between">
+                  <dt className="text-sm text-muted-foreground">{t("depositNow")}</dt>
+                  <dd className="text-lg tabular-nums">{text.deposit(offer)}</dd>
+                </div>
+              )}
             </>
           )}
         </dl>
@@ -542,7 +570,7 @@ function BookingSummary({
             differ by a word ("북미 동부" vs "미 동부"). Only this text may differ. */}
         <li suppressHydrationWarning>{t("timezone", { tz: f.timezone(salon.timezone) })}</li>
         <li>{t("cancellation", { hours: salon.cancelWindowHours })}</li>
-        <li>{t("payAtSalon")}</li>
+        <li>{offer && text.deposit(offer) ? t("payRestAtSalon") : t("payAtSalon")}</li>
       </ul>
     </div>
   );
@@ -726,6 +754,9 @@ function Details({
 }) {
   const { user } = useAuth();
   const t = useTranslations("booking");
+  const locale = useLocale() as Locale;
+  const text = useOfferText();
+  const deposit = text.deposit(offer);
   // A personal invitation was sent to one address and only books with it, so that address is fixed here.
   const invitedEmail = access?.invited.kind === "PERSONAL" ? access.invited.email : null;
   const [name, setName] = useState(user?.name ?? access?.invited.name ?? "");
@@ -752,7 +783,11 @@ function Details({
             json: { ...input, serviceIds: serviceIdsOf(offer) } satisfies BookAnyAppointmentInput,
           });
     },
-    onSuccess: (appt) => onDone(appt, user?.email ?? email.trim()),
+    onSuccess: (appt) => {
+      // A deposit is paid on Stripe's page; the booking is held until it comes back.
+      if (appt.checkoutUrl) window.location.assign(appt.checkoutUrl);
+      else onDone(appt, user?.email ?? email.trim());
+    },
     onError: () => {
       setRobotToken(null);
       setRobotKey((k) => k + 1);
@@ -788,6 +823,7 @@ function Details({
               notes: notes.trim() || undefined,
               invite: access?.token,
               turnstileToken: robotToken ?? undefined,
+              locale,
             });
           }}
         >
@@ -846,14 +882,19 @@ function Details({
             />
           </div>
           {TURNSTILE_SITE_KEY && <Turnstile key={robotKey} siteKey={TURNSTILE_SITE_KEY} onToken={setRobotToken} />}
+          {deposit && <DepositTerms salon={salon} amount={deposit} />}
           {err && !err.issues.length && <FieldError message={err.message} />}
           <Button
             type="submit"
             size="lg"
             className={cn(pillButton, "w-full text-base")}
-            disabled={book.isPending || accountMismatch || Boolean(TURNSTILE_SITE_KEY && !robotToken)}
+            disabled={book.isPending || book.isSuccess || accountMismatch || Boolean(TURNSTILE_SITE_KEY && !robotToken)}
           >
-            {book.isPending ? t("details.submitting") : t("details.submit")}
+            {book.isPending || (book.isSuccess && deposit)
+              ? t("details.submitting")
+              : deposit
+                ? t("deposit.submit", { amount: deposit })
+                : t("details.submit")}
           </Button>
           <p className="text-xs text-muted-foreground">{t("summary.cancellation", { hours: salon.cancelWindowHours })}</p>
         </form>
@@ -911,7 +952,9 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
         {/* A time, so Geist: DESIGN.md keeps numbers out of the serif. */}
         <p className="text-3xl font-semibold tracking-[-0.02em]">{f.inTz(appt.startAt, appt.salon.timezone, "dateTimeLong")}</p>
         <p className="text-body">
-          {t("payAtSalon", { price: f.cents(appt.priceCents) })}
+          {appt.deposit?.status === "PAID"
+            ? t("depositPaid", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, appt.priceCents - appt.deposit.cents)) })
+            : t("payAtSalon", { price: f.cents(appt.priceCents) })}
           {appt.cancellableUntil && (
             <>
               {" "}
@@ -958,6 +1001,81 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
         sizes="(min-width: 768px) 240px, 160px"
         className="m-auto h-auto w-40 md:w-60"
       />
+    </div>
+  );
+}
+
+type DepositReturn = { kind: "none" } | { kind: "settling" } | { kind: "settled"; appt: CustomerAppointment } | { kind: "released" };
+
+/**
+ * Back from Stripe's page. `?deposit=<session>` means it was paid (or should
+ * have been): the API reads the session from Stripe and confirms the booking,
+ * so the page need not wait for the webhook. A held booking that is somehow
+ * still unpaid is asked again a few times. `?deposit_cancelled=<booking>`
+ * means the client pressed back: the hold is given up at once. Either way the
+ * parameter is dropped from the address, so a reload does not repeat it.
+ */
+function useDepositReturn(slug: string): DepositReturn {
+  const params = useSearchParams();
+  const session = params.get("deposit");
+  const cancelled = params.get("deposit_cancelled");
+  const [state, setState] = useState<DepositReturn>(session ? { kind: "settling" } : { kind: "none" });
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current || (!session && !cancelled)) return;
+    started.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("deposit");
+    url.searchParams.delete("deposit_cancelled");
+    window.history.replaceState(null, "", url);
+
+    if (cancelled) {
+      void api(`/public/deposits/holds/${encodeURIComponent(cancelled)}/release`, { method: "POST" })
+        .catch(() => undefined)
+        .then(() => setState({ kind: "released" }));
+      return;
+    }
+    let tries = 0;
+    const settle = async (): Promise<void> => {
+      try {
+        const appt = await api<CustomerAppointment>(`/public/deposits/sessions/${encodeURIComponent(session!)}/settle`, { method: "POST" });
+        if (appt.status === "PENDING" && tries++ < 5) {
+          setTimeout(() => void settle(), 2000);
+          return;
+        }
+        setState({ kind: "settled", appt });
+      } catch {
+        setState({ kind: "none" });
+      }
+    };
+    void settle();
+  }, [session, cancelled, slug]);
+
+  return state;
+}
+
+/** The built-in rule, then the business's own words: what the client agrees to before paying. */
+function DepositTerms({ salon, amount }: { salon: PublicSalon; amount: string }) {
+  const t = useTranslations("booking.deposit");
+  return (
+    <div data-component="DepositTerms" className="grid gap-2 rounded-lg bg-lavender p-5 text-sm">
+      <p className="font-medium">{t("title", { amount })}</p>
+      <p className="text-body">{salon.cancelWindowHours > 0 ? t("rule", { hours: salon.cancelWindowHours }) : t("ruleNoWindow")}</p>
+      {salon.depositPolicy && <p className="text-body">{t("policy", { salon: salon.name, policy: salon.depositPolicy })}</p>}
+      <p className="text-muted-foreground">{t("stripe", { salon: salon.name })}</p>
+    </div>
+  );
+}
+
+/** Paid after the hold had already been released: nothing is booked and the money went straight back. */
+function DepositRefunded({ appt }: { appt: CustomerAppointment }) {
+  const f = useFormat();
+  const t = useTranslations("booking.deposit");
+  return (
+    <div data-component="DepositRefunded" className="grid max-w-2xl gap-4 rounded-lg bg-butter px-6 py-10 md:p-16">
+      <h2 className="text-4xl leading-[1.2]">{t("refundedTitle")}</h2>
+      <p className="text-lg text-body">{t("refundedBody", { amount: f.cents(appt.deposit?.cents ?? 0), service: appt.serviceName })}</p>
     </div>
   );
 }

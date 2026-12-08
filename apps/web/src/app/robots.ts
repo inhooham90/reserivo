@@ -28,6 +28,7 @@ const PRIVATE = [
   "confirm",
   "invite",
   "u", // unsubscribe links
+  "pay", // deposit payment links
   "reset-password",
   "verify-email",
 ];

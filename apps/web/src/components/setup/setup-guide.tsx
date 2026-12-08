@@ -73,7 +73,29 @@ export function SetupGuide() {
           </ol>
         </div>
       </div>
+
+      {me.roles.includes("MANAGER") && <OptionalDeposits />}
     </section>
+  );
+}
+
+/**
+ * Deposits are offered here as a footnote, never a step: most businesses never
+ * want them, and a step would make every one of them feel unfinished.
+ */
+function OptionalDeposits() {
+  const { salon } = useSalon();
+  const t = useTranslations("setup.optionalDeposits");
+  return (
+    <p data-component="OptionalDeposits" className="max-w-[72ch] text-sm text-body">
+      {t.rich("body", {
+        link: (chunks) => (
+          <Link href={`/s/${salon.id}/settings/payments`} className="font-medium underline underline-offset-2">
+            {chunks}
+          </Link>
+        ),
+      })}
+    </p>
   );
 }
 
@@ -228,7 +250,7 @@ function StepRow({ step, done, index, current }: { step: SetupStep; done: boolea
 }
 
 function AllDone({ onClose, pending }: { onClose: () => void; pending: boolean }) {
-  const { salon } = useSalon();
+  const { salon, me } = useSalon();
   const t = useTranslations("setup");
   return (
     <section
@@ -243,6 +265,7 @@ function AllDone({ onClose, pending }: { onClose: () => void; pending: boolean }
           {t("doneTitle")}
         </h2>
         <p className="max-w-[56ch] text-body">{t("doneBody", { business: salon.name })}</p>
+        {me?.roles.includes("MANAGER") && <OptionalDeposits />}
         <Button className={cn(pillButtonSm, "justify-self-start")} onClick={onClose} disabled={pending}>
           {t("close")}
         </Button>

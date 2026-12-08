@@ -172,7 +172,9 @@
       "nothing": "Nothing chosen yet.",
       "timezone": "Times shown in {tz}.",
       "cancellation": "{hours, plural, one {Free cancellation online up to # hour before your appointment.} other {Free cancellation online up to # hours before your appointment.}}",
-      "payAtSalon": "Pay in person."
+      "payAtSalon": "Pay in person.",
+      "depositNow": "Deposit due now",
+      "payRestAtSalon": "Pay the rest in person."
     },
     "serviceWith": "{service} <muted>with {designer}</muted>",
     "back": {
@@ -221,7 +223,8 @@
       "seeAppointments": "See my appointments",
       "createAccount": "<link>Create an account</link> with the same email, then confirm it, to manage or cancel this booking online.",
       "toChange": "To change your time, contact {salon}:",
-      "confirmToSee": "It appears under My appointments once you confirm {email}. Check your inbox for the link."
+      "confirmToSee": "It appears under My appointments once you confirm {email}. Check your inbox for the link.",
+      "depositPaid": "{deposit} deposit paid · {rest} to pay in person."
     },
     "invite": {
       "checking": "Checking your invitation…",
@@ -233,6 +236,19 @@
       "summary": "{service} with {designer} at {salon}",
       "body": "We sent a link to <b>{email}</b>. Confirm by {time} to keep this time. After that it’s released for someone else.",
       "spam": "Can’t find it? Check your spam or junk folder."
+    },
+    "deposit": {
+      "menu": "{amount} deposit",
+      "submit": "Pay {amount} deposit and book",
+      "checking": "Checking your payment…",
+      "cancelled": "Payment cancelled, so nothing was booked. Choose a time again whenever you’re ready.",
+      "title": "A {amount} deposit is due now",
+      "rule": "{hours, plural, one {Cancel at least # hour before and you get it back in full.} other {Cancel at least # hours before and you get it back in full.}} If you cancel later or don’t come, the business may keep it.",
+      "ruleNoWindow": "Cancel before your appointment and you get it back in full. If you don’t come, the business may keep it.",
+      "policy": "{salon}’s terms: {policy}",
+      "stripe": "Paid to {salon} through Stripe. Your card number never reaches us.",
+      "refundedTitle": "Your payment was refunded",
+      "refundedBody": "Your time for {service} was no longer held when the payment went through, so your {amount} deposit has been refunded in full. Please choose another time."
     }
   },
   "rating": {
@@ -384,7 +400,8 @@
       "sourceOnline": "booked online",
       "sourceStaff": "booked by staff",
       "emptyPast": "Nothing was booked on this day.",
-      "emptyFuture": "Click an empty time to book the first appointment."
+      "emptyFuture": "Click an empty time to book the first appointment.",
+      "depositPaid": "· deposit paid"
     },
     "conflict": {
       "past": "{time} has already passed. Pick a time from now on.",
@@ -449,7 +466,30 @@
       "save": "Save",
       "tipInvalid": "Enter a dollar amount, or clear the field to record nothing.",
       "tipPct": "{pct}% of the service price.",
-      "tipNotRecorded": "Not recorded."
+      "tipNotRecorded": "Not recorded.",
+      "deposit": {
+        "kept": "{amount} deposit kept",
+        "paid": "{amount} deposit paid {date}",
+        "refunded": "{amount} deposit refunded",
+        "requested": "{amount} deposit requested, not paid yet",
+        "awaiting": "{amount} deposit, waiting for online payment",
+        "refundConfirm": "Refund {amount} to {client}?",
+        "yesRefund": "Yes, refund",
+        "notNow": "Not now",
+        "refund": "Refund deposit",
+        "amountLabel": "Deposit amount ($)",
+        "amountPlaceholder": "Service’s",
+        "sending": "Sending…",
+        "send": "Send request",
+        "requestHint": "Leave it empty to use the service’s deposit. The client gets an email with your terms and a link to pay. The booking stays either way.",
+        "resend": "Send again",
+        "request": "Ask for a deposit",
+        "toCollect": "{deposit} deposit already paid. Collect {rest}.",
+        "keepLate": "Keep the {amount} deposit: the client cancelled late",
+        "refundOnCancel": "Cancelling refunds the {amount} deposit. From {time} you can choose to keep it.",
+        "cancelKeepConfirm": "Cancel and keep the {amount} deposit?",
+        "cancelRefundConfirm": "Cancel and refund the {amount} deposit?"
+      }
     },
     "form": {
       "title": "New appointment",
@@ -563,6 +603,9 @@
         "copied": "Copied",
         "open": "Open page"
       }
+    },
+    "optionalDeposits": {
+      "body": "Optional, any time: want clients to pay a deposit when they book? <link>Set up deposits</link>."
     }
   },
   "settings": {
@@ -607,6 +650,10 @@
       "billing": {
         "label": "Billing",
         "hint": "Your subscription, card and invoices"
+      },
+      "payments": {
+        "label": "Payments",
+        "hint": "Deposits, optional"
       }
     },
     "salon": {
@@ -703,7 +750,17 @@
       "saveChanges": "Save changes",
       "saving": "Saving…",
       "setUp": "Set up your services",
-      "added": "{count, plural, one {Added # service.} other {Added # services.}} Use Edit to add a description or buffer time."
+      "added": "{count, plural, one {Added # service.} other {Added # services.}} Use Edit to add a description or buffer time.",
+      "depositChip": "{amount} deposit",
+      "depositLabel": "Deposit",
+      "depositHint": "Charged when a client books online, while deposits are on under Payments.",
+      "depositTypes": {
+        "NONE": "No deposit",
+        "FIXED": "Fixed amount",
+        "PERCENT": "Percent of price"
+      },
+      "depositAmountFixed": "Amount ($)",
+      "depositAmountPercent": "Percent (%)"
     },
     "serviceSetup": {
       "step": "Step {n} of {total}",
@@ -1059,6 +1116,48 @@
       "copied": "Copied",
       "revoke": "Turn off",
       "revokeConfirm": "Turn off this link? It stops working right away. Bookings already made through it stay."
+    },
+    "payments": {
+      "managersOnly": "Only managers can change payments.",
+      "loading": "Loading…",
+      "loadFailed": "Couldn’t load your payment settings.",
+      "retry": "Try again",
+      "optionalTitle": "Optional. Set this up whenever you like.",
+      "optionalBody": "A deposit is part of the price a client pays when they book, so a no-show doesn’t cost you the whole appointment. If you don’t want deposits, there’s nothing to do here, and you can come back any time.",
+      "notConfigured": "Deposits aren’t available yet. We’re finishing the payment setup on our side.",
+      "stripeTitle": "Stripe account",
+      "stripeHint": "Deposits are paid straight into your own Stripe account.",
+      "connect": {
+        "none": {
+          "label": "Not connected",
+          "body": "Connect a new or existing Stripe account. Stripe asks for your business and bank details, which takes about ten minutes."
+        },
+        "pending": {
+          "label": "Waiting on Stripe",
+          "body": "Stripe needs a few more details before you can take payments."
+        },
+        "ready": {
+          "label": "Connected",
+          "body": "Your Stripe account can take payments."
+        }
+      },
+      "opening": "Opening Stripe…",
+      "connectButton": "Connect Stripe",
+      "resumeButton": "Continue on Stripe",
+      "checkAgain": "Check again",
+      "depositsTitle": "Deposits",
+      "enabledLabel": "Take deposits",
+      "enabledHint": "While this is off, no booking asks for a deposit, whatever your services say.",
+      "perServiceLabel": "Amount per service",
+      "perServiceHint": "Set a fixed amount or a percentage on each service under <link>Services</link>. A service without one asks for no deposit.",
+      "termsTitle": "Deposit terms",
+      "termsHint": "Clients see these before they pay, and in the email that asks them for a deposit.",
+      "ruleLabel": "The rule for every deposit",
+      "rule": "{hours, plural, =0 {A client who cancels before the appointment gets the deposit back. A no-show loses it.} one {A client who cancels at least # hour before gets the deposit back. A later cancellation or a no-show loses it.} other {A client who cancels at least # hours before gets the deposit back. A later cancellation or a no-show loses it.}} When you cancel, it is refunded, unless the client cancelled late and you choose to keep it.",
+      "policyLabel": "Your own terms (optional)",
+      "policyPlaceholder": "For example: colour deposits can’t be refunded once the colour is mixed.",
+      "policyHint": "Shown to clients beside the rule above.",
+      "savePolicy": "Save terms"
     }
   },
   "admin": {
@@ -1503,5 +1602,26 @@
     },
     "stop": "Stop",
     "stopped": "Stopped."
+  },
+  "payDeposit": {
+    "metaTitle": "Pay your deposit · {product}",
+    "loading": "Loading…",
+    "invalidTitle": "This link doesn’t work",
+    "failed": "Something went wrong. Please try again in a moment.",
+    "paidTitle": "Deposit paid",
+    "refundedTitle": "Deposit refunded",
+    "paidBody": "Your {amount} deposit for {service} at {salon} is paid. {rest} is left to pay at your appointment.",
+    "refundedBody": "Your {amount} deposit to {salon} has been refunded.",
+    "title": "{salon} asks for a deposit",
+    "summary": "{service} with {designer}",
+    "price": "Price",
+    "depositNow": "Deposit due now",
+    "rule": "{hours, plural, one {Cancel at least # hour before and you get it back in full.} other {Cancel at least # hours before and you get it back in full.}} If you cancel later or don’t come, {salon} may keep it.",
+    "ruleNoWindow": "Cancel before your appointment and you get it back in full. If you don’t come, {salon} may keep it.",
+    "policy": "{salon}’s terms: {policy}",
+    "stripe": "Paid to {salon} through Stripe. Your card number never reaches us.",
+    "pay": "Pay {amount}",
+    "opening": "Opening secure payment…",
+    "closed": "This booking can’t take a deposit any more. Contact {salon} with any questions."
   }
 }

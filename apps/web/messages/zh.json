@@ -172,7 +172,9 @@
       "nothing": "尚未选择。",
       "timezone": "时间以{tz}显示。",
       "cancellation": "{hours, plural, other {最晚可在预约开始前 # 小时在线免费取消。}}",
-      "payAtSalon": "到店付款。"
+      "payAtSalon": "到店付款。",
+      "depositNow": "现在需付定金",
+      "payRestAtSalon": "余款到店支付。"
     },
     "serviceWith": "{service} <muted>· {designer}</muted>",
     "back": {
@@ -221,7 +223,8 @@
       "seeAppointments": "查看我的预约",
       "createAccount": "用同一邮箱<link>创建账号</link>并完成邮箱确认后，即可在线管理或取消这笔预约。",
       "toChange": "如需更改时间，请联系 {salon}：",
-      "confirmToSee": "确认 {email} 后，这笔预约会显示在“我的预约”中。请查看收件箱中的链接。"
+      "confirmToSee": "确认 {email} 后，这笔预约会显示在“我的预约”中。请查看收件箱中的链接。",
+      "depositPaid": "已付定金 {deposit} · 到店支付 {rest}。"
     },
     "invite": {
       "checking": "正在核对您的邀请…",
@@ -233,6 +236,19 @@
       "summary": "{salon} · {designer} · {service}",
       "body": "我们已将链接发送至 <b>{email}</b>。请在 {time} 前确认以保留此时段，否则将释放给其他人。",
       "spam": "没找到？请检查垃圾邮件文件夹。"
+    },
+    "deposit": {
+      "menu": "定金 {amount}",
+      "submit": "支付 {amount} 定金并预约",
+      "checking": "正在确认付款…",
+      "cancelled": "付款已取消，因此未完成预约。准备好后请重新选择时间。",
+      "title": "现在需支付 {amount} 定金",
+      "rule": "在预约前至少 {hours} 小时取消可全额退还。更晚取消或未到店，商家可能保留定金。",
+      "ruleNoWindow": "在预约开始前取消可全额退还。未到店的话，商家可能保留定金。",
+      "policy": "{salon} 的条款：{policy}",
+      "stripe": "通过 Stripe 支付给 {salon}。我们不会接触到您的卡号。",
+      "refundedTitle": "您的付款已退还",
+      "refundedBody": "付款完成时，{service} 的时间已不再为您保留，因此您的 {amount} 定金已全额退还。请选择其他时间。"
     }
   },
   "rating": {
@@ -384,7 +400,8 @@
       "sourceOnline": "在线预约",
       "sourceStaff": "员工预约",
       "emptyPast": "这一天没有预约。",
-      "emptyFuture": "点击空闲时间，添加第一个预约。"
+      "emptyFuture": "点击空闲时间，添加第一个预约。",
+      "depositPaid": "· 已付定金"
     },
     "conflict": {
       "past": "{time} 已经过去。请选择现在之后的时间。",
@@ -449,7 +466,30 @@
       "save": "保存",
       "tipInvalid": "请输入美元金额，或清空表示不记录。",
       "tipPct": "服务价格的 {pct}%。",
-      "tipNotRecorded": "未记录。"
+      "tipNotRecorded": "未记录。",
+      "deposit": {
+        "kept": "已保留定金 {amount}",
+        "paid": "已付定金 {amount} {date}",
+        "refunded": "定金 {amount} 已退还",
+        "requested": "已请求定金 {amount}，尚未支付",
+        "awaiting": "定金 {amount}，等待在线支付",
+        "refundConfirm": "向 {client} 退还 {amount}？",
+        "yesRefund": "是，退还",
+        "notNow": "暂不",
+        "refund": "退还定金",
+        "amountLabel": "定金金额（$）",
+        "amountPlaceholder": "服务默认",
+        "sending": "发送中…",
+        "send": "发送请求",
+        "requestHint": "留空则使用该服务的定金。客户会收到一封包含您的条款和付款链接的邮件。无论是否付款，预约都会保留。",
+        "resend": "重新发送",
+        "request": "请求定金",
+        "toCollect": "已付定金 {deposit}。请收取 {rest}。",
+        "keepLate": "保留 {amount} 定金：客户取消过晚",
+        "refundOnCancel": "取消将退还 {amount} 定金。从 {time} 起您可以选择保留。",
+        "cancelKeepConfirm": "取消并保留 {amount} 定金？",
+        "cancelRefundConfirm": "取消并退还 {amount} 定金？"
+      }
     },
     "form": {
       "title": "新建预约",
@@ -563,6 +603,9 @@
         "copied": "已复制",
         "open": "打开页面"
       }
+    },
+    "optionalDeposits": {
+      "body": "可选，随时可设置：希望客户在预约时支付定金吗？<link>设置定金</link>。"
     }
   },
   "settings": {
@@ -607,6 +650,10 @@
       "billing": {
         "label": "账单",
         "hint": "订阅、银行卡和发票"
+      },
+      "payments": {
+        "label": "收款",
+        "hint": "定金（可选）"
       }
     },
     "salon": {
@@ -703,7 +750,17 @@
       "saveChanges": "保存更改",
       "saving": "正在保存…",
       "setUp": "设置你的服务",
-      "added": "{count, plural, other {已添加 # 项服务。}}可通过“编辑”添加说明或整理时间。"
+      "added": "{count, plural, other {已添加 # 项服务。}}可通过“编辑”添加说明或整理时间。",
+      "depositChip": "定金 {amount}",
+      "depositLabel": "定金",
+      "depositHint": "在“收款”中开启定金后，客户在线预约时收取。",
+      "depositTypes": {
+        "NONE": "无定金",
+        "FIXED": "固定金额",
+        "PERCENT": "价格百分比"
+      },
+      "depositAmountFixed": "金额（$）",
+      "depositAmountPercent": "百分比（%）"
     },
     "serviceSetup": {
       "step": "第 {n} 步，共 {total} 步",
@@ -1059,6 +1116,48 @@
       "copied": "已复制",
       "revoke": "关闭",
       "revokeConfirm": "关闭此链接？它将立即失效。已通过它完成的预约会保留。"
+    },
+    "payments": {
+      "managersOnly": "只有管理员可以更改收款设置。",
+      "loading": "加载中…",
+      "loadFailed": "无法加载收款设置。",
+      "retry": "重试",
+      "optionalTitle": "可选功能，随时都可以设置。",
+      "optionalBody": "定金是客户在预约时预先支付的一部分费用，这样即使客户爽约，您也不会损失整个预约。如果您不需要定金，这里无需任何操作，随时可以回来设置。",
+      "notConfigured": "定金功能暂不可用，我们正在完成平台的收款设置。",
+      "stripeTitle": "Stripe 账户",
+      "stripeHint": "定金直接付入您自己的 Stripe 账户。",
+      "connect": {
+        "none": {
+          "label": "未连接",
+          "body": "连接新的或现有的 Stripe 账户。Stripe 会询问您的商家和银行信息，大约需要十分钟。"
+        },
+        "pending": {
+          "label": "等待 Stripe",
+          "body": "Stripe 还需要一些信息，之后才能收款。"
+        },
+        "ready": {
+          "label": "已连接",
+          "body": "您的 Stripe 账户可以收款。"
+        }
+      },
+      "opening": "正在打开 Stripe…",
+      "connectButton": "连接 Stripe",
+      "resumeButton": "在 Stripe 继续",
+      "checkAgain": "再次检查",
+      "depositsTitle": "定金",
+      "enabledLabel": "收取定金",
+      "enabledHint": "关闭时，无论服务如何设置，任何预约都不会要求定金。",
+      "perServiceLabel": "按服务设置金额",
+      "perServiceHint": "在<link>服务</link>中为每项服务设置固定金额或百分比。未设置的服务不收取定金。",
+      "termsTitle": "定金条款",
+      "termsHint": "客户在付款前以及在定金请求邮件中会看到这些条款。",
+      "ruleLabel": "适用于所有定金的规则",
+      "rule": "{hours, plural, =0 {客户在预约开始前取消可退还定金；爽约则不予退还。} other {客户在预约前至少 # 小时取消可退还定金；更晚取消或爽约则不予退还。}}您取消预约时定金会退还；若客户取消过晚，您可以选择保留定金。",
+      "policyLabel": "您自己的条款（可选）",
+      "policyPlaceholder": "例如：染发定金在调配染膏后不予退还。",
+      "policyHint": "将与上述规则一起展示给客户。",
+      "savePolicy": "保存条款"
     }
   },
   "admin": {
@@ -1503,5 +1602,26 @@
     },
     "stop": "停止",
     "stopped": "已停止。"
+  },
+  "payDeposit": {
+    "metaTitle": "支付定金 · {product}",
+    "loading": "加载中…",
+    "invalidTitle": "此链接无效",
+    "failed": "出了点问题，请稍后再试。",
+    "paidTitle": "定金已支付",
+    "refundedTitle": "定金已退还",
+    "paidBody": "您在 {salon} 的 {service} 定金 {amount} 已支付。剩余 {rest} 在预约时支付。",
+    "refundedBody": "您支付给 {salon} 的 {amount} 定金已退还。",
+    "title": "{salon} 请求支付定金",
+    "summary": "{service}，服务人员：{designer}",
+    "price": "价格",
+    "depositNow": "现在需付定金",
+    "rule": "在预约前至少 {hours} 小时取消可全额退还。更晚取消或未到店，{salon} 可能保留定金。",
+    "ruleNoWindow": "在预约开始前取消可全额退还。未到店的话，{salon} 可能保留定金。",
+    "policy": "{salon} 的条款：{policy}",
+    "stripe": "通过 Stripe 支付给 {salon}。我们不会接触到您的卡号。",
+    "pay": "支付 {amount}",
+    "opening": "正在打开安全付款页面…",
+    "closed": "此预约已无法再支付定金。如有疑问，请联系 {salon}。"
   }
 }

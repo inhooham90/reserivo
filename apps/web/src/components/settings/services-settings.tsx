@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { canAllowDoubleBooking, createServiceSchema, DOUBLE_BOOKING_MIN_DURATION_MIN, type Service } from "@reserivo/shared";
+import { canAllowDoubleBooking, createServiceSchema, depositCentsFor, DEPOSIT_TYPES, DOUBLE_BOOKING_MIN_DURATION_MIN, type Service } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Plus } from "lucide-react";
 import Image from "next/image";
@@ -23,8 +23,10 @@ import { ghostPillSm, outlinePillSm, pillButtonSm, pillInputSm, pillSelectSm } f
 import { cn } from "cn";
 
 /** The form works in dollars; the API takes cents. */
-const formSchema = createServiceSchema.omit({ designerId: true, priceCents: true }).extend({
+const formSchema = createServiceSchema.omit({ designerId: true, priceCents: true, depositValue: true }).extend({
   priceDollars: z.number().min(0).max(10_000),
+  /** Dollars for a fixed deposit, a percentage for PERCENT. Empty (NaN) when off. */
+  depositAmount: z.preprocess((v) => (typeof v === "number" && Number.isNaN(v) ? undefined : v), z.number().min(0).max(10_000).optional()),
 });
 type FormInput = z.input<typeof formSchema>;
 type FormOutput = z.output<typeof formSchema>;
@@ -169,6 +171,9 @@ export default function ServicesSettings() {
                     {s.name}
                     {!s.active && <span className={chip}>{t("hidden")}</span>}
                     {s.allowsDoubleBooking && <span className={chip}>{t("doubleBooking")}</span>}
+                    {s.depositType !== "NONE" && (
+                      <span className={chip}>{t("depositChip", { amount: f.cents(depositCentsFor(s.priceCents, s.depositType, s.depositValue) ?? 0) })}</span>
+                    )}
                   </p>
                   <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
                     {f.cents(s.priceCents)} · {f.duration(s.durationMin)}
@@ -234,17 +239,27 @@ function ServiceForm({
       bufferMin: service.bufferMin,
       active: service.active,
       allowsDoubleBooking: service.allowsDoubleBooking,
+      depositType: service.depositType,
+      depositAmount:
+        service.depositType === "FIXED" && service.depositValue !== null
+          ? service.depositValue / 100
+          : service.depositType === "PERCENT" && service.depositValue !== null
+            ? service.depositValue
+            : undefined,
     },
   });
 
   const save = useMutation({
     mutationFn: (v: FormOutput) => {
-      const { priceDollars, ...rest } = v;
+      const { priceDollars, depositAmount, ...rest } = v;
+      const amount = depositAmount ?? null;
       const json = {
         ...rest,
         category: rest.category || null,
         description: rest.description || null,
         priceCents: Math.round(priceDollars * 100),
+        depositValue:
+          rest.depositType === "NONE" || amount === null ? null : rest.depositType === "FIXED" ? Math.round(amount * 100) : Math.round(amount),
       };
       return api<Service>(`/salons/${salonId}/services/${service.id}`, { method: "PATCH", json });
     },
@@ -256,6 +271,7 @@ function ServiceForm({
   // so the option follows whatever duration is currently typed in.
   const typedDuration = useWatch({ control: form.control, name: "durationMin" });
   const canShare = canAllowDoubleBooking(Number(typedDuration) || 0);
+  const depositType = useWatch({ control: form.control, name: "depositType" });
   const field = "grid gap-2";
 
   return (
@@ -313,6 +329,36 @@ function ServiceForm({
           </SettingsRow>
         )}
       </SettingsRows>
+      <fieldset data-component="ServiceDepositField" className="grid gap-3">
+        <legend className="text-sm font-medium">{t("depositLabel")}</legend>
+        <p className="-mt-1 text-sm text-muted-foreground">{t("depositHint")}</p>
+        <div className="grid grid-cols-2 gap-4">
+          <select aria-label={t("depositLabel")} className={pillSelectSm} {...form.register("depositType")}>
+            {DEPOSIT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t(`depositTypes.${type}`)}
+              </option>
+            ))}
+          </select>
+          {depositType !== "NONE" && (
+            <div className={field}>
+              <Label htmlFor="svc-deposit" className="sr-only">
+                {depositType === "FIXED" ? t("depositAmountFixed") : t("depositAmountPercent")}
+              </Label>
+              <Input
+                id="svc-deposit"
+                className={cn(pillInputSm, "tabular-nums")}
+                type="number"
+                step={depositType === "FIXED" ? "0.01" : "1"}
+                min={depositType === "FIXED" ? "0.5" : "1"}
+                max={depositType === "PERCENT" ? "100" : undefined}
+                placeholder={depositType === "FIXED" ? t("depositAmountFixed") : t("depositAmountPercent")}
+                {...form.register("depositAmount", { valueAsNumber: true })}
+              />
+            </div>
+          )}
+        </div>
+      </fieldset>
       <FieldError message={save.error instanceof ApiError ? save.error.message : undefined} />
       <div className="flex gap-2">
         <Button type="submit" className={pillButtonSm} disabled={save.isPending}>

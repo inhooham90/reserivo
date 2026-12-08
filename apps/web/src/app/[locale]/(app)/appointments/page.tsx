@@ -208,11 +208,24 @@ function Reservation({
           <dl className="grid content-start gap-2 text-sm">
             <Detail label="Service">{a.serviceName}</Detail>
             <Detail label="With">{a.designerName}</Detail>
-            <Detail label="Price">{f.cents(a.priceCents)} · pay at the business</Detail>
+            <Detail label="Price">
+              {a.deposit?.status === "PAID"
+                ? `${f.cents(a.priceCents)} · ${f.cents(Math.max(0, a.priceCents - a.deposit.cents))} left to pay at the business`
+                : `${f.cents(a.priceCents)} · pay at the business`}
+            </Detail>
+            {a.deposit && (
+              <Detail label="Deposit">
+                {a.deposit.status === "PAID"
+                  ? `${f.cents(a.deposit.cents)} paid`
+                  : a.deposit.status === "REFUNDED"
+                    ? `${f.cents(a.deposit.cents)} refunded`
+                    : `${f.cents(a.deposit.cents)} not paid yet`}
+              </Detail>
+            )}
             {!past && (
               <Detail label="Cancelling">
                 {a.cancellableUntil
-                  ? `Free online until ${f.inTz(a.cancellableUntil, a.salon.timezone)}`
+                  ? `Free online until ${f.inTz(a.cancellableUntil, a.salon.timezone)}${a.deposit?.status === "PAID" ? ", and your deposit is refunded" : ""}`
                   : "Too close to the time to cancel online. Contact the business."}
               </Detail>
             )}

@@ -172,7 +172,9 @@
       "nothing": "Todavía no has elegido nada.",
       "timezone": "Horarios en {tz}.",
       "cancellation": "{hours, plural, one {Cancelación gratuita en línea hasta # hora antes de tu cita.} other {Cancelación gratuita en línea hasta # horas antes de tu cita.}}",
-      "payAtSalon": "Pagas en persona."
+      "payAtSalon": "Pagas en persona.",
+      "depositNow": "Depósito a pagar ahora",
+      "payRestAtSalon": "El resto se paga en persona."
     },
     "serviceWith": "{service} <muted>con {designer}</muted>",
     "back": {
@@ -221,7 +223,8 @@
       "seeAppointments": "Ver mis citas",
       "createAccount": "<link>Crea una cuenta</link> con el mismo correo y confírmalo para gestionar o cancelar esta reserva en línea.",
       "toChange": "Para cambiar la hora, contacta con {salon}:",
-      "confirmToSee": "Aparecerá en Mis citas cuando confirmes {email}. Revisa tu bandeja de entrada para encontrar el enlace."
+      "confirmToSee": "Aparecerá en Mis citas cuando confirmes {email}. Revisa tu bandeja de entrada para encontrar el enlace.",
+      "depositPaid": "Depósito de {deposit} pagado · {rest} a pagar en persona."
     },
     "invite": {
       "checking": "Comprobando tu invitación…",
@@ -233,6 +236,19 @@
       "summary": "{service} con {designer} en {salon}",
       "body": "Enviamos un enlace a <b>{email}</b>. Confírmalo antes de las {time} para conservar este horario. Después, se libera para otra persona.",
       "spam": "¿No lo encuentras? Revisa la carpeta de spam o correo no deseado."
+    },
+    "deposit": {
+      "menu": "Depósito de {amount}",
+      "submit": "Pagar depósito de {amount} y reservar",
+      "checking": "Comprobando tu pago…",
+      "cancelled": "Pago cancelado, así que no se reservó nada. Elige una hora de nuevo cuando quieras.",
+      "title": "Hay que pagar ahora un depósito de {amount}",
+      "rule": "{hours, plural, one {Cancela al menos # hora antes y lo recuperas entero.} other {Cancela al menos # horas antes y lo recuperas entero.}} Si cancelas más tarde o no vienes, el negocio puede quedárselo.",
+      "ruleNoWindow": "Cancela antes de tu cita y lo recuperas entero. Si no vienes, el negocio puede quedárselo.",
+      "policy": "Condiciones de {salon}: {policy}",
+      "stripe": "Se paga a {salon} a través de Stripe. Tu número de tarjeta nunca nos llega.",
+      "refundedTitle": "Te hemos reembolsado el pago",
+      "refundedBody": "Tu hora para {service} ya no estaba reservada cuando se completó el pago, así que tu depósito de {amount} se ha reembolsado entero. Elige otra hora, por favor."
     }
   },
   "rating": {
@@ -384,7 +400,8 @@
       "sourceOnline": "reservada en línea",
       "sourceStaff": "reservada por el personal",
       "emptyPast": "No hubo citas este día.",
-      "emptyFuture": "Haz clic en un hueco libre para reservar la primera cita."
+      "emptyFuture": "Haz clic en un hueco libre para reservar la primera cita.",
+      "depositPaid": "· depósito pagado"
     },
     "conflict": {
       "past": "{time} ya ha pasado. Elige una hora a partir de ahora.",
@@ -449,7 +466,30 @@
       "save": "Guardar",
       "tipInvalid": "Introduce un importe en dólares, o deja el campo vacío para no registrar nada.",
       "tipPct": "{pct}% del precio del servicio.",
-      "tipNotRecorded": "Sin registrar."
+      "tipNotRecorded": "Sin registrar.",
+      "deposit": {
+        "kept": "Depósito de {amount} retenido",
+        "paid": "Depósito de {amount} pagado {date}",
+        "refunded": "Depósito de {amount} reembolsado",
+        "requested": "Depósito de {amount} solicitado, aún sin pagar",
+        "awaiting": "Depósito de {amount}, esperando el pago en línea",
+        "refundConfirm": "¿Reembolsar {amount} a {client}?",
+        "yesRefund": "Sí, reembolsar",
+        "notNow": "Ahora no",
+        "refund": "Reembolsar depósito",
+        "amountLabel": "Importe del depósito ($)",
+        "amountPlaceholder": "El del servicio",
+        "sending": "Enviando…",
+        "send": "Enviar solicitud",
+        "requestHint": "Déjalo vacío para usar el depósito del servicio. El cliente recibe un correo con tus condiciones y un enlace para pagar. La reserva se mantiene en cualquier caso.",
+        "resend": "Enviar de nuevo",
+        "request": "Pedir un depósito",
+        "toCollect": "Depósito de {deposit} ya pagado. Cobra {rest}.",
+        "keepLate": "Quedarse el depósito de {amount}: el cliente canceló tarde",
+        "refundOnCancel": "Cancelar reembolsa el depósito de {amount}. Desde las {time} puedes elegir quedártelo.",
+        "cancelKeepConfirm": "¿Cancelar y quedarse el depósito de {amount}?",
+        "cancelRefundConfirm": "¿Cancelar y reembolsar el depósito de {amount}?"
+      }
     },
     "form": {
       "title": "Nueva cita",
@@ -563,6 +603,9 @@
         "copied": "Copiado",
         "open": "Abrir página"
       }
+    },
+    "optionalDeposits": {
+      "body": "Opcional, cuando quieras: ¿quieres que tus clientes paguen un depósito al reservar? <link>Configura los depósitos</link>."
     }
   },
   "settings": {
@@ -607,6 +650,10 @@
       "billing": {
         "label": "Facturación",
         "hint": "Tu suscripción, tarjeta y facturas"
+      },
+      "payments": {
+        "label": "Pagos",
+        "hint": "Depósitos, opcional"
       }
     },
     "salon": {
@@ -703,7 +750,17 @@
       "saveChanges": "Guardar cambios",
       "saving": "Guardando…",
       "setUp": "Configura tus servicios",
-      "added": "{count, plural, one {Se añadió # servicio.} other {Se añadieron # servicios.}} Usa Editar para añadir una descripción o margen."
+      "added": "{count, plural, one {Se añadió # servicio.} other {Se añadieron # servicios.}} Usa Editar para añadir una descripción o margen.",
+      "depositChip": "Depósito de {amount}",
+      "depositLabel": "Depósito",
+      "depositHint": "Se cobra cuando un cliente reserva en línea, si los depósitos están activados en Pagos.",
+      "depositTypes": {
+        "NONE": "Sin depósito",
+        "FIXED": "Importe fijo",
+        "PERCENT": "Porcentaje del precio"
+      },
+      "depositAmountFixed": "Importe ($)",
+      "depositAmountPercent": "Porcentaje (%)"
     },
     "serviceSetup": {
       "step": "Paso {n} de {total}",
@@ -1059,6 +1116,48 @@
       "copied": "Copiado",
       "revoke": "Desactivar",
       "revokeConfirm": "¿Desactivar este enlace? Deja de funcionar de inmediato. Las reservas ya hechas con él se mantienen."
+    },
+    "payments": {
+      "managersOnly": "Solo los administradores pueden cambiar los pagos.",
+      "loading": "Cargando…",
+      "loadFailed": "No se pudo cargar la configuración de pagos.",
+      "retry": "Reintentar",
+      "optionalTitle": "Opcional. Configúralo cuando quieras.",
+      "optionalBody": "Un depósito es una parte del precio que el cliente paga al reservar, para que una ausencia no te cueste la cita entera. Si no quieres depósitos, no tienes que hacer nada aquí, y puedes volver en cualquier momento.",
+      "notConfigured": "Los depósitos aún no están disponibles. Estamos terminando la configuración de pagos de nuestro lado.",
+      "stripeTitle": "Cuenta de Stripe",
+      "stripeHint": "Los depósitos se pagan directamente en tu propia cuenta de Stripe.",
+      "connect": {
+        "none": {
+          "label": "Sin conectar",
+          "body": "Conecta una cuenta de Stripe nueva o existente. Stripe te pide los datos de tu negocio y de tu banco, y tarda unos diez minutos."
+        },
+        "pending": {
+          "label": "Esperando a Stripe",
+          "body": "Stripe necesita algunos datos más antes de que puedas cobrar."
+        },
+        "ready": {
+          "label": "Conectada",
+          "body": "Tu cuenta de Stripe puede recibir pagos."
+        }
+      },
+      "opening": "Abriendo Stripe…",
+      "connectButton": "Conectar Stripe",
+      "resumeButton": "Continuar en Stripe",
+      "checkAgain": "Comprobar de nuevo",
+      "depositsTitle": "Depósitos",
+      "enabledLabel": "Cobrar depósitos",
+      "enabledHint": "Mientras esté desactivado, ninguna reserva pide depósito, digan lo que digan tus servicios.",
+      "perServiceLabel": "Importe por servicio",
+      "perServiceHint": "Fija un importe o un porcentaje en cada servicio en <link>Servicios</link>. Un servicio sin él no pide depósito.",
+      "termsTitle": "Condiciones del depósito",
+      "termsHint": "Los clientes las ven antes de pagar y en el correo que les pide el depósito.",
+      "ruleLabel": "La regla de todo depósito",
+      "rule": "{hours, plural, =0 {Quien cancela antes de la cita recupera el depósito. Quien no se presenta lo pierde.} one {Quien cancela al menos # hora antes recupera el depósito. Una cancelación posterior o una ausencia lo pierde.} other {Quien cancela al menos # horas antes recupera el depósito. Una cancelación posterior o una ausencia lo pierde.}} Si cancelas tú, se reembolsa, salvo que el cliente haya cancelado tarde y elijas quedártelo.",
+      "policyLabel": "Tus propias condiciones (opcional)",
+      "policyPlaceholder": "Por ejemplo: los depósitos de color no se reembolsan una vez preparado el tinte.",
+      "policyHint": "Se muestran a los clientes junto a la regla de arriba.",
+      "savePolicy": "Guardar condiciones"
     }
   },
   "admin": {
@@ -1503,5 +1602,26 @@
     },
     "stop": "Detener",
     "stopped": "Detenido."
+  },
+  "payDeposit": {
+    "metaTitle": "Paga tu depósito · {product}",
+    "loading": "Cargando…",
+    "invalidTitle": "Este enlace no funciona",
+    "failed": "Algo salió mal. Inténtalo de nuevo en un momento.",
+    "paidTitle": "Depósito pagado",
+    "refundedTitle": "Depósito reembolsado",
+    "paidBody": "Tu depósito de {amount} para {service} en {salon} está pagado. Te quedan {rest} por pagar en tu cita.",
+    "refundedBody": "Tu depósito de {amount} a {salon} se ha reembolsado.",
+    "title": "{salon} te pide un depósito",
+    "summary": "{service} con {designer}",
+    "price": "Precio",
+    "depositNow": "Depósito a pagar ahora",
+    "rule": "{hours, plural, one {Cancela al menos # hora antes y lo recuperas entero.} other {Cancela al menos # horas antes y lo recuperas entero.}} Si cancelas más tarde o no vienes, {salon} puede quedárselo.",
+    "ruleNoWindow": "Cancela antes de tu cita y lo recuperas entero. Si no vienes, {salon} puede quedárselo.",
+    "policy": "Condiciones de {salon}: {policy}",
+    "stripe": "Se paga a {salon} a través de Stripe. Tu número de tarjeta nunca nos llega.",
+    "pay": "Pagar {amount}",
+    "opening": "Abriendo el pago seguro…",
+    "closed": "Esta reserva ya no admite un depósito. Escribe a {salon} si tienes dudas."
   }
 }

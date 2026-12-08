@@ -17,7 +17,7 @@ import {
   type StaffAppointment,
 } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, Info, MousePointerClick, Plus, TriangleAlert } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -619,14 +619,14 @@ export default function CalendarPage() {
                               )}
                               <button
                                 type="button"
-                                aria-label={t("grid.block", {
+                                aria-label={`${t("grid.block", {
                                   status: f.status(a.status),
                                   client: a.customer.name,
                                   service: a.serviceName,
                                   start: f.minutes(start),
                                   end: f.minutes(start + a.durationMin),
                                   source: a.source === "ONLINE" ? t("grid.sourceOnline") : t("grid.sourceStaff"),
-                                })}
+                                })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}`}
                                 onClick={(e) => {
                                   e.stopPropagation(); // don't also place a draft under the block
                                   select(a);
@@ -642,6 +642,7 @@ export default function CalendarPage() {
                                 <span className="flex min-w-0 items-baseline gap-1.5">
                                   <span className="text-xs whitespace-nowrap text-body tabular-nums">{f.minutes(start)}</span>
                                   <span className="who truncate text-sm leading-tight font-medium">{a.customer.name}</span>
+                                  {a.deposit?.status === "PAID" && <CircleDollarSign aria-hidden className="size-3 shrink-0 self-center" />}
                                 </span>
                                 {!short && <span className="what truncate text-xs leading-tight text-body">{a.serviceName}</span>}
                               </button>
@@ -884,8 +885,10 @@ function AppointmentPanel({
 }) {
   const f = useFormat();
   const t = useTranslations("schedule.panel");
-  const { salon, members } = useSalon();
+  const { salon, members, isManager } = useSalon();
   const [reason, setReason] = useState("");
+  /** Late cancellation only: keep a paid deposit instead of refunding it. */
+  const [keepDeposit, setKeepDeposit] = useState(false);
   const [confirmNoShow, setConfirmNoShow] = useState(false);
   const [confirmComplete, setConfirmComplete] = useState(false);
   /** Chosen in the confirm step; null means nobody recorded how they paid. */
@@ -979,6 +982,7 @@ function AppointmentPanel({
         )}
         {appt.cancelReason && <p className="text-muted-foreground">{t("cancelledReason", { reason: appt.cancelReason })}</p>}
         <p className="text-xs text-muted-foreground">{appt.source === "ONLINE" ? t("bookedOnline") : t("bookedStaff")}</p>
+        <DepositSection appt={appt} now={now} canEdit={canEdit} isManager={isManager} onChanged={onChanged} />
 
         {canEdit && (
           <>
@@ -1090,6 +1094,11 @@ function AppointmentPanel({
                   {confirmComplete && (
                     <div className="grid gap-3 rounded-lg bg-lavender p-3">
                       <p className="text-xs">{t("confirmComplete", { client: appt.customer.name, service: appt.serviceName })}</p>
+                      {appt.deposit?.status === "PAID" && (
+                        <p className="text-xs font-medium">
+                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, appt.priceCents - appt.deposit.cents)) })}
+                        </p>
+                      )}
                       <div className="grid gap-1.5">
                         <p className="text-xs text-muted-foreground">{t("howPaid")}</p>
                         <div className="flex flex-wrap gap-1.5">
@@ -1170,6 +1179,18 @@ function AppointmentPanel({
                       </div>
                     </div>
                   )}
+                  {appt.deposit?.status === "PAID" && (
+                    now >= new Date(appt.cancelWindowStartsAt) ? (
+                      <label className="flex items-start gap-2 text-xs">
+                        <input type="checkbox" className="mt-0.5" checked={keepDeposit} onChange={(e) => setKeepDeposit(e.target.checked)} />
+                        <span>{t("deposit.keepLate", { amount: f.cents(appt.deposit.cents) })}</span>
+                      </label>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {t("deposit.refundOnCancel", { amount: f.cents(appt.deposit.cents), time: f.inTz(appt.cancelWindowStartsAt, salon.timezone) })}
+                      </p>
+                    )
+                  )}
                   <div className="flex gap-2">
                     <Input placeholder={t("cancelReason")} value={reason} onChange={(e) => setReason(e.target.value)} />
                     <Button
@@ -1177,7 +1198,15 @@ function AppointmentPanel({
                       variant="destructive"
                       disabled={update.isPending}
                       onClick={() => {
-                        if (confirm(t("cancelConfirm"))) update.mutate({ status: "CANCELLED", cancelReason: reason || undefined });
+                        const paid = appt.deposit?.status === "PAID" ? appt.deposit : null;
+                        const question = !paid
+                          ? t("cancelConfirm")
+                          : keepDeposit
+                            ? t("deposit.cancelKeepConfirm", { amount: f.cents(paid.cents) })
+                            : t("deposit.cancelRefundConfirm", { amount: f.cents(paid.cents) });
+                        if (confirm(question)) {
+                          update.mutate({ status: "CANCELLED", cancelReason: reason || undefined, ...(paid && keepDeposit ? { keepDeposit: true } : {}) });
+                        }
                       }}
                     >
                       {t("cancel")}
@@ -1270,5 +1299,126 @@ function DateLabel({ date }: { date: string }) {
         </span>
       ))}
     </span>
+  );
+}
+
+/**
+ * The deposit on an appointment, for every staff member (it is not contact
+ * data). Whoever can edit the appointment may email a request for one on an
+ * upcoming booking; only a manager may refund, in two presses, because it is
+ * the business's money. A deposit on a cancelled or no-show booking that was
+ * not refunded reads as kept.
+ */
+function DepositSection({
+  appt,
+  now,
+  canEdit,
+  isManager,
+  onChanged,
+}: {
+  appt: StaffAppointment;
+  now: Date;
+  canEdit: boolean;
+  isManager: boolean;
+  onChanged: (a: StaffAppointment) => void;
+}) {
+  const f = useFormat();
+  const t = useTranslations("schedule.panel.deposit");
+  const { salon } = useSalon();
+  const [amount, setAmount] = useState("");
+  const [armed, setArmed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const dep = appt.deposit;
+  const open = appt.status === "CONFIRMED" || appt.status === "PENDING";
+  const upcoming = new Date(appt.startAt) > now;
+
+  const request = useMutation({
+    mutationFn: () => {
+      const cents = amount.trim() ? Math.round(Number(amount) * 100) : undefined;
+      return api<StaffAppointment>(`/salons/${salon.id}/appointments/${appt.id}/deposit/request`, {
+        method: "POST",
+        json: cents === undefined ? {} : { amountCents: cents },
+      });
+    },
+    onSuccess: (a) => {
+      setAsking(false);
+      setAmount("");
+      onChanged(a);
+    },
+  });
+  const refund = useMutation({
+    mutationFn: () => api<StaffAppointment>(`/salons/${salon.id}/appointments/${appt.id}/deposit/refund`, { method: "POST" }),
+    onSuccess: (a) => {
+      setArmed(false);
+      onChanged(a);
+    },
+  });
+
+  const kept = dep?.status === "PAID" && (appt.status === "CANCELLED" || appt.status === "NO_SHOW");
+  const status = !dep
+    ? null
+    : kept
+      ? t("kept", { amount: f.cents(dep.cents) })
+      : dep.status === "PAID"
+        ? t("paid", { amount: f.cents(dep.cents), date: dep.paidAt ? f.inTz(dep.paidAt, salon.timezone, "monthDay") : "" })
+        : dep.status === "REFUNDED"
+          ? t("refunded", { amount: f.cents(dep.cents) })
+          : dep.status === "REQUESTED"
+            ? t("requested", { amount: f.cents(dep.cents) })
+            : t("awaiting", { amount: f.cents(dep.cents) });
+  const canRequest = canEdit && open && upcoming && (!dep || dep.status === "REQUESTED" || dep.status === "REFUNDED");
+  const canRefund = isManager && dep?.status === "PAID";
+  if (!status && !canRequest) return null;
+
+  return (
+    <div data-component="DepositSection" className="grid gap-2 rounded-lg bg-muted p-3">
+      {status && <p className="text-xs font-medium">{status}</p>}
+      {canRefund &&
+        (armed ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs">{t("refundConfirm", { amount: f.cents(dep!.cents), client: appt.customer.name })}</span>
+            <Button size="xs" variant="destructive" disabled={refund.isPending} onClick={() => refund.mutate()}>
+              {t("yesRefund")}
+            </Button>
+            <Button size="xs" variant="ghost" onClick={() => setArmed(false)}>
+              {t("notNow")}
+            </Button>
+          </div>
+        ) : (
+          <Button size="xs" variant="outline" className="justify-self-start" onClick={() => setArmed(true)}>
+            {t("refund")}
+          </Button>
+        ))}
+      {canRequest &&
+        (asking ? (
+          <div className="grid gap-1.5">
+            <Label htmlFor="deposit-amount" className="text-xs font-normal text-muted-foreground">
+              {t("amountLabel")}
+            </Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="deposit-amount"
+                className="h-8 w-28"
+                inputMode="decimal"
+                placeholder={t("amountPlaceholder")}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <Button size="xs" disabled={request.isPending || (amount.trim() !== "" && !(Number(amount) > 0))} onClick={() => request.mutate()}>
+                {request.isPending ? t("sending") : t("send")}
+              </Button>
+              <Button size="xs" variant="ghost" onClick={() => setAsking(false)}>
+                {t("notNow")}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("requestHint")}</p>
+          </div>
+        ) : (
+          <Button size="xs" variant="outline" className="justify-self-start" onClick={() => setAsking(true)}>
+            {dep?.status === "REQUESTED" ? t("resend") : t("request")}
+          </Button>
+        ))}
+      <FieldError message={(request.error ?? refund.error) instanceof ApiError ? (request.error ?? refund.error)!.message : undefined} />
+    </div>
   );
 }

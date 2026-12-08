@@ -172,7 +172,9 @@
       "nothing": "아직 선택한 항목이 없습니다.",
       "timezone": "시간은 {tz} 기준입니다.",
       "cancellation": "{hours, plural, other {예약 #시간 전까지 온라인으로 무료 취소할 수 있습니다.}}",
-      "payAtSalon": "결제는 현장에서 합니다."
+      "payAtSalon": "결제는 현장에서 합니다.",
+      "depositNow": "지금 결제할 예약금",
+      "payRestAtSalon": "나머지는 방문 시 결제하세요."
     },
     "serviceWith": "{service} <muted>· {designer}</muted>",
     "back": {
@@ -221,7 +223,8 @@
       "seeAppointments": "내 예약 보기",
       "createAccount": "같은 이메일로 <link>계정을 만들고</link> 이메일을 인증하면 이 예약을 온라인으로 관리하거나 취소할 수 있습니다.",
       "toChange": "시간을 변경하려면 {salon}에 연락하세요:",
-      "confirmToSee": "{email} 주소를 인증하면 내 예약에 표시됩니다. 받은편지함에서 링크를 확인하세요."
+      "confirmToSee": "{email} 주소를 인증하면 내 예약에 표시됩니다. 받은편지함에서 링크를 확인하세요.",
+      "depositPaid": "예약금 {deposit} 결제 완료 · 방문 시 {rest} 결제"
     },
     "invite": {
       "checking": "초대를 확인하는 중…",
@@ -233,6 +236,19 @@
       "summary": "{salon} · {designer} · {service}",
       "body": "<b>{email}</b>(으)로 링크를 보냈습니다. {time}까지 확인하셔야 이 시간이 유지됩니다. 그 이후에는 다른 분께 열립니다.",
       "spam": "메일이 보이지 않나요? 스팸함을 확인해 주세요."
+    },
+    "deposit": {
+      "menu": "예약금 {amount}",
+      "submit": "예약금 {amount} 결제하고 예약하기",
+      "checking": "결제를 확인하는 중…",
+      "cancelled": "결제가 취소되어 예약되지 않았어요. 준비되면 시간을 다시 선택하세요.",
+      "title": "지금 예약금 {amount}을(를) 결제해야 해요",
+      "rule": "예약 {hours}시간 전까지 취소하면 전액 돌려받아요. 그보다 늦게 취소하거나 방문하지 않으면 비즈니스가 예약금을 보관할 수 있어요.",
+      "ruleNoWindow": "예약 시간 전에 취소하면 전액 돌려받아요. 방문하지 않으면 비즈니스가 예약금을 보관할 수 있어요.",
+      "policy": "{salon} 규정: {policy}",
+      "stripe": "Stripe를 통해 {salon}에 결제돼요. 카드 번호는 저희에게 전달되지 않아요.",
+      "refundedTitle": "결제가 환불되었어요",
+      "refundedBody": "결제가 완료되었을 때 {service} 예약 시간이 더 이상 확보되어 있지 않아, 예약금 {amount}이(가) 전액 환불되었어요. 다른 시간을 선택해 주세요."
     }
   },
   "rating": {
@@ -384,7 +400,8 @@
       "sourceOnline": "온라인 예약",
       "sourceStaff": "직원 예약",
       "emptyPast": "이날은 예약이 없었습니다.",
-      "emptyFuture": "빈 시간을 클릭해 첫 예약을 잡으세요."
+      "emptyFuture": "빈 시간을 클릭해 첫 예약을 잡으세요.",
+      "depositPaid": "· 예약금 결제됨"
     },
     "conflict": {
       "past": "{time}은(는) 이미 지났습니다. 지금 이후의 시간을 선택하세요.",
@@ -449,7 +466,30 @@
       "save": "저장",
       "tipInvalid": "달러 금액을 입력하거나, 기록하지 않으려면 비워 두세요.",
       "tipPct": "시술 가격의 {pct}%",
-      "tipNotRecorded": "기록되지 않음."
+      "tipNotRecorded": "기록되지 않음.",
+      "deposit": {
+        "kept": "예약금 {amount} 보관",
+        "paid": "예약금 {amount} 결제됨 {date}",
+        "refunded": "예약금 {amount} 환불됨",
+        "requested": "예약금 {amount} 요청함, 아직 미결제",
+        "awaiting": "예약금 {amount}, 온라인 결제 대기 중",
+        "refundConfirm": "{client}님에게 {amount}을(를) 환불할까요?",
+        "yesRefund": "환불하기",
+        "notNow": "나중에",
+        "refund": "예약금 환불",
+        "amountLabel": "예약금 금액 ($)",
+        "amountPlaceholder": "서비스 기본값",
+        "sending": "보내는 중…",
+        "send": "요청 보내기",
+        "requestHint": "비워 두면 서비스의 예약금을 사용해요. 고객은 규정과 결제 링크가 담긴 이메일을 받아요. 결제 여부와 관계없이 예약은 유지돼요.",
+        "resend": "다시 보내기",
+        "request": "예약금 요청",
+        "toCollect": "예약금 {deposit} 결제 완료. {rest}을(를) 받으세요.",
+        "keepLate": "예약금 {amount} 보관: 고객이 늦게 취소함",
+        "refundOnCancel": "취소하면 예약금 {amount}이(가) 환불돼요. {time}부터는 보관을 선택할 수 있어요.",
+        "cancelKeepConfirm": "취소하고 예약금 {amount}을(를) 보관할까요?",
+        "cancelRefundConfirm": "취소하고 예약금 {amount}을(를) 환불할까요?"
+      }
     },
     "form": {
       "title": "새 예약",
@@ -563,6 +603,9 @@
         "copied": "복사했습니다",
         "open": "페이지 열기"
       }
+    },
+    "optionalDeposits": {
+      "body": "선택 사항이며 언제든 설정할 수 있어요. 예약할 때 고객에게 예약금을 받고 싶으신가요? <link>예약금 설정하기</link>"
     }
   },
   "settings": {
@@ -607,6 +650,10 @@
       "billing": {
         "label": "결제",
         "hint": "구독, 카드, 청구서"
+      },
+      "payments": {
+        "label": "결제",
+        "hint": "예약금 (선택)"
       }
     },
     "salon": {
@@ -703,7 +750,17 @@
       "saveChanges": "변경 사항 저장",
       "saving": "저장 중…",
       "setUp": "시술 설정하기",
-      "added": "{count, plural, other {시술 #개를 추가했습니다.}} 설명이나 정리 시간은 편집에서 추가할 수 있습니다."
+      "added": "{count, plural, other {시술 #개를 추가했습니다.}} 설명이나 정리 시간은 편집에서 추가할 수 있습니다.",
+      "depositChip": "예약금 {amount}",
+      "depositLabel": "예약금",
+      "depositHint": "결제 설정에서 예약금이 켜져 있을 때, 고객이 온라인으로 예약하면 결제돼요.",
+      "depositTypes": {
+        "NONE": "예약금 없음",
+        "FIXED": "고정 금액",
+        "PERCENT": "가격의 비율"
+      },
+      "depositAmountFixed": "금액 ($)",
+      "depositAmountPercent": "비율 (%)"
     },
     "serviceSetup": {
       "step": "{total}단계 중 {n}단계",
@@ -1059,6 +1116,48 @@
       "copied": "복사됨",
       "revoke": "끄기",
       "revokeConfirm": "이 링크를 끌까요? 바로 작동하지 않게 됩니다. 이미 받은 예약은 유지됩니다."
+    },
+    "payments": {
+      "managersOnly": "결제 설정은 매니저만 변경할 수 있어요.",
+      "loading": "불러오는 중…",
+      "loadFailed": "결제 설정을 불러오지 못했어요.",
+      "retry": "다시 시도",
+      "optionalTitle": "선택 사항이에요. 원할 때 언제든 설정하세요.",
+      "optionalBody": "예약금은 고객이 예약할 때 미리 내는 금액의 일부로, 노쇼가 생겨도 예약 전체를 손해 보지 않게 해 줘요. 예약금이 필요 없다면 여기서 할 일은 없으며, 언제든 다시 오시면 돼요.",
+      "notConfigured": "예약금 기능은 아직 사용할 수 없어요. 저희 쪽 결제 설정을 마무리하고 있어요.",
+      "stripeTitle": "Stripe 계정",
+      "stripeHint": "예약금은 비즈니스의 Stripe 계정으로 바로 입금돼요.",
+      "connect": {
+        "none": {
+          "label": "연결 안 됨",
+          "body": "새 Stripe 계정이나 기존 계정을 연결하세요. Stripe에서 사업자 정보와 은행 정보를 묻고, 10분 정도 걸려요."
+        },
+        "pending": {
+          "label": "Stripe 확인 대기 중",
+          "body": "결제를 받으려면 Stripe에 정보를 조금 더 입력해야 해요."
+        },
+        "ready": {
+          "label": "연결됨",
+          "body": "Stripe 계정으로 결제를 받을 수 있어요."
+        }
+      },
+      "opening": "Stripe 여는 중…",
+      "connectButton": "Stripe 연결",
+      "resumeButton": "Stripe에서 계속하기",
+      "checkAgain": "다시 확인",
+      "depositsTitle": "예약금",
+      "enabledLabel": "예약금 받기",
+      "enabledHint": "꺼져 있으면 서비스 설정과 관계없이 어떤 예약에도 예약금을 요청하지 않아요.",
+      "perServiceLabel": "서비스별 금액",
+      "perServiceHint": "<link>서비스</link>에서 서비스마다 고정 금액이나 비율을 정하세요. 설정하지 않은 서비스는 예약금을 받지 않아요.",
+      "termsTitle": "예약금 규정",
+      "termsHint": "고객은 결제 전과 예약금 요청 이메일에서 이 내용을 보게 돼요.",
+      "ruleLabel": "모든 예약금에 적용되는 규칙",
+      "rule": "{hours, plural, =0 {예약 시간 전에 취소한 고객은 예약금을 돌려받아요. 노쇼 시에는 돌려받지 못해요.} other {예약 #시간 전까지 취소한 고객은 예약금을 돌려받아요. 그보다 늦은 취소나 노쇼 시에는 돌려받지 못해요.}} 비즈니스가 취소하면 환불되며, 고객이 늦게 취소한 경우에는 보관하기를 선택할 수 있어요.",
+      "policyLabel": "자체 규정 (선택)",
+      "policyPlaceholder": "예: 염색 예약금은 염색약을 조제한 후에는 환불되지 않아요.",
+      "policyHint": "위 규칙과 함께 고객에게 표시돼요.",
+      "savePolicy": "규정 저장"
     }
   },
   "admin": {
@@ -1503,5 +1602,26 @@
     },
     "stop": "중지",
     "stopped": "중지했어요."
+  },
+  "payDeposit": {
+    "metaTitle": "예약금 결제 · {product}",
+    "loading": "불러오는 중…",
+    "invalidTitle": "이 링크는 사용할 수 없어요",
+    "failed": "문제가 발생했어요. 잠시 후 다시 시도해 주세요.",
+    "paidTitle": "예약금 결제 완료",
+    "refundedTitle": "예약금 환불 완료",
+    "paidBody": "{salon}의 {service} 예약금 {amount}이(가) 결제되었어요. 남은 {rest}은(는) 방문 시 결제하세요.",
+    "refundedBody": "{salon}에 낸 예약금 {amount}이(가) 환불되었어요.",
+    "title": "{salon}에서 예약금을 요청했어요",
+    "summary": "{service} · {designer}",
+    "price": "가격",
+    "depositNow": "지금 결제할 예약금",
+    "rule": "예약 {hours}시간 전까지 취소하면 전액 돌려받아요. 그보다 늦게 취소하거나 방문하지 않으면 {salon}이(가) 예약금을 보관할 수 있어요.",
+    "ruleNoWindow": "예약 시간 전에 취소하면 전액 돌려받아요. 방문하지 않으면 {salon}이(가) 예약금을 보관할 수 있어요.",
+    "policy": "{salon} 규정: {policy}",
+    "stripe": "Stripe를 통해 {salon}에 결제돼요. 카드 번호는 저희에게 전달되지 않아요.",
+    "pay": "{amount} 결제",
+    "opening": "안전한 결제 페이지 여는 중…",
+    "closed": "이 예약에는 더 이상 예약금을 결제할 수 없어요. 궁금한 점은 {salon}에 문의하세요."
   }
 }
