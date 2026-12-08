@@ -17,7 +17,7 @@ export const LEGAL = {
   supportEmail: 'team@morrri.com',
   jurisdiction: 'the State of New Jersey, United States',
   /** Shown at the top of both documents; bump when the text changes. */
-  lastUpdated: '30 November 2026',
+  lastUpdated: '8 December 2026',
   /** Named in the privacy policy, because a reader is entitled to know. */
   processors: [
     { name: 'Resend', purpose: 'sending email' },
