@@ -1142,6 +1142,7 @@
         }
       },
       "opening": "Stripe 여는 중…",
+      "newTab": "(새 탭에서 열림)",
       "connectButton": "Stripe 연결",
       "resumeButton": "Stripe에서 계속하기",
       "checkAgain": "다시 확인",

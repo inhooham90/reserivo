@@ -2,6 +2,7 @@
 
 import { DEPOSIT_POLICY_MAX, type ConnectRedirect, type PaymentsStatus, type UpdatePaymentsInput } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -43,10 +44,26 @@ export default function PaymentsSettings() {
   const payments = usePayments(salon.id, isManager);
   const set = (s: PaymentsStatus) => queryClient.setQueryData(paymentsKey(salon.id), s);
 
+  // Stripe opens in its own tab, so this one stays put. The tab is opened on the click itself, because a
+  // window opened after the request returns is a popup the browser blocks. Blocked anyway: this tab goes.
+  const awayAtStripe = useRef(false);
   const connect = useMutation({
-    mutationFn: () => api<ConnectRedirect>(`/salons/${salon.id}/payments/connect`, { method: "POST" }),
-    onSuccess: (res) => window.location.assign(res.url),
+    mutationFn: (_tab: Window | null) => api<ConnectRedirect>(`/salons/${salon.id}/payments/connect`, { method: "POST" }),
+    onSuccess: (res, tab) => {
+      if (tab && !tab.closed) {
+        tab.location.href = res.url;
+        awayAtStripe.current = true;
+      } else {
+        window.location.assign(res.url);
+      }
+    },
+    onError: (_e, tab) => tab?.close(),
   });
+  const openStripe = () => {
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    connect.mutate(tab);
+  };
   const refresh = useMutation({
     mutationFn: () => api<PaymentsStatus>(`/salons/${salon.id}/payments/refresh`, { method: "POST" }),
     onSuccess: set,
@@ -65,9 +82,20 @@ export default function PaymentsSettings() {
       refresh.mutate();
     } else if (connectParam === "refresh") {
       handled.current = true;
-      connect.mutate();
+      // This already is the Stripe tab, back from an expired link: carry on in it.
+      connect.mutate(null);
     }
   }, [connectParam, isManager, refresh, connect]);
+
+  // Back on this tab from Stripe's: read the account again, since the webhook may not have arrived yet.
+  const ready = payments.data?.connect === "ready";
+  useEffect(() => {
+    const onFocus = () => {
+      if (awayAtStripe.current && !ready && !refresh.isPending) refresh.mutate();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [ready, refresh]);
 
   const [policy, setPolicy] = useState<string | null>(null);
 
@@ -102,8 +130,10 @@ export default function PaymentsSettings() {
           <SettingsRows>
             <SettingsRow label={t(`connect.${p.connect}.label`)} description={t(`connect.${p.connect}.body`)} compact>
               {p.connect !== "ready" && (
-                <Button className={pillButtonSm} disabled={connect.isPending} onClick={() => connect.mutate()}>
+                <Button className={pillButtonSm} disabled={connect.isPending} onClick={openStripe}>
                   {connect.isPending ? t("opening") : p.connect === "none" ? t("connectButton") : t("resumeButton")}
+                  <ExternalLink aria-hidden />
+                  <span className="sr-only">{t("newTab")}</span>
                 </Button>
               )}
               {p.connect === "pending" && (

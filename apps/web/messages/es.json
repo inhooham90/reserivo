@@ -1142,6 +1142,7 @@
         }
       },
       "opening": "Abriendo Stripe…",
+      "newTab": "(se abre en una pestaña nueva)",
       "connectButton": "Conectar Stripe",
       "resumeButton": "Continuar en Stripe",
       "checkAgain": "Comprobar de nuevo",

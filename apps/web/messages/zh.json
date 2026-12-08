@@ -1142,6 +1142,7 @@
         }
       },
       "opening": "正在打开 Stripe…",
+      "newTab": "（在新标签页中打开）",
       "connectButton": "连接 Stripe",
       "resumeButton": "在 Stripe 继续",
       "checkAgain": "再次检查",
