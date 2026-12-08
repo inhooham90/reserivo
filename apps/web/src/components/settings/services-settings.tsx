@@ -1,7 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { canAllowDoubleBooking, createServiceSchema, depositCentsFor, DEPOSIT_TYPES, DOUBLE_BOOKING_MIN_DURATION_MIN, type Service } from "@reserivo/shared";
+import {
+  canAllowDoubleBooking,
+  createServiceSchema,
+  depositCentsFor,
+  depositProblem,
+  DEPOSIT_TYPES,
+  DOUBLE_BOOKING_MIN_DURATION_MIN,
+  serviceNameKey,
+  type Service,
+} from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Plus } from "lucide-react";
 import Image from "next/image";
@@ -137,6 +146,13 @@ export default function ServicesSettings() {
             key={editing.id}
             salonId={salon.id}
             service={editing}
+            // Managers may change anyone's services, so they are offered the teammates' copies of this one too.
+            siblings={
+              isManager
+                ? (services.data ?? []).filter((s) => s.designerId !== editing.designerId && serviceNameKey(s.name) === serviceNameKey(editing.name))
+                : []
+            }
+            memberName={(id) => members.find((m) => m.id === id)?.displayName ?? ""}
             onDone={() => {
               setEditing(null);
               void invalidate();
@@ -215,19 +231,29 @@ export default function ServicesSettings() {
 }
 
 /** Every field of one service. Adding goes through `ServiceSetup`; this is where the rest gets fine-tuned. */
+/** A teammate's copy the shared deposit could not be put on, and why (the API's or the shared rule's words). */
+type Skipped = { who: string; problem: string };
+
 function ServiceForm({
   salonId,
   service,
+  siblings,
+  memberName,
   onDone,
   onCancel,
 }: {
   salonId: string;
   service: Service;
+  /** Teammates' services with the same name: offered the same deposit. Empty for non-managers. */
+  siblings: Service[];
+  memberName: (membershipId: string) => string;
   onDone: () => void;
   onCancel: () => void;
 }) {
   const t = useTranslations("settings.services");
   const common = useTranslations("common");
+  const [applyAll, setApplyAll] = useState(false);
+  const [skipped, setSkipped] = useState<Skipped[] | null>(null);
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -250,7 +276,7 @@ function ServiceForm({
   });
 
   const save = useMutation({
-    mutationFn: (v: FormOutput) => {
+    mutationFn: async (v: FormOutput): Promise<Skipped[]> => {
       const { priceDollars, depositAmount, ...rest } = v;
       const amount = depositAmount ?? null;
       const json = {
@@ -261,9 +287,31 @@ function ServiceForm({
         depositValue:
           rest.depositType === "NONE" || amount === null ? null : rest.depositType === "FIXED" ? Math.round(amount * 100) : Math.round(amount),
       };
-      return api<Service>(`/salons/${salonId}/services/${service.id}`, { method: "PATCH", json });
+      await api<Service>(`/salons/${salonId}/services/${service.id}`, { method: "PATCH", json });
+      if (!applyAll) return [];
+
+      // Each copy goes through the ordinary save route, so its own checks apply. A fixed amount
+      // can be fine here and too much for a cheaper copy: that one is left as it was and named.
+      const left: Skipped[] = [];
+      for (const s of siblings) {
+        const who = memberName(s.designerId);
+        const problem = depositProblem(s.priceCents, json.depositType, json.depositValue);
+        if (problem) {
+          left.push({ who, problem });
+          continue;
+        }
+        try {
+          await api<Service>(`/salons/${salonId}/services/${s.id}`, {
+            method: "PATCH",
+            json: { depositType: json.depositType, depositValue: json.depositValue },
+          });
+        } catch (e) {
+          left.push({ who, problem: e instanceof ApiError ? e.message : t("applyAllFailed") });
+        }
+      }
+      return left;
     },
-    onSuccess: onDone,
+    onSuccess: (left) => (left.length ? setSkipped(left) : onDone()),
   });
 
   const err = form.formState.errors;
@@ -358,9 +406,31 @@ function ServiceForm({
             </div>
           )}
         </div>
+        {siblings.length > 0 && (
+          <label data-component="ApplyDepositToAll" className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-foreground" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} />
+            <span>
+              {t("applyAll", { service: service.name, count: siblings.length })}
+              <span className="block text-muted-foreground">{siblings.map((s) => memberName(s.designerId)).join(", ")}</span>
+            </span>
+          </label>
+        )}
       </fieldset>
       <FieldError message={save.error instanceof ApiError ? save.error.message : undefined} />
-      <div className="flex gap-2">
+      {skipped && (
+        <div role="status" className="grid gap-2 rounded-lg bg-butter p-4 text-sm">
+          <p className="font-medium">{t("applyAllPartial")}</p>
+          <ul className="grid gap-1">
+            {skipped.map((s) => (
+              <li key={s.who}>{t("applyAllSkipped", { who: s.who, problem: s.problem })}</li>
+            ))}
+          </ul>
+          <Button type="button" className={cn(pillButtonSm, "justify-self-start")} onClick={onDone}>
+            {t("applyAllDone")}
+          </Button>
+        </div>
+      )}
+      <div className={cn("flex gap-2", skipped && "hidden")}>
         <Button type="submit" className={pillButtonSm} disabled={save.isPending}>
           {save.isPending ? t("saving") : t("saveChanges")}
         </Button>

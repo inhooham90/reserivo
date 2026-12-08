@@ -760,7 +760,12 @@
         "PERCENT": "Percent of price"
       },
       "depositAmountFixed": "Amount ($)",
-      "depositAmountPercent": "Percent (%)"
+      "depositAmountPercent": "Percent (%)",
+      "applyAll": "{count, plural, one {Use the same deposit for the other team member’s {service}} other {Use the same deposit for the other # team members’ {service}}}",
+      "applyAllFailed": "Couldn’t save it",
+      "applyAllPartial": "Saved. The deposit couldn’t go on every copy:",
+      "applyAllSkipped": "{who}: {problem}",
+      "applyAllDone": "Done"
     },
     "serviceSetup": {
       "step": "Step {n} of {total}",

@@ -760,7 +760,12 @@
         "PERCENT": "가격의 비율"
       },
       "depositAmountFixed": "금액 ($)",
-      "depositAmountPercent": "비율 (%)"
+      "depositAmountPercent": "비율 (%)",
+      "applyAll": "{count, plural, other {팀원 #명의 {service}에도 같은 예약금 적용}}",
+      "applyAllFailed": "저장하지 못했어요",
+      "applyAllPartial": "저장했어요. 일부 서비스에는 예약금을 적용하지 못했어요:",
+      "applyAllSkipped": "{who}: {problem}",
+      "applyAllDone": "완료"
     },
     "serviceSetup": {
       "step": "{total}단계 중 {n}단계",

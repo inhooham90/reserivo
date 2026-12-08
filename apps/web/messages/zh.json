@@ -760,7 +760,12 @@
         "PERCENT": "价格百分比"
       },
       "depositAmountFixed": "金额（$）",
-      "depositAmountPercent": "百分比（%）"
+      "depositAmountPercent": "百分比（%）",
+      "applyAll": "{count, plural, other {为 # 位团队成员的“{service}”使用相同定金}}",
+      "applyAllFailed": "无法保存",
+      "applyAllPartial": "已保存。部分服务未能应用该定金：",
+      "applyAllSkipped": "{who}：{problem}",
+      "applyAllDone": "完成"
     },
     "serviceSetup": {
       "step": "第 {n} 步，共 {total} 步",

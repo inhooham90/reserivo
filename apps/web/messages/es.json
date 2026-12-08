@@ -760,7 +760,12 @@
         "PERCENT": "Porcentaje del precio"
       },
       "depositAmountFixed": "Importe ($)",
-      "depositAmountPercent": "Porcentaje (%)"
+      "depositAmountPercent": "Porcentaje (%)",
+      "applyAll": "{count, plural, one {Usar el mismo depósito en {service} de tu compañero} other {Usar el mismo depósito en {service} de # compañeros}}",
+      "applyAllFailed": "No se pudo guardar",
+      "applyAllPartial": "Guardado. El depósito no se pudo aplicar a todas las copias:",
+      "applyAllSkipped": "{who}: {problem}",
+      "applyAllDone": "Listo"
     },
     "serviceSetup": {
       "step": "Paso {n} de {total}",

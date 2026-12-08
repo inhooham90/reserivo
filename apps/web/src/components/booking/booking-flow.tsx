@@ -10,6 +10,7 @@ import {
   type CustomerAppointment,
   type PublicBookingInvite,
   type PublicSalon,
+  serviceNameKey,
 } from "@reserivo/shared";
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/booking/turnstile";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -74,7 +75,7 @@ function anyoneOffers(designers: Designer[]): Offer[] {
   const byName = new Map<string, Offer>();
   for (const designer of designers) {
     for (const service of designer.services) {
-      const key = service.name.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+      const key = serviceNameKey(service.name);
       const offer = byName.get(key);
       if (offer) offer.options.push({ designer, service });
       else byName.set(key, { ...offerOf(designer, service), key });
