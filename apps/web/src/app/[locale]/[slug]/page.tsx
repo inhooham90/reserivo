@@ -7,6 +7,7 @@ import { BookingFlow } from "@/components/booking/booking-flow";
 import { BusinessContact } from "@/components/business-contact";
 import { PublicFooter } from "@/components/legal/public-footer";
 import { Link } from "@/i18n/navigation";
+import { requireLocale } from "@/i18n/require-locale";
 import type { Locale } from "@/i18n/routing";
 import { serverApi } from "@/lib/api-server";
 import { LEGAL } from "@/lib/legal";
@@ -87,7 +88,8 @@ export default async function SalonPublicPage({ params, searchParams }: Props) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale, slug } = await params;
+  const { slug } = await params;
+  const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "storefront" });
   const salon = await serverApi<PublicSalon>(`/salons/by-slug/${encodeURIComponent(slug)}`);
   return {

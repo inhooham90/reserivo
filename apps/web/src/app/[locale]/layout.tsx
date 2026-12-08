@@ -4,7 +4,10 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
+import { requireLocale } from "@/i18n/require-locale";
 import { LOCALES, type Locale } from "@/i18n/routing";
+import { LEGAL } from "@/lib/legal";
+import { SITE_ORIGIN } from "@/lib/site";
 import "../globals.css";
 
 // Body and UI copy: Geist. Headings: Fraunces, a warm editorial serif. Both are
@@ -43,10 +46,29 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const { locale } = await params;
+  const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "meta" });
-  return { title: t("title"), description: t("description") };
+  // No `alternates` here: a canonical set in the layout would be inherited by
+  // every page and point them all at the home page. Pages set their own.
+  return {
+    metadataBase: new URL(SITE_ORIGIN),
+    title: t("title"),
+    description: t("description"),
+    applicationName: LEGAL.product,
+    openGraph: {
+      type: "website",
+      siteName: LEGAL.product,
+      title: t("title"),
+      description: t("description"),
+      locale: OG_LOCALE[locale],
+      images: [{ url: "/images/home-hero.png", alt: LEGAL.product }],
+    },
+    twitter: { card: "summary_large_image" },
+  };
 }
+
+/** Open Graph wants language_TERRITORY. */
+const OG_LOCALE: Record<Locale, string> = { en: "en_US", ko: "ko_KR", zh: "zh_CN", es: "es_US" };
 
 export default async function LocaleLayout({
   children,

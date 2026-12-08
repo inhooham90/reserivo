@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { requireLocale } from "@/i18n/require-locale";
 import { LEGAL } from "@/lib/legal";
 import { UnsubscribeCard } from "./unsubscribe-card";
 
 type Props = { params: Promise<{ locale: string; token: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params;
+  const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "unsubscribe" });
   return {
     title: t("metaTitle", { product: LEGAL.product }),

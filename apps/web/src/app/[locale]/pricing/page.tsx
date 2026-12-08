@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/home/site-header";
 import { PublicFooter } from "@/components/legal/public-footer";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { requireLocale } from "@/i18n/require-locale";
+import { localeAlternates } from "@/lib/site";
 import type { Locale } from "@/i18n/routing";
 import { formatPrice } from "@/lib/format";
 import { inkPill } from "@/lib/v3";
@@ -150,13 +152,24 @@ export default async function PricingPage({ params }: Props) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "pricing" });
-  const loc = locale as Locale;
+  const loc = requireLocale((await params).locale);
+  const t = await getTranslations({ locale: loc, namespace: "pricing" });
+  const title = t("metaTitle", { product: LEGAL.product });
+  const description = INTRO_OFFER_ADVERTISED
+    ? t("metaOffer", { intro: formatPrice(INTRO_PRICE_CENTS, loc), months: INTRO_MONTHS, price: formatPrice(PLANS.SOLO.priceCents, loc) })
+    : t("metaPlan", { price: formatPrice(PLANS.SOLO.priceCents, loc) });
   return {
-    title: t("metaTitle", { product: LEGAL.product }),
-    description: INTRO_OFFER_ADVERTISED
-      ? t("metaOffer", { intro: formatPrice(INTRO_PRICE_CENTS, loc), months: INTRO_MONTHS, price: formatPrice(PLANS.SOLO.priceCents, loc) })
-      : t("metaPlan", { price: formatPrice(PLANS.SOLO.priceCents, loc) }),
+    title,
+    description,
+    alternates: localeAlternates(loc, "/pricing"),
+    // Open Graph is replaced, not merged, so the layout's siteName and image are repeated.
+    openGraph: {
+      type: "website",
+      siteName: LEGAL.product,
+      title,
+      description,
+      url: localeAlternates(loc, "/pricing").canonical,
+      images: [{ url: "/images/home-hero.png", alt: LEGAL.product }],
+    },
   };
 }

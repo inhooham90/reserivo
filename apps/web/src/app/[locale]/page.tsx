@@ -1,4 +1,5 @@
-import { SMS_PROGRAM_ENABLED } from "@reserivo/shared";
+import { INTRO_MONTHS, INTRO_OFFER_ADVERTISED, INTRO_PRICE_CENTS, PLAN_IDS, PLANS, SMS_PROGRAM_ENABLED } from "@reserivo/shared";
+import type { Metadata } from "next";
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { ArrowRight, Bell, Link2, LockKeyhole, Mail, MessageSquareText } from "lucide-react";
@@ -11,9 +12,11 @@ import { SiteHeader } from "@/components/home/site-header";
 import { PublicFooter } from "@/components/legal/public-footer";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { requireLocale } from "@/i18n/require-locale";
 import type { Locale } from "@/i18n/routing";
 import { formatDuration, formatLocalDate, hourLabel, minutesLabel } from "@/lib/format";
 import { LEGAL } from "@/lib/legal";
+import { localeAlternates, SITE_ORIGIN } from "@/lib/site";
 import { inkPill, softPill } from "@/lib/v3";
 
 /**
@@ -33,8 +36,59 @@ import { inkPill, softPill } from "@/lib/v3";
  * that take appointments"). Reviewers read the English page at `/`, so the
  * English wording is the one that matters.
  */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const locale = requireLocale((await params).locale);
+  return { alternates: localeAlternates(locale, "/") };
+}
+
+/**
+ * schema.org description of the product and its operator, for search engines
+ * and AI crawlers: the same facts as the page, in a form they need not guess
+ * at. Offers come from PLANS, like the pricing page and checkout.
+ */
+function structuredData(description: string) {
+  const offer = (cents: number, name: string) => ({
+    "@type": "Offer",
+    name,
+    price: (cents / 100).toFixed(2),
+    priceCurrency: "USD",
+    url: `${SITE_ORIGIN}/pricing`,
+  });
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_ORIGIN}/#organization`,
+        name: LEGAL.product,
+        legalName: LEGAL.legalName,
+        url: SITE_ORIGIN,
+        logo: `${SITE_ORIGIN}/images/morrri-wordmark.png`,
+        email: LEGAL.supportEmail,
+      },
+      {
+        "@type": "SoftwareApplication",
+        name: LEGAL.product,
+        url: SITE_ORIGIN,
+        description,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Appointment scheduling",
+        operatingSystem: "Web",
+        inLanguage: ["en", "ko", "zh", "es"],
+        publisher: { "@id": `${SITE_ORIGIN}/#organization` },
+        offers: [
+          ...PLAN_IDS.map((id) => offer(PLANS[id].priceCents, `${id[0]}${id.slice(1).toLowerCase()} plan, monthly`)),
+          ...(INTRO_OFFER_ADVERTISED
+            ? [offer(INTRO_PRICE_CENTS, `Launch offer: first ${INTRO_MONTHS} months, monthly`)]
+            : []),
+        ],
+      },
+    ],
+  };
+}
+
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
+  const locale = requireLocale((await params).locale);
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "home" });
   const loc = locale as Locale;
@@ -51,6 +105,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       <PromoBanner />
       <SiteHeader />
 
+      <script
+        type="application/ld+json"
+        // Escape "<" so no string inside can ever close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(t("hero.subtitle"))).replace(/</g, "\\u003c") }}
+      />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {/* Hero: centred copy, then the giant wordmark with Mona stepping out in front of it. */}
         <section aria-labelledby="hero-title" className="px-6 pt-8 pb-12 md:pt-14 md:pb-20">
