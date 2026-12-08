@@ -106,9 +106,9 @@ export function ServiceSetup({
   }, [step]);
 
   const save = useMutation({
-    mutationFn: async (services: { name: string; priceCents: number; durationMin: number; category: string | null; description: string | null; allowsDoubleBooking: boolean }[]) => {
+    mutationFn: async (services: { name: string; priceCents: number; durationMin: number; bufferMin: number; category: string | null; description: string | null; allowsDoubleBooking: boolean }[]) => {
       if (designerId) return (await api<Service[]>(`/salons/${salonId}/services/bulk`, { method: "POST", json: { designerId, services } })).length;
-      const items = services.map(({ priceCents, durationMin, ...s }) => ({ ...s, defaultPriceCents: priceCents, defaultDurationMin: durationMin }));
+      const items = services.map(({ priceCents, durationMin, bufferMin, ...s }) => ({ ...s, defaultPriceCents: priceCents, defaultDurationMin: durationMin, defaultBufferMin: bufferMin }));
       return (await api<MenuItem[]>(`/salons/${salonId}/menu`, { method: "POST", json: { items } })).length;
     },
     onSuccess: (n) => onDone(n),
@@ -147,7 +147,7 @@ export function ServiceSetup({
         name: d.name.trim(),
         priceCents: parsePrice(d.price)!,
         durationMin: d.durationMin,
-        ...(designerId ? { bufferMin: d.bufferMin } : {}),
+        bufferMin: d.bufferMin,
         category: d.category,
         description: d.description,
         // A copied long service may have been shortened here.
@@ -289,7 +289,7 @@ function Pick({
     name: m.name,
     price: dollars(m.defaultPriceCents),
     durationMin: m.defaultDurationMin,
-    bufferMin: 0,
+    bufferMin: m.defaultBufferMin,
     category: m.category,
     description: m.description,
     allowsDoubleBooking: m.allowsDoubleBooking,

@@ -750,7 +750,7 @@
       "saveChanges": "Save changes",
       "saving": "Saving…",
       "setUp": "Set up your services",
-      "added": "{count, plural, one {Added # service.} other {Added # services.}} Use Edit to add a description or buffer time.",
+      "added": "{count, plural, one {Added # service.} other {Added # services.}} Use Edit to change a price, time or buffer.",
       "depositChip": "{amount} deposit",
       "depositLabel": "Deposit",
       "depositHint": "Charged when a client books online, while deposits are on under Payments.",
@@ -779,8 +779,8 @@
       "editItemTitle": "Edit menu item",
       "itemHint": "Saved for everyone who offers it: {names}. Each keeps their own price and time.",
       "itemHintNobody": "No one offers this yet.",
-      "defaultsLabel": "Starting price and time",
-      "defaultsHint": "Where a team member’s price and time start when they add it. Over {min} minutes you can allow double booking."
+      "defaultsLabel": "Starting price, time and buffer",
+      "defaultsHint": "Where a team member’s price, time and buffer start when they add it. They can change those three; everything else follows the menu. Over {min} minutes you can allow double booking."
     },
     "serviceSetup": {
       "step": "Step {n} of {total}",
@@ -799,7 +799,7 @@
       "next": "Next",
       "back": "Back",
       "detailsTitle": "Set prices and times",
-      "detailsHint": "Clients see these on your booking page. You can add a description, buffer time or double booking afterwards with Edit.",
+      "detailsHint": "Clients see these on your booking page. You can change the buffer time afterwards with Edit.",
       "name": "Service name",
       "price": "Price",
       "duration": "Duration",

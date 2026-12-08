@@ -39,6 +39,7 @@ type OfferingOutput = z.output<typeof offeringSchema>;
 
 /** A menu item's fields, as a manager edits them. */
 const itemSchema = createServiceSchema.pick({ name: true, category: true, description: true, durationMin: true, allowsDoubleBooking: true, depositType: true }).extend({
+  bufferMin: z.number().int().min(0).max(120).multipleOf(5),
   priceDollars,
   /** Dollars for a fixed deposit, a percentage for PERCENT. Empty (NaN) when off. */
   depositAmount: z.preprocess((v) => (typeof v === "number" && Number.isNaN(v) ? undefined : v), z.number().min(0).max(10_000).optional()),
@@ -166,6 +167,7 @@ export default function ServicesSettings() {
               key={editing.id}
               salonId={salon.id}
               service={editing}
+              canHide={isManager}
               onEditItem={
                 isManager && itemOf(editing)
                   ? () => {
@@ -383,12 +385,15 @@ function BusinessMenu({
 function OfferingForm({
   salonId,
   service,
+  canHide,
   onEditItem,
   onDone,
   onCancel,
 }: {
   salonId: string;
   service: Service;
+  /** Managers may hide a service from the booking page; team members change price, time and buffer only. */
+  canHide: boolean;
   /** Managers get a way to the menu item; everyone else reads it. */
   onEditItem?: () => void;
   onDone: () => void;
@@ -406,8 +411,11 @@ function OfferingForm({
     },
   });
   const save = useMutation({
-    mutationFn: ({ priceDollars, ...rest }: OfferingOutput) =>
-      api<Service>(`/salons/${salonId}/services/${service.id}`, { method: "PATCH", json: { ...rest, priceCents: Math.round(priceDollars * 100) } }),
+    mutationFn: ({ priceDollars, active, ...rest }: OfferingOutput) =>
+      api<Service>(`/salons/${salonId}/services/${service.id}`, {
+        method: "PATCH",
+        json: { ...rest, ...(canHide ? { active } : {}), priceCents: Math.round(priceDollars * 100) },
+      }),
     onSuccess: onDone,
   });
   const err = form.formState.errors;
@@ -441,11 +449,13 @@ function OfferingForm({
           <FieldError message={err.bufferMin?.message} />
         </div>
       </div>
-      <SettingsRows>
-        <SettingsRow compact label={t("bookable")} htmlFor="svc-active">
-          <Switch id="svc-active" {...form.register("active")} />
-        </SettingsRow>
-      </SettingsRows>
+      {canHide && (
+        <SettingsRows>
+          <SettingsRow compact label={t("bookable")} htmlFor="svc-active">
+            <Switch id="svc-active" {...form.register("active")} />
+          </SettingsRow>
+        </SettingsRows>
+      )}
       <div className="grid gap-2 rounded-lg bg-card p-4 text-sm">
         <p className="text-muted-foreground">{t("fromMenuNote")}</p>
         {service.description && <p className="text-body">{service.description}</p>}
@@ -492,6 +502,7 @@ function MenuItemForm({
       description: item.description ?? "",
       priceDollars: item.defaultPriceCents / 100,
       durationMin: item.defaultDurationMin,
+      bufferMin: item.defaultBufferMin,
       allowsDoubleBooking: item.allowsDoubleBooking,
       depositType: item.depositType,
       depositAmount:
@@ -510,6 +521,7 @@ function MenuItemForm({
           description: v.description || null,
           defaultPriceCents: Math.round(v.priceDollars * 100),
           defaultDurationMin: v.durationMin,
+          defaultBufferMin: v.bufferMin,
           allowsDoubleBooking: v.allowsDoubleBooking,
           depositType: v.depositType,
           depositValue: v.depositType === "NONE" || amount === null ? null : v.depositType === "FIXED" ? Math.round(amount * 100) : Math.round(amount),
@@ -562,7 +574,7 @@ function MenuItemForm({
       <fieldset className="grid gap-3">
         <legend className="text-sm font-medium">{t("defaultsLabel")}</legend>
         <p className="-mt-1 text-sm text-muted-foreground">{t("defaultsHint", { min: DOUBLE_BOOKING_MIN_DURATION_MIN })}</p>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-3 gap-4">
           <div className={field}>
             <Label htmlFor="item-price">{t("price")}</Label>
             <Input id="item-price" className={cn(pillInputSm, "tabular-nums")} type="number" step="0.01" min="0" {...form.register("priceDollars", { valueAsNumber: true })} />
@@ -572,6 +584,11 @@ function MenuItemForm({
             <Label htmlFor="item-duration">{t("minutes")}</Label>
             <Input id="item-duration" className={cn(pillInputSm, "tabular-nums")} type="number" step="5" min="5" {...form.register("durationMin", { valueAsNumber: true })} />
             <FieldError message={err.durationMin?.message} />
+          </div>
+          <div className={field}>
+            <Label htmlFor="item-buffer">{t("bufferLabel")}</Label>
+            <Input id="item-buffer" className={cn(pillInputSm, "tabular-nums")} type="number" step="5" min="0" {...form.register("bufferMin", { valueAsNumber: true })} />
+            <FieldError message={err.bufferMin?.message} />
           </div>
         </div>
       </fieldset>

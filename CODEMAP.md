@@ -136,7 +136,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 | Booking abuse, layer 3 | "Account required to book" toggle. Not built; layers 1–2 are, and deposits are built (not deployed). |
 | "Invite to book" from a customer record | Not built: invitations are sent from Settings → Online booking. Natural next step. |
 | Deposits | **Deployed 2026-12-08** (API v30, web v25; migrations `20261208120000_deposits`, `20261208130000_stripe_needs_info`), **off in production** until live Stripe Connect is set up and `STRIPE_CONNECT_WEBHOOK_SECRET` is set (deploy/HEROKU.md → Deposits). Tested end to end in test mode locally. Terms §20 and the Privacy additions published the same day, at the owner's choice, before a lawyer read them; still worth a review. |
-| Business menu | **Built 2026-12-08, not deployed** (migration `20261209120000_business_menu`). Before deploying, check production for one team member holding two services whose names match by `serviceNameKey`: the migration links both to one item, and nothing then stops both rows existing. Merge or rename them first. |
+| Business menu | **Built 2026-12-08, not deployed** (migration `20261209120000_business_menu`). Deploying it **deletes every service in production** (on purpose: no real businesses yet), so every business starts with an empty menu. Appointments keep their snapshots. |
 | Written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
 | Translations still hardcoded English | customers, campaigns, messages, `appointments` page, invite pages, `/sms`, consent text, legal prose, every API message and email. Zod messages are English. |
 | SMS | Off (`SMS_PROGRAM_ENABLED=false`) until A2P 10DLC re-filed. |

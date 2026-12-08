@@ -34,7 +34,7 @@ type ItemShared = {
 };
 
 /** What a new item needs, whichever door it came in by (the menu, or a manager naming a new service). */
-type NewItem = ItemShared & { defaultPriceCents: number; defaultDurationMin: number };
+type NewItem = ItemShared & { defaultPriceCents: number; defaultDurationMin: number; defaultBufferMin: number };
 
 const MENU_ONLY = 'Only a manager can add a service to the business menu. Ask one to add it, then add it to yours.';
 
@@ -82,6 +82,7 @@ export class ServicesService {
         depositValue: rest.depositType === 'NONE' ? null : (rest.depositValue ?? null),
         defaultPriceCents: rest.priceCents,
         defaultDurationMin: rest.durationMin,
+        defaultBufferMin: rest.bufferMin ?? 0,
       });
       const last = await tx.service.aggregate({ where: { designerId }, _max: { sortOrder: true } });
       return this.offer(tx, tenant.salonId, designerId, item, { ...rest, sortOrder: (last._max.sortOrder ?? -1) + 1 });
@@ -109,6 +110,7 @@ export class ServicesService {
           depositValue: null,
           defaultPriceCents: s.priceCents,
           defaultDurationMin: s.durationMin,
+          defaultBufferMin: s.bufferMin ?? 0,
         });
         out.push(await this.offer(tx, tenant.salonId, designerId, item, { ...s, sortOrder: order++ }));
       }
@@ -118,7 +120,8 @@ export class ServicesService {
   }
 
   /**
-   * A team member's own fields change their offering. The item's fields
+   * A team member changes only their price, duration and buffer. Active is
+   * a manager's call. The item's fields
    * (MENU_ITEM_FIELDS) change the menu item, and so every copy of it, which
    * only a manager may do; sent unchanged they are ignored, so a form that
    * posts back what it loaded still works for anyone.
@@ -139,6 +142,10 @@ export class ServicesService {
     }
     // Asked for on a copy too short to have any downtime: refused here, as it always was.
     const durationMin = input.durationMin ?? existing.durationMin;
+    // A team member changes their price, duration and buffer; whether it is bookable at all is a manager's call.
+    if (input.active !== undefined && input.active !== existing.active && !isManager(tenant)) {
+      throw new ForbiddenException('Only a manager can hide or show a service. Remove it from your list if you no longer offer it.');
+    }
     if (input.allowsDoubleBooking) {
       const problem = assertDoubleBookingAllowed(durationMin, true);
       if (problem) throw new BadRequestException(problem);
@@ -236,6 +243,7 @@ export class ServicesService {
           await this.offer(tx, tenant.salonId, designerId, item, {
             priceCents: i.defaultPriceCents,
             durationMin: i.defaultDurationMin,
+            bufferMin: i.defaultBufferMin,
             sortOrder: offerOrder++,
           });
         }
@@ -297,6 +305,7 @@ export class ServicesService {
       description: i.description ?? null,
       defaultPriceCents: i.defaultPriceCents,
       defaultDurationMin: i.defaultDurationMin,
+      defaultBufferMin: i.defaultBufferMin,
       allowsDoubleBooking: i.allowsDoubleBooking,
       depositType: i.depositType,
       depositValue: i.depositType === 'NONE' ? null : i.depositValue,
@@ -308,7 +317,7 @@ export class ServicesService {
     tx: Tx,
     salonId: string,
     designerId: string,
-    item: ItemShared & { id: string },
+    item: ItemShared & { id: string; defaultBufferMin: number },
     own: { priceCents: number; durationMin: number; bufferMin?: number; active?: boolean; sortOrder: number },
   ) {
     if (await tx.service.findFirst({ where: { designerId, menuItemId: item.id }, select: { id: true } })) {
@@ -329,7 +338,8 @@ export class ServicesService {
         allowsDoubleBooking: item.allowsDoubleBooking && canAllowDoubleBooking(own.durationMin),
         priceCents: own.priceCents,
         durationMin: own.durationMin,
-        bufferMin: own.bufferMin ?? 0,
+        // Left out, the buffer is the business's starting one.
+        bufferMin: own.bufferMin ?? item.defaultBufferMin,
         active: own.active ?? true,
         sortOrder: own.sortOrder,
       },
@@ -442,6 +452,7 @@ export class ServicesService {
     description: string | null;
     defaultPriceCents: number;
     defaultDurationMin: number;
+    defaultBufferMin: number;
     allowsDoubleBooking: boolean;
     depositType: DepositType;
     depositValue: number | null;
@@ -454,6 +465,7 @@ export class ServicesService {
     description: r.description,
     defaultPriceCents: r.defaultPriceCents,
     defaultDurationMin: r.defaultDurationMin,
+    defaultBufferMin: r.defaultBufferMin,
     allowsDoubleBooking: r.allowsDoubleBooking,
     depositType: r.depositType,
     depositValue: r.depositValue,

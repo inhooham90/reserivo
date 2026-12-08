@@ -63,7 +63,8 @@ const serviceFields = z.object({
 export const createServiceSchema = serviceFields.extend({
   /** Managers set this to create on a designer's behalf; designers may omit it. */
   designerId: z.string().optional(),
-  bufferMin: serviceFields.shape.bufferMin.default(0),
+  /** Left out, it is the menu item's starting buffer. */
+  bufferMin: serviceFields.shape.bufferMin.optional(),
   active: serviceFields.shape.active.default(true),
   allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking.default(false),
   /** Deposits are opt-in: NONE unless a member turns one on (Edit form, never the guided setup). */
@@ -122,6 +123,7 @@ export const menuItemSchema = z.object({
   /** Where a team member's price and duration start when they add the item. */
   defaultPriceCents: z.number().int(),
   defaultDurationMin: z.number().int(),
+  defaultBufferMin: z.number().int(),
   allowsDoubleBooking: z.boolean(),
   ...serviceDepositShape,
   sortOrder: z.number().int(),
@@ -136,6 +138,7 @@ const menuItemFields = z.object({
   description: serviceFields.shape.description,
   defaultPriceCents: serviceFields.shape.priceCents,
   defaultDurationMin: serviceFields.shape.durationMin,
+  defaultBufferMin: serviceFields.shape.bufferMin,
   allowsDoubleBooking: serviceFields.shape.allowsDoubleBooking,
   ...serviceDepositShape,
 });
@@ -157,6 +160,7 @@ export const createMenuItemsSchema = z.object({
     .array(
       menuItemFields
         .extend({
+          defaultBufferMin: menuItemFields.shape.defaultBufferMin.default(0),
           allowsDoubleBooking: menuItemFields.shape.allowsDoubleBooking.default(false),
           depositType: menuItemFields.shape.depositType.default('NONE'),
           depositValue: menuItemFields.shape.depositValue.default(null),

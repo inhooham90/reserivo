@@ -750,7 +750,7 @@
       "saveChanges": "Guardar cambios",
       "saving": "Guardando…",
       "setUp": "Configura tus servicios",
-      "added": "{count, plural, one {Se añadió # servicio.} other {Se añadieron # servicios.}} Usa Editar para añadir una descripción o margen.",
+      "added": "{count, plural, one {Se agregó # servicio.} other {Se agregaron # servicios.}} Usa Editar para cambiar un precio, un tiempo o un margen.",
       "depositChip": "Depósito de {amount}",
       "depositLabel": "Depósito",
       "depositHint": "Se cobra cuando un cliente reserva en línea, si los depósitos están activados en Pagos.",
@@ -779,8 +779,8 @@
       "editItemTitle": "Editar servicio del menú",
       "itemHint": "Se guarda para todos los que lo ofrecen: {names}. Cada uno mantiene su propio precio y tiempo.",
       "itemHintNobody": "Nadie lo ofrece todavía.",
-      "defaultsLabel": "Precio y tiempo iniciales",
-      "defaultsHint": "Donde empiezan el precio y el tiempo de un miembro del equipo cuando lo agrega. Con más de {min} minutos puedes permitir la doble reserva."
+      "defaultsLabel": "Precio, tiempo y margen iniciales",
+      "defaultsHint": "Donde empiezan el precio, el tiempo y el margen de un miembro del equipo cuando lo agrega. Puede cambiar esos tres; todo lo demás sigue al menú. Con más de {min} minutos puedes permitir la doble reserva."
     },
     "serviceSetup": {
       "step": "Paso {n} de {total}",
@@ -799,7 +799,7 @@
       "next": "Siguiente",
       "back": "Atrás",
       "detailsTitle": "Pon precios y duraciones",
-      "detailsHint": "Tus clientes los verán en tu página de reservas. Puedes añadir una descripción, margen o reserva doble después con Editar.",
+      "detailsHint": "Los clientes ven esto en tu página de reservas. Después puedes cambiar el margen con Editar.",
       "name": "Nombre del servicio",
       "price": "Precio",
       "duration": "Duración",

@@ -61,7 +61,7 @@ describe('Business menu (e2e)', () => {
       .send({
         offerTo: mgrMemberId,
         items: [
-          { name: 'Haircut', category: 'Cuts', description: 'Wash, cut, style', defaultPriceCents: 5000, defaultDurationMin: 45 },
+          { name: 'Haircut', category: 'Cuts', description: 'Wash, cut, style', defaultPriceCents: 5000, defaultDurationMin: 45, defaultBufferMin: 10 },
           { name: 'Perm', defaultPriceCents: 12000, defaultDurationMin: 120, allowsDoubleBooking: true },
         ],
       })
@@ -94,7 +94,7 @@ describe('Business menu (e2e)', () => {
       .send({ name: 'HAIRCUT', category: 'Ignored', priceCents: 3500, durationMin: 30 })
       .expect(201);
     dsgCut = res.body.id;
-    expect(res.body).toMatchObject({ designerId: dsgMemberId, menuItemId: cutItem, name: 'Haircut', category: 'Cuts', description: 'Wash, cut, style', priceCents: 3500, durationMin: 30 });
+    expect(res.body).toMatchObject({ designerId: dsgMemberId, menuItemId: cutItem, name: 'Haircut', category: 'Cuts', description: 'Wash, cut, style', priceCents: 3500, durationMin: 30, bufferMin: 10 });
     expect((await menu()).find((m) => m.id === cutItem)!.offeredBy.sort()).toEqual([mgrMemberId, dsgMemberId].sort());
 
     await api().post(`/salons/${salonId}/services`).set(auth(dsgToken)).send({ name: 'Haircut', priceCents: 3500, durationMin: 30 }).expect(409);
@@ -110,6 +110,12 @@ describe('Business menu (e2e)', () => {
       .send({ name: 'Haircut', description: 'Wash, cut, style', priceCents: 4000 })
       .expect(200);
     expect(ok.body.priceCents).toBe(4000);
+    // Buffer is theirs too; whether the service is bookable at all is a manager's.
+    expect((await api().patch(`/salons/${salonId}/services/${dsgCut}`).set(auth(dsgToken)).send({ bufferMin: 5 }).expect(200)).body.bufferMin).toBe(5);
+    await api().patch(`/salons/${salonId}/services/${dsgCut}`).set(auth(dsgToken)).send({ active: false }).expect(403);
+    await api().patch(`/salons/${salonId}/services/${dsgCut}`).set(auth(dsgToken)).send({ active: true }).expect(200);
+    expect((await api().patch(`/salons/${salonId}/services/${dsgCut}`).set(auth(mgrToken)).send({ active: false }).expect(200)).body.active).toBe(false);
+    await api().patch(`/salons/${salonId}/services/${dsgCut}`).set(auth(mgrToken)).send({ active: true }).expect(200);
     expect((await service(mgrCut))!.priceCents).toBe(5000);
   });
 

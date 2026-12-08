@@ -750,7 +750,7 @@
       "saveChanges": "保存更改",
       "saving": "正在保存…",
       "setUp": "设置你的服务",
-      "added": "{count, plural, other {已添加 # 项服务。}}可通过“编辑”添加说明或整理时间。",
+      "added": "已添加 {count} 项服务。可通过“编辑”修改价格、时长或缓冲时间。",
       "depositChip": "定金 {amount}",
       "depositLabel": "定金",
       "depositHint": "在“收款”中开启定金后，客户在线预约时收取。",
@@ -779,8 +779,8 @@
       "editItemTitle": "编辑菜单项目",
       "itemHint": "将为所有提供此服务的人保存：{names}。每人的价格和时长保持不变。",
       "itemHintNobody": "还没有人提供。",
-      "defaultsLabel": "起始价格和时长",
-      "defaultsHint": "团队成员添加此服务时的起始价格和时长。超过 {min} 分钟可允许重叠预约。"
+      "defaultsLabel": "起始价格、时长和缓冲",
+      "defaultsHint": "团队成员添加此服务时的起始价格、时长和缓冲时间。他们只能修改这三项，其余都跟随菜单。超过 {min} 分钟可允许重叠预约。"
     },
     "serviceSetup": {
       "step": "第 {n} 步，共 {total} 步",
@@ -799,7 +799,7 @@
       "next": "下一步",
       "back": "上一步",
       "detailsTitle": "设置价格和时长",
-      "detailsHint": "客户会在你的预约页面上看到这些信息。说明、整理时间和可重叠预约可以之后通过“编辑”添加。",
+      "detailsHint": "客户会在你的预约页面看到这些信息。缓冲时间之后可通过“编辑”修改。",
       "name": "服务名称",
       "price": "价格",
       "duration": "时长",

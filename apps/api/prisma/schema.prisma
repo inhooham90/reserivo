@@ -316,6 +316,7 @@ model MenuItem {
   /// What a team member's copy starts at when they add the item. Theirs to change.
   defaultPriceCents   Int
   defaultDurationMin  Int
+  defaultBufferMin    Int         @default(0)
   /// Applies to each copy only while that copy is long enough (canAllowDoubleBooking).
   allowsDoubleBooking Boolean     @default(false)
   depositType         DepositType @default(NONE)
@@ -363,6 +364,8 @@ model Service {
 
   @@index([salonId])
   @@index([designerId, active])
+  /// Each team member offers a menu item once.
+  @@unique([designerId, menuItemId])
   @@index([menuItemId])
   @@map("services")
 }

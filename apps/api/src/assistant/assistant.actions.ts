@@ -271,7 +271,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'update_service',
-    description: 'Propose changing one service (id from list_services): name, price, duration, buffer, description, or whether it is offered (active). Price, duration, buffer and active are that team member’s own; the name and description belong to the business menu, change it for everyone who offers the service, and are managers only.' + CONFIRM,
+    description: 'Propose changing one service (id from list_services): name, price, duration, buffer, description, or whether it is offered (active). Price, duration and buffer are that team member’s own. The name and description belong to the business menu and change it for everyone who offers the service; they and active are managers only.' + CONFIRM,
     input_schema: {
       type: 'object',
       properties: {
@@ -586,7 +586,8 @@ export class AssistantActions {
             name: s.name,
             priceCents: cents(s.price_usd),
             durationMin: s.duration_min,
-            bufferMin: s.buffer_min ?? 0,
+            // Left out, the business's starting buffer for that service.
+            bufferMin: s.buffer_min,
             description: s.description ?? null,
           })),
         });
@@ -613,8 +614,8 @@ export class AssistantActions {
         if (Object.values(args).every((v) => v === undefined)) throw new BadRequestException('Nothing to change.');
         // The name and description are the menu item's: only a manager changes them, and for everyone who offers it.
         const itemChange = (args.name !== undefined && args.name !== service.name) || (args.description !== undefined && args.description !== service.description);
+        if (itemChange || (args.active !== undefined && args.active !== service.active)) assertManager(tenant);
         if (itemChange) {
-          assertManager(tenant);
           notices.push('everyonesCopy');
         }
         fields.push({ key: 'service', value: text(service.name) });
