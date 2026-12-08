@@ -11,9 +11,9 @@ export const DOUBLE_BOOKING_MIN_DURATION_MIN = 35;
 export const canAllowDoubleBooking = (durationMin: number): boolean => durationMin > DOUBLE_BOOKING_MIN_DURATION_MIN;
 
 /**
- * Every team member owns their own copy of a service. Copies whose names match
- * this key (case and spacing ignored) are treated as one: merged on the booking
- * page's "anyone available" menu, and offered a shared deposit in settings.
+ * A business menu item's identity: names that match this key (case and spacing
+ * ignored) are one item, unique per business. Adding a service by name finds
+ * its item by this key.
  */
 export const serviceNameKey = (name: string): string => name.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 

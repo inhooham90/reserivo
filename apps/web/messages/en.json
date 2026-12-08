@@ -761,11 +761,26 @@
       },
       "depositAmountFixed": "Amount ($)",
       "depositAmountPercent": "Percent (%)",
-      "applyAll": "{count, plural, one {Use the same deposit for the other team member’s {service}} other {Use the same deposit for the other # team members’ {service}}}",
-      "applyAllFailed": "Couldn’t save it",
-      "applyAllPartial": "Saved. The deposit couldn’t go on every copy:",
-      "applyAllSkipped": "{who}: {problem}",
-      "applyAllDone": "Done"
+      "emptyBodyNoMenu": "There’s nothing on the business menu yet. A manager adds the services the business offers, then you choose the ones you do.",
+      "remove": "Remove",
+      "confirmRemove": "Take “{name}” off {person}’s list? It stays on the business menu.",
+      "offeringHint": "Your price and time for this service. Durations in 5-minute steps; buffer is cleanup time after.",
+      "fromMenuNote": "The name, description, deposit and double booking come from the business menu.",
+      "editOnMenu": "Edit menu item",
+      "menuTitle": "Business menu",
+      "menuHint": "What your business offers. Team members add the services they do from here, at their own price and time.",
+      "menuAdd": "Add to the menu",
+      "menuAdded": "{count, plural, one {Added # service to the menu.} other {Added # services to the menu.}} Team members can now add them to their lists.",
+      "menuEmpty": "Nothing on the menu yet.",
+      "offeredBy": "Offered by {names}",
+      "offeredByNone": "No one offers this yet",
+      "depositPercentChip": "{percent}% deposit",
+      "confirmDeleteItem": "Delete “{name}” from the business menu? It comes off everyone’s list.",
+      "editItemTitle": "Edit menu item",
+      "itemHint": "Saved for everyone who offers it: {names}. Each keeps their own price and time.",
+      "itemHintNobody": "No one offers this yet.",
+      "defaultsLabel": "Starting price and time",
+      "defaultsHint": "Where a team member’s price and time start when they add it. Over {min} minutes you can allow double booking."
     },
     "serviceSetup": {
       "step": "Step {n} of {total}",
@@ -774,9 +789,7 @@
       "ownLabel": "Add your own",
       "ownPlaceholder": "Type a service name",
       "ownAdd": "Add",
-      "alreadyHave": "Already on your menu",
-      "copyFrom": "Copy from {name}",
-      "copyHint": "Prices and times come along too.",
+      "alreadyHave": "Already on this list",
       "selectAll": "Select all",
       "clearAll": "Clear all",
       "starterLabel": "Common services",
@@ -884,7 +897,15 @@
             "session60": "1-hour session"
           }
         }
-      }
+      },
+      "pickHintMenu": "Pick the services you do from the business menu. You’ll set your price and time on the next step.",
+      "menuLabel": "On the business menu",
+      "menuHint": "Your price and time start at the menu’s. You can change them on the next step.",
+      "menuNothingLeft": "Everything on the business menu is already on this list. Add something new below.",
+      "menuNothingLeftMember": "Everything on the business menu is already on your list. Ask a manager to add new services.",
+      "onMenu": "Already on the business menu: pick it above",
+      "ownLabelMenu": "Add a service",
+      "detailsHintMenu": "Starting points only: each team member sets their own price and time when they add it."
     },
     "hours": {
       "salonTitle": "Business hours",

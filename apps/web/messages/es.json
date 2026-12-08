@@ -761,11 +761,26 @@
       },
       "depositAmountFixed": "Importe ($)",
       "depositAmountPercent": "Porcentaje (%)",
-      "applyAll": "{count, plural, one {Usar el mismo depósito en {service} de tu compañero} other {Usar el mismo depósito en {service} de # compañeros}}",
-      "applyAllFailed": "No se pudo guardar",
-      "applyAllPartial": "Guardado. El depósito no se pudo aplicar a todas las copias:",
-      "applyAllSkipped": "{who}: {problem}",
-      "applyAllDone": "Listo"
+      "emptyBodyNoMenu": "Todavía no hay nada en el menú del negocio. Un gerente agrega los servicios que ofrece el negocio y luego tú eliges los que haces.",
+      "remove": "Quitar",
+      "confirmRemove": "¿Quitar “{name}” de la lista de {person}? Seguirá en el menú del negocio.",
+      "offeringHint": "Tu precio y tu tiempo para este servicio. Duraciones en pasos de 5 minutos; el margen es el tiempo de limpieza después.",
+      "fromMenuNote": "El nombre, la descripción, el depósito y la doble reserva vienen del menú del negocio.",
+      "editOnMenu": "Editar en el menú",
+      "menuTitle": "Menú del negocio",
+      "menuHint": "Lo que ofrece tu negocio. Los miembros del equipo agregan desde aquí los servicios que hacen, con su propio precio y tiempo.",
+      "menuAdd": "Agregar al menú",
+      "menuAdded": "{count, plural, one {Se agregó # servicio al menú.} other {Se agregaron # servicios al menú.}} Los miembros del equipo ya pueden agregarlos a sus listas.",
+      "menuEmpty": "Todavía no hay nada en el menú.",
+      "offeredBy": "Lo ofrece: {names}",
+      "offeredByNone": "Nadie lo ofrece todavía",
+      "depositPercentChip": "Depósito del {percent}%",
+      "confirmDeleteItem": "¿Eliminar “{name}” del menú del negocio? Se quitará de la lista de todos.",
+      "editItemTitle": "Editar servicio del menú",
+      "itemHint": "Se guarda para todos los que lo ofrecen: {names}. Cada uno mantiene su propio precio y tiempo.",
+      "itemHintNobody": "Nadie lo ofrece todavía.",
+      "defaultsLabel": "Precio y tiempo iniciales",
+      "defaultsHint": "Donde empiezan el precio y el tiempo de un miembro del equipo cuando lo agrega. Con más de {min} minutos puedes permitir la doble reserva."
     },
     "serviceSetup": {
       "step": "Paso {n} de {total}",
@@ -774,9 +789,7 @@
       "ownLabel": "Añade los tuyos",
       "ownPlaceholder": "Escribe el nombre de un servicio",
       "ownAdd": "Añadir",
-      "alreadyHave": "Ya está en tu menú",
-      "copyFrom": "Copiar de {name}",
-      "copyHint": "También se copian los precios y las duraciones.",
+      "alreadyHave": "Ya está en esta lista",
       "selectAll": "Seleccionar todo",
       "clearAll": "Quitar todo",
       "starterLabel": "Servicios habituales",
@@ -884,7 +897,15 @@
             "session60": "Sesión de 1 hora"
           }
         }
-      }
+      },
+      "pickHintMenu": "Elige del menú del negocio los servicios que haces. En el siguiente paso pondrás tu precio y tu tiempo.",
+      "menuLabel": "En el menú del negocio",
+      "menuHint": "Tu precio y tu tiempo empiezan en los del menú. Puedes cambiarlos en el siguiente paso.",
+      "menuNothingLeft": "Todo lo del menú del negocio ya está en esta lista. Agrega algo nuevo abajo.",
+      "menuNothingLeftMember": "Todo lo del menú del negocio ya está en tu lista. Pide a un gerente que agregue servicios nuevos.",
+      "onMenu": "Ya está en el menú del negocio: elígelo arriba",
+      "ownLabelMenu": "Agregar un servicio",
+      "detailsHintMenu": "Solo son puntos de partida: cada miembro del equipo pone su propio precio y tiempo al agregarlo."
     },
     "hours": {
       "salonTitle": "Horario del negocio",

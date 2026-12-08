@@ -25,6 +25,8 @@ export const salonKeys = {
   members: (id: string) => ["salons", id, "members"] as const,
   invitations: (id: string) => ["salons", id, "invitations"] as const,
   services: (id: string) => ["salons", id, "services"] as const,
+  /** Under services, so anything that refreshes services refreshes the menu too. */
+  menu: (id: string) => ["salons", id, "services", "menu"] as const,
   availability: (id: string, memberId: string) => ["salons", id, "availability", memberId] as const,
   hours: (id: string) => ["salons", id, "hours"] as const,
   setup: (id: string) => ["salons", id, "setup"] as const,

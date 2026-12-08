@@ -1,6 +1,6 @@
 "use client";
 
-import { canAllowDoubleBooking, MAX_SERVICES_PER_BATCH, type Member, type Service } from "@reserivo/shared";
+import { canAllowDoubleBooking, MAX_SERVICES_PER_BATCH, serviceNameKey, type MenuItem, type Service } from "@reserivo/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -27,6 +27,8 @@ interface Draft {
   category: string | null;
   description: string | null;
   allowsDoubleBooking: boolean;
+  /** Picked from the business menu: the name is the menu's and cannot be edited here. */
+  menuItemId?: string;
 }
 
 const ALL_DURATIONS = Array.from({ length: 120 }, (_, i) => (i + 1) * 5);
@@ -37,7 +39,7 @@ const chipBase =
 const chipOn = "border-foreground bg-foreground text-background";
 const chipOff = "border-input bg-card text-foreground hover:border-foreground disabled:opacity-50 disabled:hover:border-input";
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+const sameName = (a: string, b: string) => serviceNameKey(a) === serviceNameKey(b);
 
 /** Whole dollars stay whole ("45"), anything else keeps its cents ("45.50"). */
 const dollars = (cents: number) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
@@ -51,9 +53,11 @@ function parsePrice(raw: string): number | null {
 }
 
 /**
- * Guided setup for a member's menu, replacing the one-blank-form-per-service
- * slog. Step one is tapping: a starter catalog by trade, a teammate's menu to
- * copy, or names typed straight in. Step two is only what a client needs to
+ * Guided setup for a team member's list, or (with no team member) for the
+ * business menu alone. Step one is tapping: items already on the business
+ * menu, and for managers a starter catalog by trade or names typed straight
+ * in, which put new items on the menu too. Team members who don't manage
+ * choose from the menu only. Step two is only what a client needs to
  * see — price and length — for all of them on one screen, saved in a single
  * request. Descriptions, buffers and double booking stay on each service's
  * Edit form; asking for them here would put the long form back.
@@ -65,17 +69,19 @@ export function ServiceSetup({
   salonId,
   designerId,
   existing,
-  allServices,
-  members,
+  menu,
+  canCreate,
   onDone,
   onCancel,
 }: {
   salonId: string;
-  designerId: string;
+  /** Whose list these go on; null adds to the business menu only. */
+  designerId: string | null;
   /** This member's current services, so nothing is added twice. */
   existing: Service[];
-  allServices: Service[];
-  members: Member[];
+  menu: MenuItem[];
+  /** Managers may put new items on the menu; everyone else picks from it. */
+  canCreate: boolean;
   onDone: (added: number) => void;
   onCancel: () => void;
 }) {
@@ -100,9 +106,12 @@ export function ServiceSetup({
   }, [step]);
 
   const save = useMutation({
-    mutationFn: (services: object[]) =>
-      api<Service[]>(`/salons/${salonId}/services/bulk`, { method: "POST", json: { designerId, services } }),
-    onSuccess: (rows) => onDone(rows.length),
+    mutationFn: async (services: { name: string; priceCents: number; durationMin: number; category: string | null; description: string | null; allowsDoubleBooking: boolean }[]) => {
+      if (designerId) return (await api<Service[]>(`/salons/${salonId}/services/bulk`, { method: "POST", json: { designerId, services } })).length;
+      const items = services.map(({ priceCents, durationMin, ...s }) => ({ ...s, defaultPriceCents: priceCents, defaultDurationMin: durationMin }));
+      return (await api<MenuItem[]>(`/salons/${salonId}/menu`, { method: "POST", json: { items } })).length;
+    },
+    onSuccess: (n) => onDone(n),
   });
 
   const has = (key: string) => drafts.some((d) => d.key === key);
@@ -138,7 +147,7 @@ export function ServiceSetup({
         name: d.name.trim(),
         priceCents: parsePrice(d.price)!,
         durationMin: d.durationMin,
-        bufferMin: d.bufferMin,
+        ...(designerId ? { bufferMin: d.bufferMin } : {}),
         category: d.category,
         description: d.description,
         // A copied long service may have been shortened here.
@@ -190,7 +199,9 @@ export function ServiceSetup({
         <h3 ref={heading} tabIndex={-1} className="font-sans text-xl font-semibold tracking-normal outline-none">
           {step === "pick" ? t("pickTitle") : t("detailsTitle")}
         </h3>
-        <p className="max-w-[62ch] text-sm text-body">{step === "pick" ? t("pickHint") : t("detailsHint")}</p>
+        <p className="max-w-[62ch] text-sm text-body">
+          {step === "pick" ? (canCreate ? t("pickHint") : t("pickHintMenu")) : designerId ? t("detailsHint") : t("detailsHintMenu")}
+        </p>
       </div>
 
       {step === "pick" ? (
@@ -198,8 +209,8 @@ export function ServiceSetup({
           designerId={designerId}
           drafts={drafts}
           existing={existing}
-          allServices={allServices}
-          members={members}
+          menu={menu}
+          canCreate={canCreate}
           has={has}
           toggle={toggle}
           add={(d) => setDrafts((ds) => [...ds, d])}
@@ -227,17 +238,17 @@ function Pick({
   designerId,
   drafts,
   existing,
-  allServices,
-  members,
+  menu,
+  canCreate,
   has,
   toggle,
   add,
 }: {
-  designerId: string;
+  designerId: string | null;
   drafts: Draft[];
   existing: Service[];
-  allServices: Service[];
-  members: Member[];
+  menu: MenuItem[];
+  canCreate: boolean;
   has: (key: string) => boolean;
   toggle: (d: Draft) => void;
   add: (d: Draft) => void;
@@ -249,9 +260,13 @@ function Pick({
   const ownId = useId();
   const nextOwn = useRef(0);
 
-  // Named like something already on the menu, or already picked under another key.
+  // Already on this list, already picked under another key, or (for a new name) already on the business menu.
+  const onMenu = (name: string) => menu.find((m) => sameName(m.name, name));
   const taken = (name: string, key: string) =>
-    existing.some((s) => sameName(s.name, name)) || drafts.some((d) => d.key !== key && sameName(d.name, name));
+    existing.some((s) => sameName(s.name, name)) ||
+    drafts.some((d) => d.key !== key && sameName(d.name, name)) ||
+    (!key.startsWith("menu:") && Boolean(onMenu(name)));
+  const takenWhy = (name: string) => (existing.some((s) => sameName(s.name, name)) || !designerId ? t("alreadyHave") : t("onMenu"));
 
   const blank = (key: string, name: string, durationMin: number): Draft => ({
     key,
@@ -264,40 +279,86 @@ function Pick({
     allowsDoubleBooking: false,
   });
 
-  const teammates = members
-    .filter((m) => m.id !== designerId && m.roles.includes("DESIGNER"))
-    .map((m) => ({ member: m, services: allServices.filter((s) => s.designerId === m.id && s.active) }))
-    .filter((x) => x.services.length > 0);
+  // The menu items this person doesn't offer yet. Adding to the menu alone has none to offer.
+  const fromMenu = designerId ? menu.filter((m) => !m.offeredBy.includes(designerId)) : [];
 
   const templateDraft = (g: TemplateGroup, id: string, durationMin: number) =>
     blank(`tpl:${g}.${id}`, t(`catalog.${g}.items.${id}`), durationMin);
-  const copyDraft = (s: Service): Draft => ({
-    key: `copy:${s.id}`,
-    name: s.name,
-    price: dollars(s.priceCents),
-    durationMin: s.durationMin,
-    bufferMin: s.bufferMin,
-    category: s.category,
-    description: s.description,
-    allowsDoubleBooking: s.allowsDoubleBooking,
+  const menuDraft = (m: MenuItem): Draft => ({
+    key: `menu:${m.id}`,
+    name: m.name,
+    price: dollars(m.defaultPriceCents),
+    durationMin: m.defaultDurationMin,
+    bufferMin: 0,
+    category: m.category,
+    description: m.description,
+    allowsDoubleBooking: m.allowsDoubleBooking,
+    menuItemId: m.id,
   });
 
   const picked = (g: TemplateGroup) => drafts.filter((d) => d.key.startsWith(`tpl:${g}.`)).length;
   const custom = drafts.filter((d) => d.key.startsWith("own:"));
 
+  const allMenuOn = fromMenu.length > 0 && fromMenu.every((m) => has(`menu:${m.id}`));
+
   return (
     <div className="grid gap-8">
+      {designerId && (
+        <section data-component="PickFromMenu" className="grid gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-medium">{t("menuLabel")}</h4>
+              <p className="text-sm text-muted-foreground">{fromMenu.length > 0 ? t("menuHint") : canCreate ? t("menuNothingLeft") : t("menuNothingLeftMember")}</p>
+            </div>
+            {fromMenu.length > 1 && (
+              <button
+                type="button"
+                className="text-sm font-medium underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={() => fromMenu.forEach((m) => (allMenuOn ? has(`menu:${m.id}`) : !has(`menu:${m.id}`)) && toggle(menuDraft(m)))}
+              >
+                {allMenuOn ? t("clearAll") : t("selectAll")}
+              </button>
+            )}
+          </div>
+          {fromMenu.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {fromMenu.map((m) => {
+                const on = has(`menu:${m.id}`);
+                return (
+                  <li key={m.id}>
+                    <button type="button" aria-pressed={on} onClick={() => toggle(menuDraft(m))} className={cn(chipBase, on ? chipOn : chipOff)}>
+                      {on ? <Check aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
+                      {m.name}
+                      <span className={cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>{f.cents(m.defaultPriceCents)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
       {/* Typing a name and pressing Enter is the fastest path for anything the catalog lacks; the field keeps focus for the next one. */}
+      {canCreate && (
       <section className="grid gap-3">
         <label htmlFor={ownId} className="text-sm font-medium">
-          {t("ownLabel")}
+          {designerId ? t("ownLabel") : t("ownLabelMenu")}
         </label>
         <form method="post"
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             const name = own.trim().slice(0, 120);
-            if (!name || taken(name, "")) return;
+            if (!name) return;
+            // A name already on the menu, not yet on this list, picks that item rather than refusing.
+            const item = designerId ? fromMenu.find((m) => sameName(m.name, name)) : undefined;
+            if (item) {
+              if (!has(`menu:${item.id}`)) toggle(menuDraft(item));
+              setOwn("");
+              return;
+            }
+            if (taken(name, "")) return;
             add(blank(`own:${nextOwn.current++}`, name, 60));
             setOwn("");
           }}
@@ -311,12 +372,12 @@ function Pick({
             autoComplete="off"
             className={cn(pillInputSm, "flex-1")}
           />
-          <Button type="submit" variant="outline" className="h-10 rounded-full px-4" disabled={!own.trim() || taken(own, "")}>
+          <Button type="submit" variant="outline" className="h-10 rounded-full px-4" disabled={!own.trim() || (taken(own, "") && !fromMenu.some((m) => sameName(m.name, own)))}>
             <Plus aria-hidden />
             {t("ownAdd")}
           </Button>
         </form>
-        {own.trim() && taken(own, "") && <p className="text-sm text-muted-foreground">{t("alreadyHave")}</p>}
+        {own.trim() && taken(own, "") && !fromMenu.some((m) => sameName(m.name, own)) && <p className="text-sm text-muted-foreground">{takenWhy(own)}</p>}
         {custom.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {custom.map((d) => (
@@ -331,56 +392,9 @@ function Pick({
           </ul>
         )}
       </section>
+      )}
 
-      {teammates.map(({ member, services }) => {
-        const addable = services.filter((s) => !taken(s.name, `copy:${s.id}`));
-        const allOn = addable.length > 0 && addable.every((s) => has(`copy:${s.id}`));
-        return (
-          <section key={member.id} className="grid gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h4 className="text-sm font-medium">{t("copyFrom", { name: member.displayName })}</h4>
-                <p className="text-sm text-muted-foreground">{t("copyHint")}</p>
-              </div>
-              {addable.length > 1 && (
-                <button
-                  type="button"
-                  className="text-sm font-medium underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-ring"
-                  onClick={() => addable.forEach((s) => (allOn ? has(`copy:${s.id}`) : !has(`copy:${s.id}`)) && toggle(copyDraft(s)))}
-                >
-                  {allOn ? t("clearAll") : t("selectAll")}
-                </button>
-              )}
-            </div>
-            <ul className="flex flex-wrap gap-2">
-              {services.map((s) => {
-                const key = `copy:${s.id}`;
-                const on = has(key);
-                const dup = !on && taken(s.name, key);
-                return (
-                  <li key={s.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      disabled={dup}
-                      title={dup ? t("alreadyHave") : undefined}
-                      onClick={() => toggle(copyDraft(s))}
-                      className={cn(chipBase, on ? chipOn : chipOff)}
-                    >
-                      {on ? <Check aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
-                      {s.name}
-                      <span className={cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>
-                        {f.cents(s.priceCents)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-
+      {canCreate && (
       <section className="grid gap-3">
         <h4 className="text-sm font-medium">{t("starterLabel")}</h4>
         {/* Trades as a filter row: one group of chips at a time keeps the phone from scrolling past fifty. */}
@@ -419,7 +433,7 @@ function Pick({
                   type="button"
                   aria-pressed={on}
                   disabled={dup}
-                  title={dup ? t("alreadyHave") : undefined}
+                  title={dup ? takenWhy(d.name) : undefined}
                   onClick={() => toggle(d)}
                   className={cn(chipBase, on ? chipOn : chipOff)}
                 >
@@ -431,6 +445,7 @@ function Pick({
           })}
         </ul>
       </section>
+      )}
     </div>
   );
 }
@@ -455,15 +470,20 @@ function DraftCard({
     <li className="grid gap-4 rounded-lg bg-muted p-4 md:p-5">
       <div className="grid gap-1.5">
         <div className="flex items-center gap-2">
-          <Input
-            id={`${id}-name`}
-            aria-label={t("name")}
-            aria-invalid={Boolean(errors.name)}
-            value={draft.name}
-            maxLength={120}
-            onChange={(e) => onChange({ name: e.target.value })}
-            className={cn(pillInputSm, "flex-1 font-medium")}
-          />
+          {draft.menuItemId ? (
+            // The business menu's name: changing it is the manager's, under Business menu.
+            <p className="flex-1 px-1 text-base font-medium">{draft.name}</p>
+          ) : (
+            <Input
+              id={`${id}-name`}
+              aria-label={t("name")}
+              aria-invalid={Boolean(errors.name)}
+              value={draft.name}
+              maxLength={120}
+              onChange={(e) => onChange({ name: e.target.value })}
+              className={cn(pillInputSm, "flex-1 font-medium")}
+            />
+          )}
           <Button
             type="button"
             variant="ghost"

@@ -201,6 +201,8 @@ export const publicSalonSchema = salonSchema.extend({
       services: z.array(
         z.object({
           id: z.string(),
+          /** The business menu item: the same service across team members ("anyone available"). */
+          menuItemId: z.string(),
           name: z.string(),
           category: z.string().nullable(),
           description: z.string().nullable(),

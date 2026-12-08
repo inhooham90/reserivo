@@ -761,11 +761,26 @@
       },
       "depositAmountFixed": "金额（$）",
       "depositAmountPercent": "百分比（%）",
-      "applyAll": "{count, plural, other {为 # 位团队成员的“{service}”使用相同定金}}",
-      "applyAllFailed": "无法保存",
-      "applyAllPartial": "已保存。部分服务未能应用该定金：",
-      "applyAllSkipped": "{who}：{problem}",
-      "applyAllDone": "完成"
+      "emptyBodyNoMenu": "商家菜单里还没有服务。经理添加商家提供的服务后，你就可以选择自己做的服务。",
+      "remove": "移除",
+      "confirmRemove": "要从 {person} 的列表中移除“{name}”吗？它仍会保留在商家菜单中。",
+      "offeringHint": "你为这项服务设定的价格和时长。时长以 5 分钟为单位；缓冲是服务后的整理时间。",
+      "fromMenuNote": "名称、描述、定金和重叠预约设置都来自商家菜单。",
+      "editOnMenu": "编辑菜单项目",
+      "menuTitle": "商家菜单",
+      "menuHint": "你的商家提供的服务。团队成员从这里添加自己做的服务，并设定自己的价格和时长。",
+      "menuAdd": "添加到菜单",
+      "menuAdded": "已向菜单添加 {count} 项服务。团队成员现在可以把它们加入自己的列表。",
+      "menuEmpty": "菜单里还没有服务。",
+      "offeredBy": "提供者：{names}",
+      "offeredByNone": "还没有人提供",
+      "depositPercentChip": "{percent}% 定金",
+      "confirmDeleteItem": "要从商家菜单中删除“{name}”吗？它也会从所有人的列表中移除。",
+      "editItemTitle": "编辑菜单项目",
+      "itemHint": "将为所有提供此服务的人保存：{names}。每人的价格和时长保持不变。",
+      "itemHintNobody": "还没有人提供。",
+      "defaultsLabel": "起始价格和时长",
+      "defaultsHint": "团队成员添加此服务时的起始价格和时长。超过 {min} 分钟可允许重叠预约。"
     },
     "serviceSetup": {
       "step": "第 {n} 步，共 {total} 步",
@@ -774,9 +789,7 @@
       "ownLabel": "自行添加",
       "ownPlaceholder": "输入服务名称",
       "ownAdd": "添加",
-      "alreadyHave": "已在你的服务列表中",
-      "copyFrom": "复制 {name} 的服务",
-      "copyHint": "价格和时长会一并复制。",
+      "alreadyHave": "已在此列表中",
       "selectAll": "全选",
       "clearAll": "全部取消",
       "starterLabel": "常见服务",
@@ -884,7 +897,15 @@
             "session60": "1 小时服务"
           }
         }
-      }
+      },
+      "pickHintMenu": "从商家菜单中选择你做的服务。下一步再设定你的价格和时长。",
+      "menuLabel": "商家菜单",
+      "menuHint": "价格和时长从菜单的设定开始，下一步可以修改。",
+      "menuNothingLeft": "商家菜单上的服务都已在此列表中。可在下方添加新服务。",
+      "menuNothingLeftMember": "商家菜单上的服务都已在你的列表中。如需新服务，请联系经理添加。",
+      "onMenu": "已在商家菜单中：请在上方选择",
+      "ownLabelMenu": "添加服务",
+      "detailsHintMenu": "这些只是起始值：团队成员添加时会设定自己的价格和时长。"
     },
     "hours": {
       "salonTitle": "商家营业时间",
