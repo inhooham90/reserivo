@@ -32,6 +32,11 @@ export default function TermsPage() {
         policy and the result are theirs. {LEGAL.legalName} is not a party to it. Questions about an appointment should
         go to the business.
       </p>
+      <p>
+        A price shown with a “+” is a starting price: the least the service costs. The final price can be higher,
+        depending on what the service involves, and the business sets it. Ask the business if you want the final price
+        confirmed before your appointment.
+      </p>
 
       <h2>3. Your account</h2>
       <ul>
@@ -48,6 +53,10 @@ export default function TermsPage() {
       <p>You are responsible for:</p>
       <ul>
         <li>The accuracy of your services, prices, hours and policies</li>
+        <li>
+          Telling a client the final price of a service you list at a starting price, before you provide it, and
+          following the pricing and consumer laws that apply to you
+        </li>
         <li>
           Having a lawful basis to hold your clients’ information, and answering their requests about it — the client
           records in your business are yours
@@ -344,8 +353,14 @@ export default function TermsPage() {
           business to settle; card disputes follow Stripe’s and the card network’s rules.
         </li>
         <li>
+          <strong>Fees.</strong> {LEGAL.product} charges no fee on deposits and keeps no part of them. Stripe charges
+          the business its own processing fee on each payment, under the business’s agreement with Stripe, and does not
+          return that fee when a deposit is refunded. If we ever introduce a fee of our own on deposits, we will email
+          the business’s managers at least 30 days before it applies.
+        </li>
+        <li>
           <strong>Businesses’ responsibilities.</strong> A business that takes deposits is responsible for its own terms,
-          its refunds, and the taxes and laws that apply to what it charges.
+          its refunds, Stripe’s fees, and the taxes and laws that apply to what it charges.
         </li>
       </ul>
 

@@ -175,7 +175,8 @@
       "cancellation": "{hours, plural, other {最晚可在预约开始前 # 小时在线免费取消。}}",
       "payAtSalon": "到店付款。",
       "depositNow": "现在需付定金",
-      "payRestAtSalon": "余款到店支付。"
+      "payRestAtSalon": "余款到店支付。",
+      "priceFromNote": "标有“起”的价格为起价。最终价格可能更高，由商家决定。"
     },
     "serviceWith": "{service} <muted>· {designer}</muted>",
     "back": {
@@ -225,7 +226,8 @@
       "createAccount": "用同一邮箱<link>创建账号</link>并完成邮箱确认后，即可在线管理或取消这笔预约。",
       "toChange": "如需更改时间，请联系 {salon}：",
       "confirmToSee": "确认 {email} 后，这笔预约会显示在“我的预约”中。请查看收件箱中的链接。",
-      "depositPaid": "已付定金 {deposit} · 到店支付 {rest}。"
+      "depositPaid": "已付定金 {deposit} · 到店支付 {rest}。",
+      "priceFromNote": "标有“起”的价格为起价。最终价格可能更高，由商家决定。"
     },
     "invite": {
       "checking": "正在核对您的邀请…",
@@ -250,10 +252,10 @@
       "stripe": "通过 Stripe 支付给 {salon}。我们不会接触到您的卡号。",
       "refundedTitle": "您的付款已退还",
       "refundedBody": "付款完成时，{service} 的时间已不再为您保留，因此您的 {amount} 定金已全额退还。请选择其他时间。"
-    }
+    },
+    "priceFromNote": "标有“起”的价格为起价。最终价格可能更高，由商家决定。"
   },
   "rating": {
-    "rated": "评分 {stars}（满分 {max}）",
     "ratedFrom": "{count} 位客户评分 {stars}（满分 {max}）"
   },
   "auth": {
@@ -1197,7 +1199,7 @@
       "policyHint": "将与上述规则一起展示给客户。",
       "savePolicy": "保存条款",
       "feesTitle": "Morrri 不从你的定金中收取任何费用",
-      "feesBody": "我们不加收任何费用，也不抽成：每笔定金都直接进入你自己的 Stripe 账户。唯一的成本是 Stripe 对每笔付款收取的标准卡处理费（美国为 2.9% + 30¢），在款项到账前由 Stripe 扣除。定金退款时，Stripe 不退还这笔手续费。<link>Stripe 价格</link>"
+      "feesBody": "我们不加收任何费用，也不抽成：每笔定金都直接进入你自己的 Stripe 账户。唯一的成本是 Stripe 对每笔付款收取的卡处理费，在款项到账前由 Stripe 扣除。在撰写本文时，大多数美国卡的费率为 2.9% + 30¢；部分卡（如国际卡）费用更高，费率由 Stripe 而非我们决定。定金退款时，Stripe 不退还这笔手续费。<link>Stripe 价格</link>"
     }
   },
   "admin": {
@@ -1450,7 +1452,7 @@
       },
       "clientsPay": {
         "q": "我的客户需要付费吗？",
-        "a": "不需要。客户免费预约，也无需注册账户。"
+        "a": "永远不用向 Morrri 付费。客户无需账户即可预约，我们从不向客户收费。如果你选择收取定金，客户是付给你的商家，而不是付给我们。"
       },
       "promo": {
         "q": "我有优惠码，在哪里输入？",

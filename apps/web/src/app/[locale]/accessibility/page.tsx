@@ -36,23 +36,23 @@ export default function AccessibilityPage() {
       <h2>What we have done</h2>
       <ul>
         <li>
-          Every pair of text and background colors is measured against the WCAG contrast ratios, in both light and
-          dark mode, and re-measured whenever a color changes
+          Every pair of text and background colors is measured against the WCAG contrast ratios, and re-measured
+          whenever a color changes
         </li>
         <li>Every control can be reached and used from the keyboard, with a clearly visible focus outline</li>
         <li>A “Skip to main content” link is the first thing the Tab key reaches on every page</li>
         <li>Form fields have labels a screen reader announces, and errors are written out in words</li>
         <li>Pages are organised with headings and landmarks, so they can be navigated by section</li>
         <li>Animations are turned off when your device asks for reduced motion</li>
-        <li>The site follows your device’s light or dark setting, and text can be enlarged without losing content</li>
+        <li>Text can be enlarged without losing content</li>
         <li>
           Booking pages and sign-in are available in English, Korean, Chinese and Spanish, and each page declares its
           language so screen readers pronounce it correctly
         </li>
       </ul>
       <p>
-        We check pages with automated testing tools and by hand. Our most recent review was on{" "}
-        {LEGAL.lastUpdated}.
+        We measure color contrast, run automated checks for common accessibility mistakes in our code, and test pages
+        by hand. This statement was last updated on {LEGAL.lastUpdated}.
       </p>
 
       <h2>Known limitations</h2>
@@ -64,8 +64,12 @@ export default function AccessibilityPage() {
           thing from the keyboard.
         </li>
         <li>
-          <strong>Languages.</strong> Some screens for business staff, the text-message consent wording, and our legal
-          pages are in English only for now.
+          <strong>Languages.</strong> Some screens for signed-in clients (your appointments and messages) and for
+          business staff, the text-message consent wording, and our legal pages are in English only for now.
+        </li>
+        <li>
+          <strong>Light appearance only.</strong> Booking pages and the app use a light color scheme and do not
+          switch to a dark one when your device asks for it.
         </li>
         <li>
           <strong>What businesses write.</strong> Each business writes its own service names and descriptions. We give

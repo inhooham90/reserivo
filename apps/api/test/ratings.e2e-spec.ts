@@ -5,7 +5,6 @@ import {
   bayesianStars,
   localToUtc,
   RATING_COUNT_VISIBLE_FROM,
-  RATING_PRIOR_STARS,
   todayIn,
   type AvailabilityResponse,
 } from '@reserivo/shared';
@@ -83,7 +82,7 @@ describe('Designer ratings (e2e)', () => {
   const publicDesigner = async () => {
     const res = await api().get(`/salons/by-slug/${slug}`).expect(200);
     return res.body.designers.find((d: { id: string }) => d.id === designerId) as {
-      rating: { stars: number; count: number | null };
+      rating: { stars: number | null; count: number | null };
     };
   };
 
@@ -125,9 +124,9 @@ describe('Designer ratings (e2e)', () => {
 
   // ---------- Before anyone has rated ----------
 
-  it('gives a designer the prior score and no count before anyone has rated', async () => {
+  it('shows no score and no count before anyone has rated', async () => {
     const designer = await publicDesigner();
-    expect(designer.rating).toEqual({ stars: RATING_PRIOR_STARS, count: null });
+    expect(designer.rating).toEqual({ stars: null, count: null });
   });
 
   // ---------- Who may rate ----------
@@ -169,30 +168,26 @@ describe('Designer ratings (e2e)', () => {
 
   // ---------- Rating ----------
 
-  it('accepts a rating once the visit is finished, and moves the score by the prior-weighted amount', async () => {
+  it('accepts a rating once the visit is finished, and still shows no score from one client', async () => {
     const token = await clientWhoHasVisited('first', addDays(todayIn(LA), 4), 600);
 
     const res = await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(200);
     expect(res.body).toMatchObject({ designerId, stars: 5 });
 
-    // One 5 against a prior of ten 4s.
     const designer = await publicDesigner();
-    expect(designer.rating.stars).toBe(bayesianStars(1, 5));
-    expect(designer.rating.count).toBeNull();
+    expect(designer.rating).toEqual({ stars: null, count: null });
   });
 
   it('replaces rather than stacks when the same client rates again', async () => {
     const token = await clientWhoHasVisited('repeat', addDays(todayIn(LA), 5), 600);
 
     await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 1 }).expect(200);
-    const afterOne = await publicDesigner();
     await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(200);
-    const afterFive = await publicDesigner();
 
     // Two clients have rated: the first a 5, this one now a 5 as well. If the
-    // second rating had stacked instead of replacing, the count would be three.
-    expect(afterFive.rating.stars).toBe(bayesianStars(2, 10));
-    expect(afterFive.rating.stars).toBeGreaterThan(afterOne.rating.stars);
+    // second rating had stacked instead of replacing, there would be three, and
+    // a score would already show (the next test counts exactly to the threshold).
+    expect((await publicDesigner()).rating).toEqual({ stars: null, count: null });
 
     const mine = await api().get('/me/ratings').set(auth(token)).expect(200);
     expect(mine.body.filter((r: { designerId: string }) => r.designerId === designerId)).toHaveLength(1);

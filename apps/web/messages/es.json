@@ -175,7 +175,8 @@
       "cancellation": "{hours, plural, one {Cancelación gratuita en línea hasta # hora antes de tu cita.} other {Cancelación gratuita en línea hasta # horas antes de tu cita.}}",
       "payAtSalon": "Pagas en persona.",
       "depositNow": "Depósito a pagar ahora",
-      "payRestAtSalon": "El resto se paga en persona."
+      "payRestAtSalon": "El resto se paga en persona.",
+      "priceFromNote": "Un precio marcado con + es un precio inicial. El precio final puede ser mayor y lo fija el negocio."
     },
     "serviceWith": "{service} <muted>con {designer}</muted>",
     "back": {
@@ -225,7 +226,8 @@
       "createAccount": "<link>Crea una cuenta</link> con el mismo correo y confírmalo para gestionar o cancelar esta reserva en línea.",
       "toChange": "Para cambiar la hora, contacta con {salon}:",
       "confirmToSee": "Aparecerá en Mis citas cuando confirmes {email}. Revisa tu bandeja de entrada para encontrar el enlace.",
-      "depositPaid": "Depósito de {deposit} pagado · {rest} a pagar en persona."
+      "depositPaid": "Depósito de {deposit} pagado · {rest} a pagar en persona.",
+      "priceFromNote": "Un precio marcado con + es un precio inicial. El precio final puede ser mayor y lo fija el negocio."
     },
     "invite": {
       "checking": "Comprobando tu invitación…",
@@ -250,10 +252,10 @@
       "stripe": "Se paga a {salon} a través de Stripe. Tu número de tarjeta nunca nos llega.",
       "refundedTitle": "Te hemos reembolsado el pago",
       "refundedBody": "Tu hora para {service} ya no estaba reservada cuando se completó el pago, así que tu depósito de {amount} se ha reembolsado entero. Elige otra hora, por favor."
-    }
+    },
+    "priceFromNote": "Un precio marcado con + es un precio inicial. El precio final puede ser mayor y lo fija el negocio."
   },
   "rating": {
-    "rated": "Valoración de {stars} sobre {max}",
     "ratedFrom": "Valoración de {stars} sobre {max} de {count, plural, one {# cliente} other {# clientes}}"
   },
   "auth": {
@@ -1197,7 +1199,7 @@
       "policyHint": "Se muestran a los clientes junto a la regla de arriba.",
       "savePolicy": "Guardar condiciones",
       "feesTitle": "Morrri no se queda con nada de tus depósitos",
-      "feesBody": "No añadimos ninguna comisión ni nos quedamos con una parte: cada depósito va directo a tu propia cuenta de Stripe. El único costo es la comisión estándar de Stripe por procesar cada pago con tarjeta (en EE. UU., 2,9 % + 30 ¢), que Stripe descuenta antes de que el dinero te llegue. Stripe no devuelve esa comisión cuando se reembolsa un depósito. <link>Precios de Stripe</link>"
+      "feesBody": "No añadimos ninguna comisión ni nos quedamos con una parte: cada depósito va directo a tu propia cuenta de Stripe. El único costo es la comisión de Stripe por procesar cada pago con tarjeta, que Stripe descuenta antes de que el dinero te llegue. Para la mayoría de las tarjetas de EE. UU. es 2,9 % + 30 ¢ al momento de escribir esto; algunas tarjetas, como las internacionales, cuestan más, y la comisión la fija Stripe, no nosotros. Stripe no devuelve esa comisión cuando se reembolsa un depósito. <link>Precios de Stripe</link>"
     }
   },
   "admin": {
@@ -1450,7 +1452,7 @@
       },
       "clientsPay": {
         "q": "¿Mis clientes pagan algo?",
-        "a": "No. Los clientes reservan gratis y no necesitan una cuenta."
+        "a": "A Morrri, nunca. Los clientes reservan sin cuenta y nunca les cobramos. Si decides pedir depósitos, los clientes se los pagan a tu negocio, no a nosotros."
       },
       "promo": {
         "q": "Tengo un código promocional. ¿Dónde lo introduzco?",

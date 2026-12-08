@@ -21,9 +21,12 @@ export const RATING_PRIOR_STARS = 4;
 export const RATING_PRIOR_WEIGHT = 10;
 
 /**
- * Below this many real ratings only the score is shown, with no count beside
- * it. A count of "1" invites a client to discount the score entirely, and a
- * count of "0" would advertise that the number is nothing but the prior.
+ * Below this many real ratings nothing is shown at all: no score, no count.
+ * A star rating on a public page is a claim that clients gave it, so a number
+ * that is only (or mostly) the prior must never be displayed. Showing "4.0"
+ * for someone nobody had rated was removed in the 2026-12-08 legal review:
+ * a rating no consumer gave is a deceptive-practices risk (FTC Act s.5, and
+ * the FTC's 2024 rule on fake reviews). Do not bring it back.
  */
 export const RATING_COUNT_VISIBLE_FROM = 3;
 
@@ -45,22 +48,20 @@ export function bayesianStars(count: number, sum: number): number {
 }
 
 export const designerRatingSchema = z.object({
-  /** Prior-weighted score, one decimal. Always present — every designer has one. */
-  stars: z.number(),
+  /** Prior-weighted score, one decimal, or null while too few clients have rated to show one. */
+  stars: z.number().nullable(),
   /**
-   * How many real ratings are behind it, or null while there are too few to
-   * show. Nulled on the server rather than hidden in the UI, so the number a
-   * client is not meant to see is never sent to their browser.
+   * How many real ratings are behind it; null together with `stars`. Both are
+   * nulled on the server rather than hidden in the UI, so a number a client is
+   * not meant to see is never sent to their browser.
    */
   count: z.number().int().nullable(),
 });
 export type DesignerRating = z.infer<typeof designerRatingSchema>;
 
 export function toDesignerRating(count: number, sum: number): DesignerRating {
-  return {
-    stars: bayesianStars(count, sum),
-    count: count >= RATING_COUNT_VISIBLE_FROM ? count : null,
-  };
+  if (count < RATING_COUNT_VISIBLE_FROM) return { stars: null, count: null };
+  return { stars: bayesianStars(count, sum), count };
 }
 
 /** A client's own rating of one designer, as returned by `GET /me/ratings`. */

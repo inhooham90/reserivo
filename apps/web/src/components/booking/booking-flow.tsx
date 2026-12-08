@@ -410,6 +410,7 @@ function Menu({
               </li>
             ))}
           </ul>
+          {withServices.some((d) => d.services.some((s) => s.priceFrom)) && <p data-component="PriceFromNote" className="text-sm text-muted-foreground">{t("priceFromNote")}</p>}
         </section>
       </div>
     );
@@ -455,6 +456,7 @@ function Menu({
                 </li>
               ))}
             </ul>
+            {d.services.some((s) => s.priceFrom) && <p data-component="PriceFromNote" className="text-sm text-muted-foreground">{t("priceFromNote")}</p>}
           </section>
         ))}
       </div>
@@ -572,6 +574,7 @@ function BookingSummary({
         <li suppressHydrationWarning>{t("timezone", { tz: f.timezone(salon.timezone) })}</li>
         <li>{t("cancellation", { hours: salon.cancelWindowHours })}</li>
         <li>{offer && text.deposit(offer) ? t("payRestAtSalon") : t("payAtSalon")}</li>
+        {offer?.options.some((o) => o.service.priceFrom) && <li>{t("priceFromNote")}</li>}
       </ul>
     </div>
   );
@@ -965,6 +968,7 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
             </>
           )}
         </p>
+        {appt.priceFrom && <p className="text-sm text-muted-foreground">{t("priceFromNote")}</p>}
         <AddToCalendar appt={appt} />
         {(appt.salon.phone || appt.salon.address) && (
           <div className="grid gap-2">

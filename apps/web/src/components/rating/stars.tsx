@@ -30,18 +30,14 @@ export function Stars({ value, className }: { value: number; className?: string 
 }
 
 /**
- * The score as a client sees it on the booking page.
- *
- * `count` is null until enough clients have rated, and the API nulls it rather
- * than the UI hiding it — so "4.0" on a new designer reads as a starting point
- * rather than as a claim that someone gave them four stars.
+ * The score as a client sees it on the booking page, always with how many
+ * clients it comes from. Until enough have rated, the API sends no score and
+ * nothing is shown: a star rating is a claim that clients gave it.
  */
 export function RatingSummary({ rating, className }: { rating: DesignerRating; className?: string }) {
   const t = useTranslations("rating");
-  const label =
-    rating.count === null
-      ? t("rated", { stars: rating.stars, max: RATING_MAX_STARS })
-      : t("ratedFrom", { stars: rating.stars, max: RATING_MAX_STARS, count: rating.count });
+  if (rating.stars === null || rating.count === null) return null;
+  const label = t("ratedFrom", { stars: rating.stars, max: RATING_MAX_STARS, count: rating.count });
 
   return (
     <span className={cn("flex items-center gap-1.5 text-sm", className)} title={label}>
@@ -50,11 +46,9 @@ export function RatingSummary({ rating, className }: { rating: DesignerRating; c
       <span aria-hidden className="tabular-nums font-medium">
         {rating.stars.toFixed(1)}
       </span>
-      {rating.count !== null && (
-        <span aria-hidden className="text-muted-foreground">
-          ({rating.count})
-        </span>
-      )}
+      <span aria-hidden className="text-muted-foreground">
+        ({rating.count})
+      </span>
     </span>
   );
 }

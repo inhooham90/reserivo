@@ -175,7 +175,8 @@
       "cancellation": "{hours, plural, other {예약 #시간 전까지 온라인으로 무료 취소할 수 있습니다.}}",
       "payAtSalon": "결제는 현장에서 합니다.",
       "depositNow": "지금 결제할 예약금",
-      "payRestAtSalon": "나머지는 방문 시 결제하세요."
+      "payRestAtSalon": "나머지는 방문 시 결제하세요.",
+      "priceFromNote": "가격 뒤에 ~ 표시가 있으면 시작 가격이에요. 최종 가격은 더 높을 수 있으며 비즈니스에서 정해요."
     },
     "serviceWith": "{service} <muted>· {designer}</muted>",
     "back": {
@@ -225,7 +226,8 @@
       "createAccount": "같은 이메일로 <link>계정을 만들고</link> 이메일을 인증하면 이 예약을 온라인으로 관리하거나 취소할 수 있습니다.",
       "toChange": "시간을 변경하려면 {salon}에 연락하세요:",
       "confirmToSee": "{email} 주소를 인증하면 내 예약에 표시됩니다. 받은편지함에서 링크를 확인하세요.",
-      "depositPaid": "예약금 {deposit} 결제 완료 · 방문 시 {rest} 결제"
+      "depositPaid": "예약금 {deposit} 결제 완료 · 방문 시 {rest} 결제",
+      "priceFromNote": "가격 뒤에 ~ 표시가 있으면 시작 가격이에요. 최종 가격은 더 높을 수 있으며 비즈니스에서 정해요."
     },
     "invite": {
       "checking": "초대를 확인하는 중…",
@@ -250,10 +252,10 @@
       "stripe": "Stripe를 통해 {salon}에 결제돼요. 카드 번호는 저희에게 전달되지 않아요.",
       "refundedTitle": "결제가 환불되었어요",
       "refundedBody": "결제가 완료되었을 때 {service} 예약 시간이 더 이상 확보되어 있지 않아, 예약금 {amount}이(가) 전액 환불되었어요. 다른 시간을 선택해 주세요."
-    }
+    },
+    "priceFromNote": "가격 뒤에 ~ 표시가 있으면 시작 가격이에요. 최종 가격은 더 높을 수 있으며 비즈니스에서 정해요."
   },
   "rating": {
-    "rated": "{max}점 만점에 {stars}점",
     "ratedFrom": "고객 {count}명 평가, {max}점 만점에 {stars}점"
   },
   "auth": {
@@ -1197,7 +1199,7 @@
       "policyHint": "위 규칙과 함께 고객에게 표시돼요.",
       "savePolicy": "규정 저장",
       "feesTitle": "Morrri는 예약금에서 아무것도 가져가지 않아요",
-      "feesBody": "수수료를 더하거나 일부를 가져가지 않아요. 모든 예약금은 비즈니스의 Stripe 계정으로 바로 들어가요. 비용은 결제마다 붙는 Stripe의 표준 카드 처리 수수료(미국 기준 2.9% + 30¢)뿐이며, 돈이 입금되기 전에 Stripe가 차감해요. 예약금을 환불해도 Stripe는 이 수수료를 돌려주지 않아요. <link>Stripe 요금 보기</link>"
+      "feesBody": "수수료를 더하거나 일부를 가져가지 않아요. 모든 예약금은 비즈니스의 Stripe 계정으로 바로 들어가요. 비용은 결제마다 붙는 Stripe의 카드 처리 수수료뿐이며, 돈이 입금되기 전에 Stripe가 차감해요. 이 글을 쓰는 시점에 대부분의 미국 카드는 2.9% + 30¢이고, 해외 카드 등 일부 카드는 더 높아요. 수수료는 저희가 아니라 Stripe가 정해요. 예약금을 환불해도 Stripe는 이 수수료를 돌려주지 않아요. <link>Stripe 요금 보기</link>"
     }
   },
   "admin": {
@@ -1450,7 +1452,7 @@
       },
       "clientsPay": {
         "q": "고객도 요금을 내나요?",
-        "a": "아니요. 고객은 무료로 예약하며 계정도 필요 없습니다."
+        "a": "Morrri에는 전혀 내지 않아요. 고객은 계정 없이 예약하고, 저희는 고객에게 요금을 받지 않아요. 예약금을 받기로 하면 고객은 저희가 아니라 비즈니스에 직접 내요."
       },
       "promo": {
         "q": "프로모션 코드가 있어요. 어디에 입력하나요?",

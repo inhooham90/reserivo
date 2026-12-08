@@ -39,7 +39,7 @@ ${p} sells software to businesses. It is not the business a client books with, a
 ## How it works
 
 - A business signs up, adds its team, services, prices and opening hours, and shares its booking link.
-- Clients pick a service, a team member (or "anyone available") and a time on that page. No account or payment is needed to book.
+- Clients pick a service, a team member (or "anyone available") and a time on that page. No account is needed to book, and ${p} never charges clients. A business may choose to ask for a deposit on some services, paid to the business itself.
 - The team sees every booking on one calendar. Double bookings are prevented before they happen, and staff can add walk-ins by hand.
 - ${reminders}
 

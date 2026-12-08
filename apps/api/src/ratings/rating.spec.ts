@@ -59,9 +59,9 @@ describe('bayesianStars', () => {
 });
 
 describe('toDesignerRating', () => {
-  it('hides the count until there are enough real ratings', () => {
+  it('shows nothing, score or count, until there are enough real ratings', () => {
     for (let n = 0; n < RATING_COUNT_VISIBLE_FROM; n++) {
-      expect(toDesignerRating(n, n * 5).count).toBeNull();
+      expect(toDesignerRating(n, n * 5)).toEqual({ stars: null, count: null });
     }
   });
 
@@ -72,7 +72,9 @@ describe('toDesignerRating', () => {
     expect(toDesignerRating(12, 60).count).toBe(12);
   });
 
-  it('always carries a score, even with nothing behind it', () => {
-    expect(toDesignerRating(0, 0)).toEqual({ stars: RATING_PRIOR_STARS, count: null });
+  // A public star rating is a claim that clients gave it (2026-12-08 legal review).
+  it('never shows the prior by itself as a score', () => {
+    expect(toDesignerRating(0, 0).stars).toBeNull();
+    expect(toDesignerRating(RATING_COUNT_VISIBLE_FROM, RATING_COUNT_VISIBLE_FROM * 5).stars).not.toBeNull();
   });
 });

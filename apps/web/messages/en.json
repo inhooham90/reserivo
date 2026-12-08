@@ -175,7 +175,8 @@
       "cancellation": "{hours, plural, one {Free cancellation online up to # hour before your appointment.} other {Free cancellation online up to # hours before your appointment.}}",
       "payAtSalon": "Pay in person.",
       "depositNow": "Deposit due now",
-      "payRestAtSalon": "Pay the rest in person."
+      "payRestAtSalon": "Pay the rest in person.",
+      "priceFromNote": "A price marked + is a starting price. The final price can be higher, and the business sets it."
     },
     "serviceWith": "{service} <muted>with {designer}</muted>",
     "back": {
@@ -225,7 +226,8 @@
       "createAccount": "<link>Create an account</link> with the same email, then confirm it, to manage or cancel this booking online.",
       "toChange": "To change your time, contact {salon}:",
       "confirmToSee": "It appears under My appointments once you confirm {email}. Check your inbox for the link.",
-      "depositPaid": "{deposit} deposit paid · {rest} to pay in person."
+      "depositPaid": "{deposit} deposit paid · {rest} to pay in person.",
+      "priceFromNote": "A price marked + is a starting price. The final price can be higher, and the business sets it."
     },
     "invite": {
       "checking": "Checking your invitation…",
@@ -250,10 +252,10 @@
       "stripe": "Paid to {salon} through Stripe. Your card number never reaches us.",
       "refundedTitle": "Your payment was refunded",
       "refundedBody": "Your time for {service} was no longer held when the payment went through, so your {amount} deposit has been refunded in full. Please choose another time."
-    }
+    },
+    "priceFromNote": "A price marked + is a starting price. The final price can be higher, and the business sets it."
   },
   "rating": {
-    "rated": "Rated {stars} out of {max}",
     "ratedFrom": "Rated {stars} out of {max} from {count, plural, one {# client} other {# clients}}"
   },
   "auth": {
@@ -1197,7 +1199,7 @@
       "policyHint": "Shown to clients beside the rule above.",
       "savePolicy": "Save terms",
       "feesTitle": "Morrri takes nothing from your deposits",
-      "feesBody": "We add no fee and keep no share: every deposit goes straight to your own Stripe account. The only cost is Stripe’s standard card processing fee on each payment (in the US, 2.9% + 30¢), which Stripe takes before the money reaches you. Stripe doesn’t give that fee back when a deposit is refunded. <link>Stripe’s pricing</link>"
+      "feesBody": "We add no fee and keep no share: every deposit goes straight to your own Stripe account. The only cost is Stripe’s own card processing fee on each payment, which Stripe takes before the money reaches you. For most US cards that is 2.9% + 30¢ as we write this; some cards, such as international ones, cost more, and Stripe sets the fee, not us. Stripe doesn’t give that fee back when a deposit is refunded. <link>Stripe’s pricing</link>"
     }
   },
   "admin": {
@@ -1450,7 +1452,7 @@
       },
       "clientsPay": {
         "q": "Do my clients pay anything?",
-        "a": "No. Clients book for free and don’t need an account."
+        "a": "Not to Morrri, ever. Clients book without an account and we never charge them. If you choose to take deposits, clients pay those to your business, not to us."
       },
       "promo": {
         "q": "I have a promo code. Where do I enter it?",
