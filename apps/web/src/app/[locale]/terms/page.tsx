@@ -321,6 +321,34 @@ export default function TermsPage() {
         </li>
       </ul>
 
+      <h2>20. Deposits</h2>
+      <p>
+        A business may ask its clients to pay a deposit, either when booking online or later through a link it sends.
+        Deposits are optional for the business, and off unless it turns them on.
+      </p>
+      <ul>
+        <li>
+          <strong>The payment is between the client and the business.</strong> A deposit is paid to the business’s own
+          Stripe account, under the business’s agreement with Stripe. {LEGAL.product} provides the software that asks for
+          it and records the result; we are not a party to the payment and do not hold the money.
+        </li>
+        <li>
+          <strong>The standard rule.</strong> A client who cancels before the business’s cancellation window gets the
+          deposit back in full. If the client cancels inside that window or does not come, the business may keep it. If
+          the business cancels, the deposit is refunded, unless the client asked it to cancel inside that window. The
+          window and any further terms of the business are shown before a client pays.
+        </li>
+        <li>
+          <strong>Refunds and disputes.</strong> Refunds go back to the card that paid, through Stripe, and banks usually
+          take several business days to show them. A question or dispute about a deposit is for the client and the
+          business to settle; card disputes follow Stripe’s and the card network’s rules.
+        </li>
+        <li>
+          <strong>Businesses’ responsibilities.</strong> A business that takes deposits is responsible for its own terms,
+          its refunds, and the taxes and laws that apply to what it charges.
+        </li>
+      </ul>
+
       <h2>Contact</h2>
       <p>
         {LEGAL.legalName}, {LEGAL.address}. Email{" "}

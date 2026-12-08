@@ -38,12 +38,21 @@ export default function PrivacyPage() {
           If you manage a business’s subscription: billing details. Card details are entered on Stripe’s pages and go
           to Stripe; we keep only a customer reference, the subscription’s status and its dates, never a card number
         </li>
+        <li>
+          If a business takes deposits: the identifier of the Stripe account it connected, and whether that account can
+          take payments. The account itself is held by Stripe under the business’s own agreement with Stripe
+        </li>
         <li>What you type to Mona, our AI assistant, and her replies — see “Mona, the AI assistant” below</li>
       </ul>
       <h3>From business clients</h3>
       <ul>
         <li>Name, email address, and an optional mobile number, given when booking</li>
         <li>Your appointments — times, services and prices</li>
+        <li>
+          If a business asks for a deposit: its amount, and whether it was paid, refunded or kept. You pay on Stripe’s
+          page, to the business’s own Stripe account; we keep Stripe’s references to the payment, never your card
+          details
+        </li>
         <li>Notes you add when booking, and notes the business keeps about you</li>
         <li>Messages exchanged with the business through {LEGAL.product}</li>
         <li>

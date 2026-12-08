@@ -22,7 +22,7 @@ export const LEGAL = {
   processors: [
     { name: 'Resend', purpose: 'sending email' },
     { name: 'Twilio', purpose: 'sending text messages' },
-    { name: 'Stripe', purpose: 'taking subscription payments from businesses' },
+    { name: 'Stripe', purpose: 'taking subscription payments from businesses, and processing the deposits clients pay to businesses that ask for them' },
     { name: 'Anthropic', purpose: 'the AI behind Mona, our assistant for business staff' },
   ],
 } as const;
