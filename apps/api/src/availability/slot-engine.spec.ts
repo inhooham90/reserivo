@@ -187,7 +187,7 @@ describe('fitting a service into the gap before an existing appointment', () => 
 });
 
 /**
- * Double booking. A service marked sharable — a colour, a perm — has processing
+ * Double booking. A service marked sharable — a color, a perm — has processing
  * time in it, so another appointment may sit on top of it. The engine is
  * deliberately stricter than the database: a hands-on appointment blocks the
  * slot whatever is being booked, and the stack has a ceiling.
@@ -202,7 +202,7 @@ describe('computeSlots with sharable appointments', () => {
     mins(computeSlots({ ...base, date: '2026-03-10', busy, ...over }));
 
   it('offers a slot on top of a sharable appointment', () => {
-    // A colour runs 12:00–14:00 but the designer is free while it develops.
+    // A color runs 12:00–14:00 but the designer is free while it develops.
     expect(day([at(720, 840, true)])).toContain(720);
   });
 

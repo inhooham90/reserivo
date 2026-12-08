@@ -116,7 +116,7 @@ export class CustomersService {
     // *of*, so a comped visit is left out rather than counted as a 0% tip.
     const tipped = completed.filter((a) => a.tipCents !== null && a.priceCentsSnapshot > 0);
     // The mean of each visit's percentage, not total tips over total spend —
-    // otherwise one expensive colour would drown out a year of haircuts.
+    // otherwise one expensive color would drown out a year of haircuts.
     const avgTipPct = tipped.length
       ? Math.round((tipped.reduce((sum, a) => sum + (a.tipCents! / a.priceCentsSnapshot) * 100, 0) / tipped.length) * 10) / 10
       : null;

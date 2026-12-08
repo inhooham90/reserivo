@@ -10,7 +10,7 @@ import { renderCampaign } from './campaign-template.js';
 describe('renderCampaign', () => {
   const mail = {
     salonName: 'Glow Salon',
-    subject: 'Spring colour, 20% off',
+    subject: 'Spring color, 20% off',
     body: 'Hello!\n\nWe have space this month.',
     unsubscribeUrl: 'https://morrri.com/u/tok-123',
   };
@@ -34,7 +34,7 @@ describe('renderCampaign', () => {
   });
 
   it('keeps the subject the salon chose', () => {
-    expect(renderCampaign(mail).subject).toBe('Spring colour, 20% off');
+    expect(renderCampaign(mail).subject).toBe('Spring color, 20% off');
   });
 
   it('splits blank-line-separated text into paragraphs', () => {

@@ -142,7 +142,7 @@ function initials(name: string): string {
 }
 
 /**
- * Block colour. Open appointments are coloured by who booked them, the one
+ * Block color. Open appointments are colored by who booked them, the one
  * distinction staff read at a glance (lavender: the client online; butter:
  * staff, which is where walk-ins land). Final states override: completed
  * greys out, a no-show is red, a cancellation is a dashed outline (DESIGN.md
@@ -159,7 +159,7 @@ function blockTone(a: StaffAppointment): string {
     default:
       return cn(
         a.source === "ONLINE" ? "bg-lavender" : "bg-butter shadow-[inset_0_0_0_1px_var(--border)]",
-        // Awaiting confirmation: the same colour, with a dashed edge to say it is not settled.
+        // Awaiting confirmation: the same color, with a dashed edge to say it is not settled.
         a.status === "PENDING" && "border border-dashed border-(--cancelled-edge)",
       );
   }

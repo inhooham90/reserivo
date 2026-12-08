@@ -36,8 +36,8 @@ export default function AccessibilityPage() {
       <h2>What we have done</h2>
       <ul>
         <li>
-          Every pair of text and background colours is measured against the WCAG contrast ratios, in both light and
-          dark mode, and re-measured whenever a colour changes
+          Every pair of text and background colors is measured against the WCAG contrast ratios, in both light and
+          dark mode, and re-measured whenever a color changes
         </li>
         <li>Every control can be reached and used from the keyboard, with a clearly visible focus outline</li>
         <li>A “Skip to main content” link is the first thing the Tab key reaches on every page</li>

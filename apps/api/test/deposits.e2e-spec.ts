@@ -173,7 +173,7 @@ describe('Deposits (e2e)', () => {
       await api()
         .post(`/salons/${salonId}/services`)
         .set(auth(ownerToken))
-        .send({ designerId, name: 'Colour', priceCents: 8000, durationMin: 60, depositType: 'FIXED', depositValue: 2000 })
+        .send({ designerId, name: 'Color', priceCents: 8000, durationMin: 60, depositType: 'FIXED', depositValue: 2000 })
         .expect(201)
     ).body.id;
 
@@ -222,11 +222,11 @@ describe('Deposits (e2e)', () => {
       const on = await api()
         .patch(`/salons/${salonId}/payments`)
         .set(auth(ownerToken))
-        .send({ depositsEnabled: true, depositPolicy: '  Colour deposits go toward your service.  ' })
+        .send({ depositsEnabled: true, depositPolicy: '  Color deposits go toward your service.  ' })
         .expect(200);
-      expect(on.body).toMatchObject({ active: true, depositPolicy: 'Colour deposits go toward your service.' });
+      expect(on.body).toMatchObject({ active: true, depositPolicy: 'Color deposits go toward your service.' });
       const page = await api().get(`/salons/by-slug/${slug}`).expect(200);
-      expect(page.body).toMatchObject({ depositsActive: true, depositPolicy: 'Colour deposits go toward your service.' });
+      expect(page.body).toMatchObject({ depositsActive: true, depositPolicy: 'Color deposits go toward your service.' });
       expect(page.body.designers[0].services[0].depositCents).toBe(2000);
     });
   });
@@ -429,10 +429,10 @@ describe('Deposits (e2e)', () => {
       mail.done();
       expect(sent).toHaveLength(1);
       expect(sent[0].to.email).toBe(who.email);
-      expect(sent[0].data).toMatchObject({ amountCents: 2000, cancelWindowHours: 24, depositPolicy: 'Colour deposits go toward your service.' });
+      expect(sent[0].data).toMatchObject({ amountCents: 2000, cancelWindowHours: 24, depositPolicy: 'Color deposits go toward your service.' });
       const token = new URL((sent[0].data as { link: string }).link).pathname.split('/').pop()!;
 
-      expect((await api().get(`/public/deposits/pay/${token}`).expect(200)).body).toMatchObject({ state: 'open', amountCents: 2000, serviceName: 'Colour' });
+      expect((await api().get(`/public/deposits/pay/${token}`).expect(200)).body).toMatchObject({ state: 'open', amountCents: 2000, serviceName: 'Color' });
       const checkout = await api().post(`/public/deposits/pay/${token}/checkout`).expect(200);
       const session = stripe.sessionOf(checkout.body.url);
       expect(stripe.sessions.get(session)!.params.success_url).toBe(`http://localhost:3000/pay/${token}?paid={CHECKOUT_SESSION_ID}`);

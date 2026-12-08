@@ -3,7 +3,7 @@ import { LEGAL } from "@/lib/legal";
 
 /**
  * The Morrri wordmark (designer's traced SVG, artboard trimmed to the letters).
- * Drawn in `currentColor`, so `text-*` colours it: ink in the header, near
+ * Drawn in `currentColor`, so `text-*` colors it: ink in the header, near
  * white in the footer.
  *
  * `period` adds the Lisa Lavender full stop from the hero ("Morrri."). It is

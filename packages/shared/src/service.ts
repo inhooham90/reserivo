@@ -3,7 +3,7 @@ import { depositProblem, serviceDepositShape } from './deposit';
 
 /**
  * A service has to be longer than this before it can be marked
- * double-bookable. The point of the flag is processing time — colour
+ * double-bookable. The point of the flag is processing time — color
  * developing, a perm setting — and a short service has none.
  */
 export const DOUBLE_BOOKING_MIN_DURATION_MIN = 35;

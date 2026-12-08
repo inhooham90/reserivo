@@ -124,7 +124,7 @@ describe('Campaigns (e2e)', () => {
     const created = await api()
       .post(`/salons/${salonId}/campaigns`)
       .set(auth(ownToken))
-      .send({ subject: 'Spring colour', body: 'We have space this month.' })
+      .send({ subject: 'Spring color', body: 'We have space this month.' })
       .expect(201);
     expect(created.body).toMatchObject({ status: 'QUEUED', recipientCount: 2, sentCount: 0, sentByName: 'Mara Manager' });
 

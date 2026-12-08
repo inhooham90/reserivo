@@ -9,7 +9,7 @@ describe('iCalendar output', () => {
   });
 
   it('escapes the characters TEXT reserves', () => {
-    expect(icsText('Cut, colour; a\\b\nnext')).toBe('Cut\\, colour\\; a\\\\b\\nnext');
+    expect(icsText('Cut, color; a\\b\nnext')).toBe('Cut\\, color\\; a\\\\b\\nnext');
   });
 
   it('folds at 75 octets without splitting a multi-byte character', () => {

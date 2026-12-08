@@ -146,7 +146,7 @@ describe('Double booking (e2e)', () => {
   // ---------- What the database allows ----------
 
   it('lets an ordinary appointment sit on top of a sharable one', async () => {
-    const color = await bookStaff(colorId, at(D1, 600), 'Colour Client').expect(201);
+    const color = await bookStaff(colorId, at(D1, 600), 'Color Client').expect(201);
     expect(color.body.allowsDoubleBooking).toBe(true);
 
     const cut = await bookStaff(cutId, at(D1, 600), 'Cut Client').expect(201);
@@ -159,27 +159,27 @@ describe('Double booking (e2e)', () => {
   });
 
   it('lets two sharable appointments overlap each other', async () => {
-    await bookStaff(colorId, at(D2, 600), 'Colour One').expect(201);
-    await bookStaff(colorId, at(D2, 600), 'Colour Two').expect(201);
+    await bookStaff(colorId, at(D2, 600), 'Color One').expect(201);
+    await bookStaff(colorId, at(D2, 600), 'Color Two').expect(201);
   });
 
   // ---------- What the slot engine offers customers ----------
 
   it('offers a customer the hour a sharable appointment is already using', async () => {
     const fresh = addDays(todayIn(LA), 9);
-    await bookStaff(colorId, at(fresh, 600), 'Colour Solo').expect(201);
+    await bookStaff(colorId, at(fresh, 600), 'Color Solo').expect(201);
     expect(await publicSlots(cutId, fresh)).toContain(600);
   });
 
   it('does not offer that hour once a hands-on appointment is also in it', async () => {
-    // D1 holds a colour and a cut at 10:00 from the tests above.
+    // D1 holds a color and a cut at 10:00 from the tests above.
     expect(await publicSlots(cutId, D1)).not.toContain(600);
     // Even a sharable service is refused on top of the hands-on cut.
     expect(await publicSlots(colorId, D1)).not.toContain(600);
   });
 
   it('caps the stack at two, so a third customer is not offered the hour', async () => {
-    // D2 holds two colours at 10:00, which the database was happy to accept.
+    // D2 holds two colors at 10:00, which the database was happy to accept.
     expect(await publicSlots(cutId, D2)).not.toContain(600);
     expect(await publicSlots(cutId, D2)).toContain(660);
   });

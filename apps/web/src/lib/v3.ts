@@ -16,7 +16,7 @@ export const pillInput = "h-12 rounded-full bg-card px-6 text-base md:text-base 
 export const pillInputSm = "h-10 rounded-full bg-card px-4 text-sm md:text-sm dark:bg-card";
 export const pillSelectSm = "h-10 rounded-full border border-input bg-card px-4 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring";
 
-/** Navy primary pill. Keeps its colour on hover and grows a little instead. */
+/** Navy primary pill. Keeps its color on hover and grows a little instead. */
 export const pillButton = cn("h-12 rounded-full px-6 hover:bg-primary", press);
 export const pillButtonSm = cn("h-10 rounded-full px-4 hover:bg-primary", press);
 /** White pill with a Line edge that darkens to Ink on hover. */

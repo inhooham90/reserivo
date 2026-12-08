@@ -211,7 +211,7 @@ A week before a business's discounted price ends (the intro months or a promo), 
 
 Businesses can take deposits from their clients into their **own** Stripe account (Connect *Standard*; we take no fee yet). Off until `STRIPE_CONNECT_WEBHOOK_SECRET` is set; Settings → Payments then says deposits aren't available. Do it all in **test mode first**, run one real test booking end to end, then repeat in live mode.
 
-1. Stripe dashboard → **Connect → Get started**: choose *Platform*, accounts that onboard through Stripe (Standard). Fill in the platform profile (what Morrri does, that businesses are paid directly). Set the branding (name, icon, colour) under Connect settings; it shows on onboarding and Checkout.
+1. Stripe dashboard → **Connect → Get started**: choose *Platform*, accounts that onboard through Stripe (Standard). Fill in the platform profile (what Morrri does, that businesses are paid directly). Set the branding (name, icon, color) under Connect settings; it shows on onboarding and Checkout.
 2. **Developers → Webhooks → Add endpoint**, and choose **"Events on Connected accounts"** (not "Your account"; Stripe sends Connect events only there):
    - URL: `https://api.morrri.com/billing/webhook/connect`
    - Events: `account.updated`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`

@@ -746,7 +746,7 @@
       "description": "Description",
       "bookable": "Bookable on the public page",
       "allowDouble": "Allow double booking?",
-      "allowDoubleHint": "For services with waiting time in them, like colour or a perm. Someone else can be booked over this one, up to two clients at a time.",
+      "allowDoubleHint": "For services with waiting time in them, like color or a perm. Someone else can be booked over this one, up to two clients at a time.",
       "saveChanges": "Save changes",
       "saving": "Saving…",
       "setUp": "Set up your services",
@@ -1160,7 +1160,7 @@
       "ruleLabel": "The rule for every deposit",
       "rule": "{hours, plural, =0 {A client who cancels before the appointment gets the deposit back. A no-show loses it.} one {A client who cancels at least # hour before gets the deposit back. A later cancellation or a no-show loses it.} other {A client who cancels at least # hours before gets the deposit back. A later cancellation or a no-show loses it.}} When you cancel, it is refunded, unless the client cancelled late and you choose to keep it.",
       "policyLabel": "Your own terms (optional)",
-      "policyPlaceholder": "For example: colour deposits can’t be refunded once the colour is mixed.",
+      "policyPlaceholder": "For example: color deposits can’t be refunded once the color is mixed.",
       "policyHint": "Shown to clients beside the rule above.",
       "savePolicy": "Save terms"
     }
