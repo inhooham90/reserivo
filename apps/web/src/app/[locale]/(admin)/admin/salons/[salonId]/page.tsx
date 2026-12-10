@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminSalonDetail } from "@reserivo/shared";
+import { salonSlugSchema, type AdminSalonDetail } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -9,6 +9,8 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { useFormat } from "@/lib/use-format";
 
@@ -71,6 +73,8 @@ export default function AdminSalonPage() {
         </CardContent>
       </Card>
 
+      <BookingAddressCard key={s.slug} salon={s} />
+
       <BillingOverrideCard salon={s} />
 
       <Card>
@@ -102,6 +106,87 @@ export default function AdminSalonPage() {
         {t("salon.seeAudit")} →
       </Link>
     </div>
+  );
+}
+
+/**
+ * The business's booking address. Site admins only (the API checks). The old
+ * address stops working at once and is free for anyone to take: nothing
+ * forwards, so no business can hoard addresses by changing theirs.
+ * Keyed by the current address so the field resets after a change.
+ */
+function BookingAddressCard({ salon }: { salon: AdminSalonDetail }) {
+  const t = useTranslations("admin.salon.address");
+  const queryClient = useQueryClient();
+  const [slug, setSlug] = useState(salon.slug);
+  const [invalid, setInvalid] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (next: string) =>
+      api<AdminSalonDetail>(`/admin/salons/${salon.id}/slug`, { method: "PUT", json: { slug: next } }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["admin", "salons", salon.id], next);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "salons"] });
+    },
+  });
+  const next = slug.trim().toLowerCase();
+
+  return (
+    <Card data-component="BookingAddressCard">
+      <CardHeader>
+        <CardTitle>{t("title")}</CardTitle>
+        <CardDescription>{t("hint")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          method="post"
+          className="grid gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const parsed = salonSlugSchema.safeParse(next);
+            if (!parsed.success) {
+              setInvalid(parsed.error.issues[0]?.message ?? t("invalid"));
+              return;
+            }
+            setInvalid(null);
+            if (confirm(t("confirm", { from: salon.slug, to: parsed.data }))) save.mutate(parsed.data);
+          }}
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="booking-address">{t("label")}</Label>
+            <div className="flex items-center gap-1">
+              <span aria-hidden className="text-sm text-muted-foreground">/</span>
+              <Input
+                id="booking-address"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={Boolean(invalid)}
+                aria-describedby={invalid ? "booking-address-error" : undefined}
+                className="max-w-sm"
+              />
+            </div>
+            {invalid && (
+              <p id="booking-address-error" className="text-sm text-destructive">
+                {invalid}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <Button type="submit" size="sm" disabled={next === salon.slug || save.isPending}>
+              {t("save")}
+            </Button>
+            {save.isSuccess && (
+              <span role="status" className="text-sm text-muted-foreground">
+                {t("saved")}
+              </span>
+            )}
+          </div>
+          {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

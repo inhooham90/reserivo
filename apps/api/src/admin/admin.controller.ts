@@ -4,7 +4,9 @@ import {
   adminUserSearchSchema,
   auditQuerySchema,
   setBillingOverrideSchema,
+  setSalonSlugSchema,
   type SetBillingOverrideInput,
+  type SetSalonSlugInput,
   type AdminSalon,
   type AdminSalonDetail,
   type AdminSearch,
@@ -74,6 +76,16 @@ export class AdminController {
     @Body(new ZodValidationPipe(setBillingOverrideSchema)) body: SetBillingOverrideInput,
   ): Promise<AdminSalonDetail> {
     return this.admin.setBillingOverride(id, body.override);
+  }
+
+  /** A new booking address. The old one stops working and is released; nothing forwards. */
+  @Put('salons/:id/slug')
+  setSlug(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(setSalonSlugSchema)) body: SetSalonSlugInput,
+  ): Promise<AdminSalonDetail> {
+    return this.admin.setSlug(admin, id, body.slug);
   }
 
   @Get('audit')

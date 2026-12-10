@@ -1280,6 +1280,15 @@
         },
         "save": "Save",
         "saved": "Saved"
+      },
+      "address": {
+        "title": "Booking address",
+        "hint": "The old address stops working at once and is free for any business to take. Links already printed or sent will break. Saved changes are in the audit log.",
+        "label": "Address",
+        "save": "Change address",
+        "saved": "Changed",
+        "confirm": "Change the booking address from /{from} to /{to}? /{from} stops working right away, and any business can then take it.",
+        "invalid": "Use lowercase letters, numbers and single hyphens"
       }
     },
     "user": {

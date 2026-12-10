@@ -1280,6 +1280,15 @@
         },
         "save": "Guardar",
         "saved": "Guardado"
+      },
+      "address": {
+        "title": "Dirección de reservas",
+        "hint": "La dirección anterior deja de funcionar al instante y cualquier negocio puede usarla. Los enlaces ya impresos o enviados dejarán de funcionar. Los cambios guardados quedan en el registro de auditoría.",
+        "label": "Dirección",
+        "save": "Cambiar dirección",
+        "saved": "Cambiada",
+        "confirm": "¿Cambiar la dirección de reservas de /{from} a /{to}? /{from} deja de funcionar de inmediato y cualquier negocio podrá usarla.",
+        "invalid": "Usa minúsculas, números y guiones simples"
       }
     },
     "user": {

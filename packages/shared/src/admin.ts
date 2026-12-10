@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { salonRolesSchema } from './roles';
 import { billingOverrideSchema, billingStateSchema, subscriptionPlanSchema } from './billing';
+import { salonSlugSchema } from './salon';
 
 /**
  * Site-admin surface. Everything here is readable only by users with
@@ -115,6 +116,10 @@ export type AdminSalonDetail = z.infer<typeof adminSalonDetailSchema>;
 /** `PUT /admin/salons/:id/billing-override`. Null hands the business back to Stripe. */
 export const setBillingOverrideSchema = z.object({ override: billingOverrideSchema.nullable() });
 export type SetBillingOverrideInput = z.infer<typeof setBillingOverrideSchema>;
+
+/** `PUT /admin/salons/:id/slug`. The old address stops working at once and is free for anyone to take. */
+export const setSalonSlugSchema = z.object({ slug: salonSlugSchema });
+export type SetSalonSlugInput = z.infer<typeof setSalonSlugSchema>;
 
 // ---------- Audit log ----------
 

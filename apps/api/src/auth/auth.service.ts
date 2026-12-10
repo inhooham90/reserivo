@@ -22,7 +22,7 @@ export interface IssuedTokens extends AuthResponse {
 }
 
 /** Prisma's P2002, or Postgres's 23505 if the adapter surfaces the raw error. */
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   if ((err as { code?: unknown } | null)?.code === 'P2002') return true;
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes('23505') || msg.includes('Unique constraint');

@@ -17,7 +17,7 @@ import {
   type SubscriptionPlan,
 } from '@reserivo/shared';
 import { AuditService } from '../audit/audit.service.js';
-import { AuthService } from '../auth/auth.service.js';
+import { AuthService, isUniqueViolation } from '../auth/auth.service.js';
 import { billingState } from '../billing/billing-state.js';
 import { BillingService } from '../billing/billing.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
@@ -183,6 +183,37 @@ export class AdminService {
   async setBillingOverride(id: string, override: BillingOverride | null): Promise<AdminSalonDetail> {
     const updated = await this.prisma.salon.updateMany({ where: { id }, data: { billingOverride: override } });
     if (updated.count === 0) throw new NotFoundException('Business not found');
+    return this.salonDetail(id);
+  }
+
+  /**
+   * Gives a business a new booking address. The old one stops working at once
+   * and is free for any business to register: nothing forwards and nothing is
+   * reserved, so nobody can collect addresses (a competitor's name, say) by
+   * changing theirs. Site admins only (the controller's guard), and audited
+   * with both addresses, since the interceptor's row would only show the new one.
+   */
+  async setSlug(admin: AuthenticatedUser, id: string, slug: string): Promise<AdminSalonDetail> {
+    const salon = await this.prisma.salon.findUnique({ where: { id }, select: { slug: true } });
+    if (!salon) throw new NotFoundException('Business not found');
+    if (salon.slug === slug) return this.salonDetail(id);
+
+    try {
+      await this.prisma.salon.update({ where: { id }, data: { slug } });
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new ConflictException('Another business already has that address');
+      throw err;
+    }
+
+    await this.audit.record({
+      user: admin,
+      salonId: id,
+      action: 'admin.salon.slug',
+      entityType: 'salons',
+      entityId: id,
+      before: { slug: salon.slug },
+      after: { slug },
+    });
     return this.salonDetail(id);
   }
 
