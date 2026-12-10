@@ -120,8 +120,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex items-center gap-1">
-              <span className="flex items-center gap-2 pr-2 text-sm font-medium">
+            {/* Wraps rather than widening the page: at 360px, or with longer labels in Spanish. */}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+              {/* The avatar is decoration (the name beside it shows only from lg); phones need the room. */}
+              <span className="hidden items-center gap-2 pr-2 text-sm font-medium sm:flex">
                 <span
                   aria-hidden
                   className="grid size-8 place-items-center rounded-full bg-lavender text-xs font-semibold shadow-[inset_0_0_0_1px_var(--border)]"

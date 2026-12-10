@@ -35,7 +35,7 @@ export const navGroup = "inline-flex h-12 max-w-full gap-1 overflow-x-auto round
 /** One item in it. Selected is navy and white, the same pair as the primary button. */
 export const navItem = (active: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring",
+    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap sm:px-5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring",
     active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-muted",
   );
 

@@ -369,11 +369,11 @@ export default function CalendarPage() {
           control takes its own line rather than wrapping wherever the date ends. */}
       <div data-component="ScheduleToolbar" role="toolbar" aria-label={t("toolbar.label")} className="grid gap-3">
         <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
-          <div data-component="DatePill" className="flex shrink-0 items-center gap-1 rounded-full bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)]">
+          <div data-component="DatePill" className="flex w-full items-center gap-0.5 rounded-full md:w-auto md:shrink-0 md:gap-1 bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)]">
             <Button variant="ghost" size="icon" className="size-10 hover:bg-surface-muted" aria-label={t("toolbar.prevDay")} onClick={() => setDate((d) => addDays(d, -1))}>
               <ChevronLeft aria-hidden />
             </Button>
-            <Button variant="ghost" size="sm" className={ghostPillSm} disabled={date === today} onClick={() => setDate(today)}>
+            <Button variant="ghost" size="sm" className={cn(ghostPillSm, "max-md:px-3")} disabled={date === today} onClick={() => setDate(today)}>
               {t("toolbar.today")}
             </Button>
             <Button variant="ghost" size="icon" className="size-10 hover:bg-surface-muted" aria-label={t("toolbar.nextDay")} onClick={() => setDate((d) => addDays(d, 1))}>
@@ -498,7 +498,8 @@ export default function CalendarPage() {
                 <div className="border-b border-border" />
                 {columns.map((m) => (
                   <div key={m.id} className="flex items-center gap-3 border-b border-border px-4 py-3 text-sm font-medium">
-                    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-lavender text-xs font-semibold shadow-[inset_0_0_0_1px_var(--border)]">
+                    {/* Decoration; on a phone the name and the link icon need the column's width. */}
+                    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-lavender text-xs font-semibold shadow-[inset_0_0_0_1px_var(--border)] max-sm:hidden">
                       {initials(m.displayName)}
                     </span>
                     <span className="truncate">{m.displayName}</span>
@@ -1345,13 +1346,18 @@ function DateLabel({ date }: { date: string }) {
       ),
     [f],
   );
+  // Phones get the short weekday and no reserved width: the long form's widest
+  // date does not fit beside the arrows at 360-390px, and the pill spans the row there anyway.
   return (
-    <span data-component="DateLabel" className="mx-2 grid text-base font-semibold whitespace-nowrap">
-      <span aria-live="polite" className="text-center [grid-area:1/1]">
+    <span data-component="DateLabel" className="mx-1 grid min-w-0 flex-1 text-base md:mx-2 font-semibold whitespace-nowrap md:flex-none">
+      <span aria-live="polite" className="truncate text-center [grid-area:1/1] md:hidden">
+        {f.localDate(date, "dayMonth")}
+      </span>
+      <span aria-live="polite" className="text-center [grid-area:1/1] max-md:hidden">
         {f.localDate(date, "dayLong")}
       </span>
       {widest.map((text) => (
-        <span key={text} aria-hidden className="invisible [grid-area:1/1]">
+        <span key={text} aria-hidden className="invisible [grid-area:1/1] max-md:hidden">
           {text}
         </span>
       ))}

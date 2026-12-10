@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { writeCurrentSalon } from "@/lib/current-salon";
 import { SalonContext, salonKeys } from "@/lib/salon-context";
 import { navGroup, navItem, pillSelectSm, textLink } from "@/lib/v3";
+import { cn } from "cn";
 
 /** Day-to-day work first; anything you set up once lives under Settings. */
 const TABS = [
@@ -100,7 +101,8 @@ export default function SalonLayout({ children, modal }: { children: ReactNode; 
                     key={tab.href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={navItem(active)}
+                    // Phones: four tabs do not fit in 312px, and the header's Settings button opens the same dialog.
+                    className={cn(navItem(active), tab.href === "/settings" && "max-sm:hidden")}
                   >
                     {t(tab.label)}
                   </Link>

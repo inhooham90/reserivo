@@ -40,7 +40,8 @@ export function SetupGuide() {
   if (!next) return <AllDone onClose={hide} pending={update.isPending} />;
 
   return (
-    <section aria-labelledby="setup-title" className="grid gap-6 rounded-lg bg-butter p-5 animate-in fade-in duration-300 md:p-8">
+    // minmax(0, 1fr): an auto column grows to its content and pushed the card past a phone's edge.
+    <section aria-labelledby="setup-title" className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-lg bg-butter p-5 animate-in fade-in duration-300 md:p-8">
       <div className="flex items-start justify-between gap-4 md:gap-6">
         <div className="grid min-w-0 gap-3">
           <h2 id="setup-title" className="text-[24px] leading-[1.25] md:text-[28px]">
@@ -53,7 +54,7 @@ export function SetupGuide() {
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:gap-6">
         <NextStep key={next} step={next} progress={data} />
 
         <div className="grid content-start gap-2">
@@ -255,7 +256,7 @@ function AllDone({ onClose, pending }: { onClose: () => void; pending: boolean }
   return (
     <section
       aria-labelledby="setup-done"
-      className="grid items-center gap-6 rounded-lg bg-butter p-5 animate-in fade-in duration-500 md:grid-cols-[minmax(0,1fr)_auto] md:p-8"
+      className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 rounded-lg bg-butter p-5 animate-in fade-in duration-500 md:grid-cols-[minmax(0,1fr)_auto] md:p-8"
     >
       <div className="grid gap-3">
         <span className="grid size-10 place-items-center rounded-full bg-foreground text-background">
