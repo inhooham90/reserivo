@@ -32,6 +32,7 @@ import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/api";
 import { salonKeys, useSalon } from "@/lib/salon-context";
 import { BillingNotice } from "@/components/billing-notice";
+import { MemberLinkButton } from "@/components/member-link-button";
 import { SetupGuide } from "@/components/setup/setup-guide";
 import { useFormat } from "@/lib/use-format";
 import { ghostPillSm, pillButtonSm, pillSelectSm, textLink } from "@/lib/v3";
@@ -501,6 +502,7 @@ export default function CalendarPage() {
                       {initials(m.displayName)}
                     </span>
                     <span className="truncate">{m.displayName}</span>
+                    <MemberLinkButton slug={salon.slug} memberId={m.id} name={m.displayName} mine={m.id === me?.id} className="-ml-1.5" />
                     <span className="ml-auto text-[13px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">
                       {t("grid.bookedCount", { count: live.filter((a) => a.designerId === m.id).length })}
                     </span>

@@ -705,6 +705,9 @@
     "team": {
       "members": "Miembros",
       "you": "Tú",
+      "copyLink": "Copiar enlace",
+      "copyLinkFor": "Copiar enlace para reservar con {name}",
+      "linkCopied": "Copiado",
       "edit": "Editar",
       "close": "Cerrar",
       "remove": "Quitar",
@@ -1667,5 +1670,10 @@
     "pay": "Pagar {amount}",
     "opening": "Abriendo el pago seguro…",
     "closed": "Esta reserva ya no admite un depósito. Escribe a {salon} si tienes dudas."
+  },
+  "memberLink": {
+    "copyMine": "Copiar tu enlace de reservas",
+    "copyFor": "Copiar el enlace de reservas de {name}",
+    "copied": "Enlace copiado. Pégalo en un mensaje o correo."
   }
 }

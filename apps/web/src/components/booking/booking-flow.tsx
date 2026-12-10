@@ -131,13 +131,17 @@ type StepKey = (typeof STEPS_WITH_MEMBER)[number];
  * step: the menu merges everyone's services, the times are everyone's free
  * times, and the server picks who when the booking is made.
  */
-export function BookingFlow({ salon, invite }: { salon: PublicSalon; invite?: string }) {
+export function BookingFlow({ salon, invite, memberId }: { salon: PublicSalon; invite?: string; memberId?: string }) {
   const t = useTranslations("booking.invite");
   const dep = useTranslations("booking.deposit");
   const withServices = salon.designers.filter((d) => d.services.length > 0);
   const pickMember = withServices.length > 1;
   const steps: readonly StepKey[] = pickMember ? STEPS_WITH_MEMBER : STEPS;
-  const [step, setStep] = useState<Step>(pickMember ? { kind: "member" } : { kind: "pick" });
+  // A team member's own link starts past the member step; Back still reaches the whole team.
+  const preselected = pickMember ? withServices.find((d) => d.id === memberId) : undefined;
+  const [step, setStep] = useState<Step>(
+    preselected ? { kind: "pick", who: preselected } : pickMember ? { kind: "member" } : { kind: "pick" },
+  );
   const [bookedAs, setBookedAs] = useState("");
   const returned = useDepositReturn(salon.slug);
 

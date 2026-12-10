@@ -2,11 +2,12 @@
 
 import { emailSchema, type CreateInvitationInput, type Invitation, type Member, type SalonRole, type UpdateMemberInput } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2 } from "lucide-react";
+import { Check, Copy, Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FieldError } from "@/components/field-error";
+import { memberBookingUrl } from "@/components/member-link-button";
 import { RolePicker } from "@/components/role-picker";
 import { SettingsRows, SettingsSection } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export default function TeamSettings() {
               canEdit={isManager || me?.id === m.id}
               isManager={isManager}
               salonId={salon.id}
+              salonSlug={salon.slug}
               startEditing={guide === "profile" && me?.id === m.id}
             />
           ))}
@@ -68,6 +70,7 @@ function MemberRow({
   canEdit,
   isManager,
   salonId,
+  salonSlug,
   startEditing = false,
 }: {
   member: Member;
@@ -75,6 +78,7 @@ function MemberRow({
   canEdit: boolean;
   isManager: boolean;
   salonId: string;
+  salonSlug: string;
   startEditing?: boolean;
 }) {
   const f = useFormat();
@@ -109,6 +113,7 @@ function MemberRow({
           </p>
           <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p>
         </div>
+        {member.roles.includes("DESIGNER") && <CopyMemberLink slug={salonSlug} member={member} />}
         {canEdit && (
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" aria-expanded={editing} className={outlinePillSm} onClick={() => setEditing((v) => !v)}>
@@ -132,6 +137,35 @@ function MemberRow({
       {remove.isError && <FieldError message={remove.error instanceof ApiError ? remove.error.message : t("removeFailed")} />}
       {editing && <MemberForm member={member} isManager={isManager} salonId={salonId} onSaved={() => setEditing(false)} />}
     </div>
+  );
+}
+
+/** The same link as the schedule's icon (`memberBookingUrl`), as a labelled button. */
+function CopyMemberLink({ slug, member }: { slug: string; member: Member }) {
+  const t = useTranslations("settings.team");
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      data-component="CopyMemberLink"
+      variant="ghost"
+      className={cn(ghostPillSm, "shrink-0")}
+      aria-label={t("copyLinkFor", { name: member.displayName })}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(memberBookingUrl(slug, member.id));
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch {
+          // No clipboard (insecure origin, denied permission): nothing to show but the label.
+        }
+      }}
+    >
+      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      {copied ? t("linkCopied") : t("copyLink")}
+      <span aria-live="polite" className="sr-only">
+        {copied ? t("linkCopied") : ""}
+      </span>
+    </Button>
   );
 }
 

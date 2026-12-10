@@ -705,6 +705,9 @@
     "team": {
       "members": "成员",
       "you": "你",
+      "copyLink": "复制链接",
+      "copyLinkFor": "复制 {name} 的预约链接",
+      "linkCopied": "已复制",
       "edit": "编辑",
       "close": "关闭",
       "remove": "移除",
@@ -1667,5 +1670,10 @@
     "pay": "支付 {amount}",
     "opening": "正在打开安全付款页面…",
     "closed": "此预约已无法再支付定金。如有疑问，请联系 {salon}。"
+  },
+  "memberLink": {
+    "copyMine": "复制你的预约链接",
+    "copyFor": "复制 {name} 的预约链接",
+    "copied": "链接已复制，可粘贴到短信或邮件中。"
   }
 }

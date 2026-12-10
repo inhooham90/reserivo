@@ -705,6 +705,9 @@
     "team": {
       "members": "멤버",
       "you": "나",
+      "copyLink": "링크 복사",
+      "copyLinkFor": "{name}님 예약 링크 복사",
+      "linkCopied": "복사됨",
       "edit": "편집",
       "close": "닫기",
       "remove": "내보내기",
@@ -1667,5 +1670,10 @@
     "pay": "{amount} 결제",
     "opening": "안전한 결제 페이지 여는 중…",
     "closed": "이 예약에는 더 이상 예약금을 결제할 수 없어요. 궁금한 점은 {salon}에 문의하세요."
+  },
+  "memberLink": {
+    "copyMine": "내 예약 링크 복사",
+    "copyFor": "{name}님 예약 링크 복사",
+    "copied": "링크를 복사했어요. 문자나 이메일에 붙여 넣으세요."
   }
 }

@@ -705,6 +705,9 @@
     "team": {
       "members": "Members",
       "you": "You",
+      "copyLink": "Copy link",
+      "copyLinkFor": "Copy link to book with {name}",
+      "linkCopied": "Copied",
       "edit": "Edit",
       "close": "Close",
       "remove": "Remove",
@@ -1667,5 +1670,10 @@
     "pay": "Pay {amount}",
     "opening": "Opening secure payment…",
     "closed": "This booking can’t take a deposit any more. Contact {salon} with any questions."
+  },
+  "memberLink": {
+    "copyMine": "Copy your booking link",
+    "copyFor": "Copy {name}’s booking link",
+    "copied": "Link copied. Paste it in a text or email."
   }
 }

@@ -14,7 +14,9 @@ import { LEGAL } from "@/lib/legal";
 import { summarizeHours } from "@/lib/format";
 import { cn } from "cn";
 
-type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ invite?: string | string[] }> };
+type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ invite?: string | string[]; with?: string | string[] }> };
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
 const container = "mx-auto w-full max-w-[calc(1200px+5rem)] px-6 md:px-10";
 
@@ -29,10 +31,14 @@ export default async function SalonPublicPage({ params, searchParams }: Props) {
   // A server component has no hooks, so `useFormat()` is unavailable here: the
   // locale comes off the route and goes to the pure formatter explicitly.
   const { locale, slug } = await params;
-  const raw = (await searchParams).invite;
-  const invite = (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
+  const query = await searchParams;
+  const invite = first(query.invite);
   const salon = await serverApi<PublicSalon>(`/salons/by-slug/${encodeURIComponent(slug)}`);
   if (!salon) notFound();
+  // A team member's own link (`?with=`, copied from Settings → Team) opens on
+  // their services. Anyone unknown, gone or without services: the whole team.
+  const bookable = salon.designers.filter((d) => d.services.length > 0);
+  const preselected = bookable.length > 1 ? bookable.find((d) => d.id === first(query.with)) : undefined;
   const t = await getTranslations({ locale, namespace: "storefront" });
   // Invitation only and no invitation in the link: the page stays a business
   // card (name, hours, how to reach them) and says how booking works here.
@@ -62,7 +68,7 @@ export default async function SalonPublicPage({ params, searchParams }: Props) {
               ? t("pausedLead")
               : uninvited
                 ? t("inviteOnlyLead")
-                : t(salon.designers.filter((d) => d.services.length > 0).length > 1 ? "chooseMember" : "chooseService")}
+                : t(bookable.length > 1 && !preselected ? "chooseMember" : "chooseService")}
           </p>
           {/* Most useful when booking is paused: the page still says how to reach them. */}
           <BusinessContact phone={salon.phone} address={salon.address} className="text-base" />
@@ -74,7 +80,7 @@ export default async function SalonPublicPage({ params, searchParams }: Props) {
               {t("inviteOnlyBody", { name: salon.name })}
             </p>
           ) : salon.acceptingBookings ? (
-            <BookingFlow salon={salon} invite={invite} />
+            <BookingFlow salon={salon} invite={invite} memberId={preselected?.id} />
           ) : (
             <p data-component="BookingPaused" className="max-w-[56ch] text-lg text-body">
               {t("pausedBody", { name: salon.name })}

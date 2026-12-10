@@ -39,8 +39,17 @@ function RegisterForm() {
     }
   });
 
-  // Signed in already: the hook above is on its way to the dashboard.
-  if (status === "authenticated") return null;
+  // Signed in: on the way to the dashboard. The card stays, or the story panel
+  // slides into its column of the auth grid until the next page arrives.
+  if (status === "authenticated") {
+    return (
+      <AuthCard title={t("register.title")}>
+        <p role="status" className="mt-4 text-lg text-body">
+          {t("login.submitting")}
+        </p>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard title={t("register.title")} description={t("register.description")}>
