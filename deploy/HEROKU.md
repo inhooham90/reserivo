@@ -230,6 +230,18 @@ Off until both keys are set. In the Cloudflare dashboard → Turnstile → Add w
 
 Set the secret and ship the web build with the site key in the same release. A secret without a site key in the page refuses every online booking ("complete the check"); a site key without the secret is harmless but checks nothing. If Cloudflare itself is unreachable, the API logs it and lets bookings through.
 
+### Analytics and error tracking (PostHog, optional)
+
+Off until the key is set: nothing loads in the browser and API errors are only logged. One key does both sides.
+
+1. Sign up at posthog.com, choosing **US Cloud**, and stay on the free plan. With no card on file it cannot bill, so a spike is dropped rather than charged. Use one project for production only; dev stays without a key.
+2. Project settings: turn on **Session replay** and **Exception autocapture**, and turn on **Discard client IP data** (the Privacy Policy says the IP address is used for location and then discarded, so this one is not optional). Under **Filter out internal and test users**, add the person property `is_site_admin = true`, so your own use stays out of the numbers.
+3. The project API key (`phc_...`) is public. Set it on the API, and pass it to the web build:
+   - `heroku config:set -a reserivo-api POSTHOG_KEY=phc_...`
+   - `$env:POSTHOG_KEY = "phc_..."` before `.\deploy\heroku-deploy.ps1` (or `POSTHOG_KEY=phc_... ./deploy/heroku-deploy.sh`), then redeploy the web image.
+
+What is sent, and what is held back, is described under "Analytics and error tracking" in CLAUDE.md. The Privacy Policy already describes it, so turning it on needs no copy change. Turning it off is the reverse: unset the config var and redeploy the web image without the key.
+
 ### Mona, the in-app assistant (optional)
 
 Off until the key is set: the "Ask Mona" button stays hidden and nothing is called. Create a key in the Claude Console (console.anthropic.com → API keys), ideally in a workspace with its own spend limit, then:

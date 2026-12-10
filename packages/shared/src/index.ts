@@ -22,3 +22,4 @@ export * from './calendar';
 export * from './business-request';
 export * from './booking-invite';
 export * from './assistant';
+export * from './observability';

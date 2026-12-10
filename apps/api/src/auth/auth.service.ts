@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AccessTokenPayload, AuthenticatedUser } from './auth.types.js';
 import { businessFlags } from './business-account.js';
 import { TOKEN_TTL_MINUTES, UserTokensService } from './user-tokens.service.js';
+import { track } from '../observability/posthog.js';
 
 export interface RequestMeta {
   userAgent?: string;
@@ -68,6 +69,7 @@ export class AuthService {
     // Nothing is claimed by email here: signing up proves nothing about the
     // address. Guest bookings are linked once the address is confirmed.
     await this.sendVerification(user);
+    track('signed_up', user.id, { is_site_admin: isSiteAdmin });
     return this.issueTokens(await this.toCurrentUser(user), meta);
   }
 
@@ -131,6 +133,7 @@ export class AuthService {
       await tx.customer.updateMany({ where: { email: updated.email, userId: null }, data: { userId: updated.id } });
       return updated;
     });
+    track('email_verified', user.id);
     return this.issueTokens(await this.toCurrentUser(user), meta);
   }
 

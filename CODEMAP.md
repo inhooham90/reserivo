@@ -57,11 +57,12 @@ Biggest files (read with offset/limit or grep first):
 | `admin` | site-admin console API, impersonation, bootstrap, Free/Trial per business | `admin.service.ts`, `site-admin.guard.ts` |
 | `audit` | interceptor logging every mutation | `audit.interceptor.ts` |
 | `config` | env schema (empty string = absent) | `env.ts` |
+| `observability` | PostHog over fetch: `track()` product events (signed_up, email_verified, business_created, appointment_booked, subscription_status_changed), `reportError()`; unhandled 500s via `ReportingExceptionFilter`, every ERROR log line (cron sweeps) via `ReportingLogger` | `posthog.ts`, `reporting.ts` |
 | `common` | `@Public`, `@OptionalAuth`, `@CurrentUser`, `ZodValidationPipe` | |
 
 ## 3. Shared (`packages/shared/src`)
 
-`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events) · `deposit.ts` (deposit types, `depositCentsFor`, payments status, pay page). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
+`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events) · `deposit.ts` (deposit types, `depositCentsFor`, payments status, pay page) · `observability.ts` (`scrubPersonal`). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
 
 ## 4. Web routes (`apps/web/src/app/[locale]`)
 
@@ -82,6 +83,7 @@ Biggest files (read with offset/limit or grep first):
 - `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx`
 - `components/assistant/mona-chat.tsx`: Mona launcher and panel, mounted in the salon layout; `proposal-card.tsx` renders a proposed change with Confirm/Cancel; `lib/assistant.ts` reads her stream
 - `lib/api.ts` (fetch wrapper, `ApiError`) · `auth.tsx` · `format.ts` + `use-format.ts` (all Intl) · `live.ts` (SSE) · `salon-context.tsx` (`useSalon`, `salonKeys`) · `v3.ts` (pill classes) · `legal.ts` · `admin-queries.ts` · `service-templates.ts`
+- `lib/analytics.ts` (PostHog loader, `before_send` URL cleaning) · `components/analytics.tsx` (identify, replay on/off per page; mounted in `providers.tsx`) · `src/instrumentation.ts` (Next server render errors)
 - `i18n/navigation.ts`: the only source of `Link`/`useRouter`/`usePathname`/`redirect`
 
 ## 6. Recipes
@@ -171,6 +173,7 @@ Each is either a deliberate trade-off (keep) or a to-do. Details of the rules li
 - Designers never receive customer phone/email anywhere, including feeds and notifications.
 - Impersonation tokens have no refresh cookie; admin routes refuse while impersonating; feeds can't be issued while impersonating.
 - Billing fails open when Stripe is misconfigured.
+- PostHog never receives an email, phone or emailed-link token: people are their user id, guests are no one, error text is scrubbed, URLs are cleaned in `before_send`, replay masks all text and inputs and runs only on business pages.
 - `api.reserivo.com` stays attached unredirected (one-click unsubscribe POSTs).
 
 ## 11. Work in progress

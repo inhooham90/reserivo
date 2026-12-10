@@ -50,6 +50,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertCanManageMember, isManager } from '../tenancy/access.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
+import { track } from '../observability/posthog.js';
 
 const DOUBLE_BOOKING_CONSTRAINT = 'appointments_no_double_booking';
 
@@ -843,7 +844,7 @@ export class AppointmentsService {
     createdByUserId: string | null;
   }): Promise<ApptRow> {
     try {
-      return await this.prisma.appointment.create({
+      const row = await this.prisma.appointment.create({
         data: {
           salonId: args.salonId,
           designerId: args.designerId,
@@ -873,6 +874,16 @@ export class AppointmentsService {
         },
         include: APPT_INCLUDE,
       });
+      // Every booking path ends here, online, anyone-available and staff alike.
+      // A guest is no one (null): bookings count, clients never become profiles.
+      track('appointment_booked', args.createdByUserId, {
+        salon_id: args.salonId,
+        source: args.source,
+        status: row.status,
+        has_deposit: Boolean(args.deposit),
+        by_invitation: Boolean(args.bookingInviteId),
+      });
+      return row;
     } catch (err) {
       if (isDoubleBooking(err)) throw new ConflictException('That time was just taken. Please pick another slot.');
       throw err;

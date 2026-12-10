@@ -100,6 +100,13 @@ const envSchema = z.object({
    * month (UTC); past it she declines until the month turns over.
    */
   ANTHROPIC_API_KEY: optionalString,
+  /**
+   * PostHog: unhandled errors and server-side product events (signups,
+   * bookings, subscriptions). Unset → errors are only logged. Never sent
+   * under NODE_ENV=test. The free plan has one project, so dev leaves it unset.
+   */
+  POSTHOG_KEY: optionalString,
+  POSTHOG_HOST: z.preprocess((v) => (v === '' ? undefined : v), z.url().default('https://us.i.posthog.com')),
   MONA_ENABLED: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['true', 'false']).default('true')),
   MONA_MONTHLY_CAP_USD: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().positive().default(20)),
   EMAIL_FROM: z.string().default('Morrri <onboarding@resend.dev>'),

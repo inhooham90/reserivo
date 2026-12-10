@@ -77,6 +77,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MONA_ENABLED: ${MONA_ENABLED:-}
       MONA_MONTHLY_CAP_USD: ${MONA_MONTHLY_CAP_USD:-}
+      # Errors and product events to PostHog; pairs with the web build arg NEXT_PUBLIC_POSTHOG_KEY.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,6 +95,8 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL to the public API origin}
         # Optional bot check on booking; pairs with the API's TURNSTILE_SECRET_KEY.
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        # Optional analytics, replay and error reports; the same public key as the API's POSTHOG_KEY.
+        NEXT_PUBLIC_POSTHOG_KEY: ${POSTHOG_KEY:-}
     environment:
       NODE_ENV: production
       # Server components call the API over the internal network.

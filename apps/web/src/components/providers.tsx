@@ -2,6 +2,7 @@
 
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { Analytics } from "@/components/analytics";
 import { AuthProvider } from "@/lib/auth";
 import { isSetupKey } from "@/lib/salon-context";
 
@@ -24,7 +25,10 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <Analytics />
+        {children}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -48,6 +48,11 @@ export default function PrivacyPage() {
           and the address and phone number it chooses to add, are shown publicly on its booking page
         </li>
         <li>What you type to Mona, our AI assistant, and her replies — see “Mona, the AI assistant” below</li>
+        <li>
+          How you use {LEGAL.product}: pages visited, which buttons are pressed (never what they say), errors, and
+          recordings of your screen in the signed-in app with every piece of text and everything you type hidden — see
+          “Usage analytics and error reports” below
+        </li>
       </ul>
       <h3>From business clients</h3>
       <ul>
@@ -81,6 +86,10 @@ export default function PrivacyPage() {
         <li>
           Whether you unsubscribed from a business’s emails, from every business’s promotions, or from all our email,
           and when
+        </li>
+        <li>
+          Which pages you view and any errors you run into, without your name, email or phone number — see “Usage
+          analytics and error reports” below. Booking pages are never recorded
         </li>
       </ul>
 
@@ -157,8 +166,8 @@ export default function PrivacyPage() {
 
       <h2>Cookies and browser storage</h2>
       <p>
-        We use only what the service needs to work. There are no advertising cookies, no analytics or tracking
-        scripts, and nothing that follows you to other websites.
+        We use what the service needs to work, plus one analytics tool of our own. There are no advertising cookies
+        and nothing that follows you to other websites.
       </p>
       <ul>
         <li>
@@ -172,15 +181,53 @@ export default function PrivacyPage() {
           <strong>Your last business.</strong> For business staff, your browser remembers which business you last
           opened, so signing in takes you back to its schedule. It stays on your device and is never sent to us.
         </li>
+        <li>
+          <strong>Usage analytics.</strong> A random identifier kept in your browser’s storage (not a cookie), so
+          our analytics can tell one visit from the next. See “Usage analytics and error reports” below.
+        </li>
       </ul>
       <p>
-        Because nothing here is used for advertising or tracking, there is nothing to opt out of. Blocking these
-        cookies will stop sign-in and the language choice from working.
+        Nothing here is used for advertising. Blocking the sign-in and language cookies will stop sign-in and the
+        language choice from working; blocking analytics changes nothing about how the service works.
       </p>
       <p>
-        <strong>Do Not Track.</strong> Some browsers can send a “Do Not Track” or Global Privacy Control signal.
-        Because we do not track you across websites or sell or share personal information, the service works the same
-        way whether or not your browser sends one.
+        <strong>Do Not Track.</strong> Some browsers can send a “Do Not Track” or Global Privacy Control signal. If
+        yours sends either one, we do not load our analytics at all, and the service otherwise works the same way. We
+        do not track you across websites, and we do not sell or share personal information.
+      </p>
+
+      <h2>Usage analytics and error reports</h2>
+      <p>
+        To find and fix problems and to learn which parts of {LEGAL.product} are used, we use PostHog, an analytics
+        service. It records which pages are viewed, which buttons are pressed and errors that happen, along with the
+        browser, device type and approximate location (country and city) that come with any web request. Your IP
+        address is used to work out that location and is then discarded.
+      </p>
+      <ul>
+        <li>
+          <strong>Never what is on the screen.</strong> The text of what you click is not recorded, and neither is
+          anything you type. Links from our emails have their private codes removed before anything is sent.
+        </li>
+        <li>
+          <strong>Counted, not named.</strong> Visitors who are not signed in, including everyone booking as a guest,
+          are counted without being identified. If you are signed in, PostHog knows you by an account number, never
+          by your name, email or phone.
+        </li>
+        <li>
+          <strong>Screen recordings, business staff only.</strong> On a business’s own pages in the signed-in app (its
+          schedule, clients, messages and settings), we record how the page is used so we can see where something
+          gets in the way. Every piece of text and everything typed is hidden in the recording, so it shows layout
+          and clicks, not anyone’s information. Booking pages, a client’s own appointments and messages, sign-in
+          pages and links from our emails are never recorded.
+        </li>
+        <li>
+          <strong>Error reports</strong> carry what went wrong and where, with email addresses and phone numbers
+          removed from the message.
+        </li>
+      </ul>
+      <p>
+        PostHog processes this for us, in the United States, and may not use it for anything else. A browser that
+        sends Do Not Track or Global Privacy Control, or that blocks the script, sends nothing.
       </p>
 
       <h2>Mona, the AI assistant</h2>
@@ -230,6 +277,7 @@ export default function PrivacyPage() {
         </li>
         <li>To let clients and businesses message each other without exchanging personal contact details</li>
         <li>To keep accounts secure and investigate misuse</li>
+        <li>To find and fix errors, and to learn which parts of the service are used, so we can improve it</li>
         <li>To meet our legal and accounting obligations</li>
       </ul>
 

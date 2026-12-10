@@ -17,13 +17,14 @@ export const LEGAL = {
   supportEmail: 'team@morrri.com',
   jurisdiction: 'the State of New Jersey, United States',
   /** Shown at the top of both documents; bump when the text changes. */
-  lastUpdated: '8 December 2026',
+  lastUpdated: '10 December 2026',
   /** Named in the privacy policy, because a reader is entitled to know. */
   processors: [
     { name: 'Resend', purpose: 'sending email' },
     { name: 'Twilio', purpose: 'sending text messages' },
     { name: 'Stripe', purpose: 'taking subscription payments from businesses, and processing the deposits clients pay to businesses that ask for them' },
     { name: 'Anthropic', purpose: 'the AI behind Mona, our assistant for business staff' },
+    { name: 'PostHog', purpose: 'usage analytics and error reports, with text and typing hidden' },
   ],
 } as const;
 

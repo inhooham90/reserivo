@@ -17,6 +17,8 @@ param(
   [string]$ApiOrigin,
   # Cloudflare Turnstile site key (public). Empty: no bot check on booking.
   [string]$TurnstileSiteKey = $env:TURNSTILE_SITE_KEY,
+  # PostHog project key (public, phc_...). Empty: no analytics or browser error reports.
+  [string]$PostHogKey = $env:POSTHOG_KEY,
   [string]$ApiApp = "reserivo-api",
   [string]$WebApp = "reserivo-web"
 )
@@ -81,7 +83,7 @@ Invoke-Step "Releasing the API" { heroku container:release web -a $ApiApp }
 
 Push-Image "Building and pushing the web image (API_URL=$ApiOrigin)" `
   "registry.heroku.com/$WebApp/web" "apps/web/Dockerfile" `
-  @("--build-arg", "NEXT_PUBLIC_API_URL=$ApiOrigin", "--build-arg", "NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TurnstileSiteKey")
+  @("--build-arg", "NEXT_PUBLIC_API_URL=$ApiOrigin", "--build-arg", "NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TurnstileSiteKey", "--build-arg", "NEXT_PUBLIC_POSTHOG_KEY=$PostHogKey")
 Invoke-Step "Releasing the web app" { heroku container:release web -a $WebApp }
 
 Write-Host ""

@@ -19,6 +19,10 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 # together with the API's TURNSTILE_SECRET_KEY.
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
+# PostHog project key (public, starts phc_). Empty = no analytics, replay or
+# browser error reports; the API takes the same key as POSTHOG_KEY.
+ARG NEXT_PUBLIC_POSTHOG_KEY=
+ENV NEXT_PUBLIC_POSTHOG_KEY=$NEXT_PUBLIC_POSTHOG_KEY
 RUN npm run build -w @reserivo/shared && npm run build -w web
 
 FROM node:24-bookworm-slim AS runtime

@@ -32,6 +32,7 @@ import { acceptsOnlineBookings, billingState, type SalonBillingFields } from './
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { discountEnd, StripeClient, StripeRequestError, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 import { verifyStripeSignature } from './stripe-signature.js';
+import { track } from '../observability/posthog.js';
 
 /** How long before a discounted price ends the business is told. */
 const PRICE_NOTICE_DAYS = 7;
@@ -444,6 +445,15 @@ export class BillingService implements OnApplicationBootstrap {
       },
     });
     this.logger.log(`business ${salon.id}: subscription ${sub.id} is ${sub.status}`);
+    // Webhooks re-sync the same state many times; only a change is an event.
+    if (sub.status !== salon.subscriptionStatus) {
+      track('subscription_status_changed', null, {
+        salon_id: salon.id,
+        from: salon.subscriptionStatus,
+        to: sub.status,
+        plan: this.planOfPrice(sub.items?.data?.[0]?.price?.id) ?? salon.subscriptionPlan,
+      });
+    }
   }
 
   /**

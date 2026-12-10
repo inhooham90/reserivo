@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RatingsService } from '../ratings/ratings.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
 import { markSetupStep } from '../setup/mark-setup-step.js';
+import { track } from '../observability/posthog.js';
 
 @Injectable()
 export class SalonsService {
@@ -57,6 +58,7 @@ export class SalonsService {
       if (input.takesAppointments) await this.salonHours.seedMemberHours(tx, created.id, membership.id);
       return created;
     });
+    track('business_created', creator.id, { salon_id: salon.id, takes_appointments: input.takesAppointments });
     return { ...this.toSalon(salon), roles };
   }
 

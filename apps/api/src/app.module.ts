@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
@@ -23,6 +23,7 @@ import { InvitationsModule } from './invitations/invitations.module.js';
 import { MembersModule } from './members/members.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { ReportingExceptionFilter } from './observability/reporting.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
 import { SalonHoursModule } from './salon-hours/salon-hours.module.js';
@@ -71,6 +72,8 @@ import { ServicesModule } from './services/services.module.js';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     // Every route is authenticated unless marked @Public().
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // Reports unhandled errors to PostHog, then answers exactly as Nest would.
+    { provide: APP_FILTER, useClass: ReportingExceptionFilter },
   ],
 })
 export class AppModule {}
