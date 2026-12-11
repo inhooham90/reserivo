@@ -424,14 +424,18 @@ export default function CalendarPage() {
               <ChevronRight aria-hidden />
             </Button>
             <DateLabel date={date} />
-            {/* Jump to any date. The native picker does the work; the input stays in the tab order. */}
-            <label className="relative mr-1 grid size-10 cursor-pointer place-items-center rounded-full hover:bg-surface-muted focus-within:ring-3 focus-within:ring-ring">
+            {/* Jump to any date. The native picker does the work; the input stays in the tab order.
+                An input ignores left/right and keeps its own width, and Android's date
+                field is ~180px: unsized and unclipped, the invisible field stuck out past
+                the screen's right edge and made the schedule wider than a phone's
+                screen (Mona's panel stretched with it). Hence size-full and overflow-hidden. */}
+            <label className="relative mr-1 grid size-10 cursor-pointer place-items-center overflow-hidden rounded-full hover:bg-surface-muted focus-within:ring-3 focus-within:ring-ring">
               <CalendarDays aria-hidden className="size-4" />
               <input
                 ref={dateInput}
                 type="date"
                 aria-label={t("toolbar.goToDate")}
-                className="absolute inset-0 cursor-pointer opacity-0"
+                className="absolute inset-0 size-full min-w-0 cursor-pointer opacity-0"
                 value={date}
                 onClick={() => dateInput.current?.showPicker?.()}
                 onChange={(e) => e.target.value && setDate(e.target.value)}
