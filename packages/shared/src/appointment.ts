@@ -251,6 +251,8 @@ export const staffBookAppointmentSchema = z
   });
 export type StaffBookAppointmentInput = z.infer<typeof staffBookAppointmentSchema>;
 
+export const PRICE_NOTE_MAX = 300;
+
 export const updateAppointmentSchema = z
   .object({
     /** CONFIRMED is only accepted to undo a no-show; other final states stay final. */
@@ -263,8 +265,16 @@ export const updateAppointmentSchema = z
     paymentMethod: paymentMethodSchema.nullable(),
     /** Tip in cents, same rules as paymentMethod. Null clears it; 0 records "no tip". */
     tipCents: z.number().int().min(0).max(1_000_000).nullable(),
-    /** What they were actually charged, when not the listed price. Same rules as tipCents; null means the listed price. */
+    /**
+     * What they were actually charged, when not the listed price; null means the
+     * listed price. Unlike the tip, it can be set while the service is under
+     * way (from its start time), because the person doing the work is the one
+     * who adds the extra treatment or finds the longer hair, and usually not
+     * the one who takes the money.
+     */
     finalPriceCents: z.number().int().min(0).max(1_000_000).nullable(),
+    /** Why the price changed ("added a toner", "hair past the shoulders"). Same gate as finalPriceCents; staff only. */
+    priceNote: z.string().trim().max(PRICE_NOTE_MAX).nullable(),
     /**
      * With status CANCELLED: keep a paid deposit instead of refunding it. Only
      * accepted inside the cancel window (a late cancellation); otherwise a
@@ -298,6 +308,8 @@ export const staffAppointmentSchema = z.object({
   tipCents: z.number().int().nullable(),
   /** What they were actually charged. Null: the listed price (priceCents). */
   finalPriceCents: z.number().int().nullable(),
+  /** Why the price changed, written by staff during or after the service. Never shown to the client. */
+  priceNote: z.string().nullable(),
   /** Not contact data, so every staff member sees it. Null when no deposit was asked for. */
   deposit: appointmentDepositSchema.nullable(),
   /** The last moment a client could cancel online: inside it, a business canceling may keep the deposit. */

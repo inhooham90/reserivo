@@ -54,8 +54,19 @@ export const customerDetailSchema = customerSchema.extend({
     noShows: z.number().int(),
     cancellations: z.number().int(),
     upcoming: z.number().int(),
+    /**
+     * The money figures (spentCents, tipCents, tippedVisits, avgTipPct) cover
+     * the visits the viewer may see amounts for: all of them for a manager,
+     * only their own for anyone else (see `history`). The counts around them
+     * (visits, no-shows, cancellations, upcoming) cover the whole business.
+     */
     spentCents: z.number().int(),
-    /** Tips recorded across those visits, in cents. */
+    /**
+     * Tips recorded across those visits, in cents. Kept in the data, but no
+     * screen shows it, for managers included (decided 2026-12-10): a running
+     * total of what someone has tipped reads badly. Per-visit tips and the
+     * average are fine.
+     */
     tipCents: z.number().int(),
     /** How many completed visits have a tip recorded — the sample behind avgTipPct. */
     tippedVisits: z.number().int(),
@@ -73,7 +84,13 @@ export const customerDetailSchema = customerSchema.extend({
       startAt: z.string(),
       status: appointmentStatusSchema,
       serviceName: z.string(),
-      priceCents: z.number().int(),
+      /**
+       * Null on another team member's visit when the viewer is not a manager:
+       * everyone sees that a visit happened, with whom and how it ended, but
+       * what a colleague charged and was tipped stays between them and the
+       * managers. finalPriceCents and tipCents are null there too.
+       */
+      priceCents: z.number().int().nullable(),
       priceFrom: z.boolean(),
       /** What they were charged, when it differed from the listed price. */
       finalPriceCents: z.number().int().nullable(),

@@ -78,16 +78,19 @@ export class MessagingService {
   }
 
   /**
-   * A customer may only open a thread with a designer at a salon that already
-   * has them on record — i.e. they have booked there. Keeps the relay from
-   * becoming a cold-outreach channel.
+   * A customer may only open a thread with a team member they have booked
+   * with. Keeps the relay from becoming a cold-outreach channel, and matches
+   * the staff side: a team member sees only the clients who booked with them.
    */
   async startMine(user: AuthenticatedUser, input: StartConversationInput): Promise<Thread> {
     const customer = await this.prisma.customer.findFirst({ where: { salonId: input.salonId, ...this.ownedBy(user) } });
     if (!customer) throw new ForbiddenException('You can message a business once you have booked with them.');
-    if (!customer.userId) await this.prisma.customer.update({ where: { id: customer.id }, data: { userId: user.id } });
 
     await this.members.findDesigner(input.salonId, input.designerId);
+    if (!(await this.hasBookedWith(customer.id, input.designerId))) {
+      throw new ForbiddenException('You can message a team member once you have booked with them.');
+    }
+    if (!customer.userId) await this.prisma.customer.update({ where: { id: customer.id }, data: { userId: user.id } });
     const conv = await this.upsertConversation(customer.id, input.designerId, input.salonId);
     if (input.body) await this.postCustomerMessage(conv, user, input.body);
     return this.threadMine(user, conv.id);
@@ -144,16 +147,25 @@ export class MessagingService {
     );
   }
 
-  /** Staff may open a thread with a customer who has an account; guests cannot be reached through the relay. */
+  /**
+   * Staff may open a thread with a customer who has an account (guests cannot
+   * be reached through the relay) and who has booked with the team member the
+   * thread belongs to. That holds for a manager opening one for someone else,
+   * too: the thread lands in that person's inbox, and they may only see
+   * clients who booked with them.
+   */
   async startStaff(tenant: TenantContext, input: StaffStartConversationInput, user: AuthenticatedUser): Promise<Thread> {
     const designerId = input.designerId ?? tenant.membership?.id;
     if (!designerId) throw new ConflictException('Choose which team member this conversation belongs to');
     assertCanManageMember(tenant, designerId);
-    await this.members.findDesigner(tenant.salonId, designerId);
+    const designer = await this.members.findDesigner(tenant.salonId, designerId);
 
-    const customer = await this.customers.findInSalon(tenant.salonId, input.customerId);
+    const customer = await this.customers.findVisible(tenant, input.customerId);
     if (!customer.userId) {
       throw new ConflictException(`${customer.name} has no Morrri account yet, so the relay cannot reach them.`);
+    }
+    if (!(await this.hasBookedWith(customer.id, designerId))) {
+      throw new ForbiddenException(`${customer.name} has not booked with ${designer.displayName}, so they cannot be messaged from that inbox.`);
     }
 
     const conv = await this.upsertConversation(customer.id, designerId, tenant.salonId);
@@ -212,6 +224,11 @@ export class MessagingService {
       throw new ForbiddenException('This conversation belongs to another team member');
     }
     return conv;
+  }
+
+  /** Any appointment, in any state, between this client and this team member. */
+  private async hasBookedWith(customerId: string, designerId: string): Promise<boolean> {
+    return (await this.prisma.appointment.count({ where: { customerId, designerId } })) > 0;
   }
 
   private upsertConversation(customerId: string, designerId: string, salonId: string): Promise<ConvRow> {

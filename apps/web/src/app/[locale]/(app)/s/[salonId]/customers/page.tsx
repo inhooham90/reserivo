@@ -92,19 +92,25 @@ function CustomerRecord({ id }: { id: string }) {
     queryFn: () => api<CustomerDetail>(`/salons/${salon.id}/customers/${id}`),
   });
 
+  const message = useMutation({
+    mutationFn: (designerId: string) => api<Thread>(`/salons/${salon.id}/conversations`, { method: "POST", json: { customerId: id, designerId } }),
+    onSuccess: (t) => router.push(`/s/${salon.id}/messages?c=${t.conversationId}`),
+  });
+
   const save = useMutation({
     mutationFn: (input: UpdateCustomerInput) => api<Customer>(`/salons/${salon.id}/customers/${id}`, { method: "PATCH", json: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "customers"] }),
   });
 
-  const message = useMutation({
-    mutationFn: () => api<Thread>(`/salons/${salon.id}/conversations`, { method: "POST", json: { customerId: id, designerId } }),
-    onSuccess: (t) => router.push(`/s/${salon.id}/messages?c=${t.conversationId}`),
-  });
-
   if (detail.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (detail.isError) return <p className="text-sm text-destructive">Could not load this customer.</p>;
   const c = detail.data;
+  // A thread belongs to a team member the client has booked with (the API
+  // refuses anyone else), so only they are offered. The derived choice falls
+  // back to the first of them rather than syncing state.
+  const bookedWith = new Set(c.history.map((h) => h.designerId));
+  const threadOwners = designers.filter((d) => bookedWith.has(d.id));
+  const chosenDesigner = threadOwners.some((d) => d.id === designerId) ? designerId : (threadOwners[0]?.id ?? "");
 
   return (
     <div className="grid gap-4">
@@ -121,16 +127,16 @@ function CustomerRecord({ id }: { id: string }) {
             </CardDescription>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {isManager && designers.length > 1 && (
-              <select className="h-8 rounded-md border border-input bg-transparent px-2 text-xs" value={designerId} onChange={(e) => setDesignerId(e.target.value)}>
-                {designers.map((d) => (
+            {isManager && threadOwners.length > 1 && (
+              <select className="h-8 rounded-md border border-input bg-transparent px-2 text-xs" value={chosenDesigner} onChange={(e) => setDesignerId(e.target.value)}>
+                {threadOwners.map((d) => (
                   <option key={d.id} value={d.id}>
                     as {d.displayName}
                   </option>
                 ))}
               </select>
             )}
-            <Button size="sm" disabled={!c.hasAccount || !designerId || message.isPending} onClick={() => message.mutate()}>
+            <Button size="sm" disabled={!c.hasAccount || !chosenDesigner || message.isPending} onClick={() => message.mutate(chosenDesigner)}>
               Message
             </Button>
           </div>
@@ -141,17 +147,24 @@ function CustomerRecord({ id }: { id: string }) {
               The relay reaches customers through their Morrri account. This customer hasn’t created one yet.
             </p>
           )}
+          {c.hasAccount && threadOwners.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              Messages go through the team member a customer booked with. This customer hasn’t booked anyone yet.
+            </p>
+          )}
           <FieldError message={message.error instanceof ApiError ? message.error.message : undefined} />
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
             <Stat label="Visits" value={String(c.stats.visits)} />
-            <Stat label="Spent" value={f.cents(c.stats.spentCents)} />
+            {/* A team member's money figures cover their own visits only (the API computes them that way). */}
+            <Stat label={isManager ? "Spent" : "Spent with you"} value={f.cents(c.stats.spentCents)} />
             <Stat
-              label="Avg tip"
+              label={isManager ? "Avg tip" : "Avg tip with you"}
               value={c.stats.avgTipPct === null ? "—" : `${c.stats.avgTipPct}%`}
+              // The count only. The total tipped is never shown, to anyone (the API still holds it).
               hint={
                 c.stats.tippedVisits === 0
                   ? "No tips recorded"
-                  : `${f.cents(c.stats.tipCents)} over ${c.stats.tippedVisits} visit${c.stats.tippedVisits === 1 ? "" : "s"}`
+                  : `Over ${c.stats.tippedVisits} visit${c.stats.tippedVisits === 1 ? "" : "s"}`
               }
             />
             <Stat label="No-shows" value={String(c.stats.noShows)} />
@@ -179,7 +192,9 @@ function CustomerRecord({ id }: { id: string }) {
                   <span className="font-medium">{f.inTz(h.startAt, salon.timezone, "dateTimeWithYear")}</span>
                   <span className="text-muted-foreground">
                     {" "}
-                    · {h.serviceName} with {h.designerName} · {h.finalPriceCents !== null ? f.cents(h.finalPriceCents) : f.servicePrice(h.priceCents, h.priceFrom)}
+                    · {h.serviceName} with {h.designerName}
+                    {/* No amounts on a colleague's visit: the API sends none (priceCents null). */}
+                    {h.priceCents !== null && <> · {h.finalPriceCents !== null ? f.cents(h.finalPriceCents) : f.servicePrice(h.priceCents, h.priceFrom)}</>}
                     {h.tipCents !== null && ` + ${f.cents(h.tipCents)} tip`}
                   </span>
                 </span>

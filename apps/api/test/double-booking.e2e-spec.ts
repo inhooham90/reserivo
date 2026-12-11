@@ -380,19 +380,33 @@ describe('Double booking (e2e)', () => {
     expect(detail.body.stats).toMatchObject({ avgTipPct: 15, tippedVisits: 2, tipCents: 1500 });
   });
 
-  it('records a final price on completion, and counts it in spend and the tip percentage', async () => {
+  it('refuses a price change before the appointment has started', async () => {
+    const appt = (await bookStaff(cutId, at(D2, 840), 'Not Yet Client').expect(201)).body;
+    const res = await api()
+      .patch(`/salons/${salonId}/appointments/${appt.id}`)
+      .set(auth())
+      .send({ finalPriceCents: 8000, priceNote: 'Long hair' })
+      .expect(409);
+    expect(res.body.message).toMatch(/once the appointment has started/i);
+  });
+
+  it('takes a price change with a note during the service, and counts it in spend and the tip percentage', async () => {
     const appt = (await bookStaff(cutId, at(addDays(todayIn(LA), -6), 600), 'Long Hair Client').expect(201)).body;
-    // Not before it is completed, like the tip.
-    const early = await api().patch(`/salons/${salonId}/appointments/${appt.id}`).set(auth()).send({ finalPriceCents: 8000 }).expect(409);
-    expect(early.body.message).toMatch(/final price can only be recorded on a completed/i);
+    // Started and still open: whoever does the work writes the new price down.
+    const during = await api()
+      .patch(`/salons/${salonId}/appointments/${appt.id}`)
+      .set(auth())
+      .send({ finalPriceCents: 8000, priceNote: 'Hair past the shoulders' })
+      .expect(200);
+    expect(during.body).toMatchObject({ status: 'CONFIRMED', finalPriceCents: 8000, priceNote: 'Hair past the shoulders' });
 
     // Cut is listed at $50; this one came to $80, and a $16 tip on it is 20%.
     const done = await api()
       .patch(`/salons/${salonId}/appointments/${appt.id}`)
       .set(auth())
-      .send({ status: 'COMPLETED', finalPriceCents: 8000, tipCents: 1600 })
+      .send({ status: 'COMPLETED', tipCents: 1600 })
       .expect(200);
-    expect(done.body).toMatchObject({ priceCents: 5000, finalPriceCents: 8000 });
+    expect(done.body).toMatchObject({ priceCents: 5000, finalPriceCents: 8000, priceNote: 'Hair past the shoulders' });
 
     const detail = await api().get(`/salons/${salonId}/customers/${appt.customer.id}`).set(auth()).expect(200);
     expect(detail.body.stats).toMatchObject({ spentCents: 8000, avgTipPct: 20 });

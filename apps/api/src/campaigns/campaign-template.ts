@@ -36,21 +36,21 @@ export function renderCampaign(mail: CampaignMail): RenderedEmail {
   const bodyHtml = paragraphs
     .map(
       (p) =>
-        `<p style="margin:0 0 14px;font:15px/1.6 -apple-system,Segoe UI,sans-serif;color:#2a2622">${esc(p).replace(/\n/g, '<br>')}</p>`,
+        `<p style="margin:0 0 14px;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;color:#45445a">${esc(p).replace(/\n/g, '<br>')}</p>`,
     )
     .join('');
 
   const footer = `
-    <hr style="margin:28px 0 16px;border:0;border-top:1px solid #e9e3da">
-    <p style="margin:0 0 6px;font:12px/1.5 -apple-system,Segoe UI,sans-serif;color:#7a7168">
+    <hr style="margin:28px 0 16px;border:0;border-top:1px solid #dcdbee">
+    <p style="margin:0 0 6px;font:13px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;color:#66657a">
       Sent by ${esc(mail.salonName)} using ${esc(LEGAL.product)}.
-      <a href="${esc(mail.unsubscribeUrl)}" style="color:#7a7168">Unsubscribe from ${esc(mail.salonName)}</a>, or from every business on ${esc(LEGAL.product)}.
+      <a href="${esc(mail.unsubscribeUrl)}" style="color:#66657a">Unsubscribe from ${esc(mail.salonName)}</a>, or from every business on ${esc(LEGAL.product)}.
     </p>
-    <p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,sans-serif;color:#7a7168">
+    <p style="margin:0;font:13px/1.55 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;color:#66657a">
       ${esc(LEGAL.legalName)}, ${esc(LEGAL.address)}
     </p>`;
 
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#faf8f4"><div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e9e3da;border-radius:12px;padding:28px"><h1 style="margin:0 0 16px;font:600 22px Georgia,serif;color:#2a2622">${esc(mail.salonName)}</h1>${bodyHtml}${footer}</div></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;padding:32px 16px 40px;background:#e9e8fc"><div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:24px;padding:28px 32px 32px"><h1 style="margin:0 0 18px;font:500 30px/1.2 Newsreader,Georgia,serif;letter-spacing:-0.01em;color:#15141f">${esc(mail.salonName)}</h1>${bodyHtml}${footer}</div></body></html>`;
 
   return { subject: mail.subject, text, html };
 }

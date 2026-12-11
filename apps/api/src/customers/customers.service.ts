@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { BLOCKING_STATUSES, SMS_PROGRAM_ENABLED, type CreateCustomerInput, type Customer, type CustomerDetail, type CustomersQuery, type UpdateCustomerInput } from '@reserivo/shared';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isManager } from '../tenancy/access.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
@@ -19,6 +20,17 @@ type CustomerRow = {
 };
 
 const CONTACT_FIELDS = ['name', 'email', 'phone'] as const;
+
+/**
+ * Which of a business's clients a person may see. Managers: all of them. A
+ * team member who is not a manager: only clients who have booked with them
+ * (any appointment, upcoming or past, in any state). Someone they have never
+ * served is not theirs to look up, read notes on or message; the same rule
+ * governs new message threads (see MessagingService).
+ */
+export function visibleCustomers(tenant: TenantContext): Prisma.CustomerWhereInput {
+  return isManager(tenant) ? {} : { appointments: { some: { designerId: tenant.membership!.id } } };
+}
 
 @Injectable()
 export class CustomersService {
@@ -70,6 +82,7 @@ export class CustomersService {
     const rows = await this.prisma.customer.findMany({
       where: {
         salonId: tenant.salonId,
+        ...visibleCustomers(tenant),
         ...(query.tag ? { tags: { has: query.tag } } : {}),
         ...(q
           ? {
@@ -91,9 +104,19 @@ export class CustomersService {
     return rows.map((r) => this.toCustomer(r, manager));
   }
 
-  /** The record plus the relationship: visit stats and history. Designers see names, not contact fields. */
+  /**
+   * The record plus the relationship: visit stats and history. Designers see
+   * names, not contact fields.
+   *
+   * Split view for anyone who is not a manager: every visit is listed (when,
+   * what, with whom, how it ended), because a client's color last month or
+   * their no-shows matter to whoever sees them next. Amounts appear only on
+   * their own visits, and the money stats are computed from those alone, so
+   * nothing a colleague charged or was tipped reaches them, not even through
+   * an average. Managers see every amount.
+   */
   async detail(tenant: TenantContext, id: string): Promise<CustomerDetail> {
-    const row = await this.findInSalon(tenant.salonId, id);
+    const row = await this.findVisible(tenant, id);
     const appts = await this.prisma.appointment.findMany({
       where: { customerId: id },
       orderBy: { startAt: 'desc' },
@@ -113,12 +136,16 @@ export class CustomersService {
     });
 
     const now = Date.now();
+    const manager = isManager(tenant);
+    const amountsShown = (a: { designerId: string }) => manager || a.designerId === tenant.membership?.id;
     const completed = appts.filter((a) => a.status === 'COMPLETED');
+    // The completed visits whose amounts this person may see: what the money stats are made of.
+    const paid = completed.filter(amountsShown);
     // What a visit cost: the recorded final price, else the listed one.
     const charged = (a: { finalPriceCents: number | null; priceCentsSnapshot: number }) => a.finalPriceCents ?? a.priceCentsSnapshot;
     // A percentage needs both a recorded tip and something to be a percentage
     // *of*, so a comped visit is left out rather than counted as a 0% tip.
-    const tipped = completed.filter((a) => a.tipCents !== null && charged(a) > 0);
+    const tipped = paid.filter((a) => a.tipCents !== null && charged(a) > 0);
     // The mean of each visit's percentage, not total tips over total spend —
     // otherwise one expensive color would drown out a year of haircuts.
     const avgTipPct = tipped.length
@@ -126,14 +153,14 @@ export class CustomersService {
       : null;
     const past = appts.filter((a) => a.startAt.getTime() < now);
     return {
-      ...this.toCustomer(row, isManager(tenant)),
+      ...this.toCustomer(row, manager),
       stats: {
         visits: completed.length,
         noShows: appts.filter((a) => a.status === 'NO_SHOW').length,
         cancellations: appts.filter((a) => a.status === 'CANCELLED').length,
         upcoming: appts.filter((a) => a.startAt.getTime() >= now && BLOCKING_STATUSES.includes(a.status)).length,
-        spentCents: completed.reduce((sum, a) => sum + charged(a), 0),
-        tipCents: completed.reduce((sum, a) => sum + (a.tipCents ?? 0), 0),
+        spentCents: paid.reduce((sum, a) => sum + charged(a), 0),
+        tipCents: paid.reduce((sum, a) => sum + (a.tipCents ?? 0), 0),
         tippedVisits: tipped.length,
         avgTipPct,
         firstVisitAt: completed.at(-1)?.startAt.toISOString() ?? null,
@@ -144,10 +171,10 @@ export class CustomersService {
         startAt: a.startAt.toISOString(),
         status: a.status,
         serviceName: a.serviceNameSnapshot,
-        priceCents: a.priceCentsSnapshot,
+        priceCents: amountsShown(a) ? a.priceCentsSnapshot : null,
         priceFrom: a.priceFrom,
-        finalPriceCents: a.finalPriceCents,
-        tipCents: a.tipCents,
+        finalPriceCents: amountsShown(a) ? a.finalPriceCents : null,
+        tipCents: amountsShown(a) ? a.tipCents : null,
         designerId: a.designerId,
         designerName: a.designer.displayName,
       })),
@@ -156,7 +183,7 @@ export class CustomersService {
 
   /** Managers may change anything; designers only notes and tags. */
   async update(tenant: TenantContext, id: string, input: UpdateCustomerInput): Promise<Customer> {
-    await this.findInSalon(tenant.salonId, id);
+    await this.findVisible(tenant, id);
     if (!isManager(tenant) && CONTACT_FIELDS.some((f) => input[f] !== undefined)) {
       throw new ForbiddenException('Only managers can edit a customer’s name or contact details');
     }
@@ -164,18 +191,40 @@ export class CustomersService {
     return this.toCustomer(row, isManager(tenant));
   }
 
-  /** Staff-created record. An exact email match returns the existing customer instead of a duplicate. */
+  /**
+   * Staff-created record. An exact email match returns the existing customer
+   * instead of a duplicate, except to a team member who could not see that
+   * record: they are told it exists rather than handed its notes. Booking the
+   * person is how they become theirs (bookStaff uses findOrCreate, which
+   * links to the record without showing it).
+   */
   async create(tenant: TenantContext, input: CreateCustomerInput): Promise<Customer> {
+    const { row, existed } = await this.findOrCreate(tenant, input);
+    if (existed && !isManager(tenant) && !(await this.prisma.customer.count({ where: { id: row.id, ...visibleCustomers(tenant) } }))) {
+      throw new ConflictException('This client is already on record. Book them an appointment and they will appear in your list.');
+    }
+    return this.toCustomer(row, isManager(tenant));
+  }
+
+  /** The record for a staff booking: matched by exact email, else new. Returns rows, so nothing is shown to the caller. */
+  async findOrCreate(tenant: TenantContext, input: CreateCustomerInput): Promise<{ row: CustomerRow; existed: boolean }> {
     if (input.email) {
       const dup = await this.prisma.customer.findFirst({ where: { salonId: tenant.salonId, email: input.email } });
-      if (dup) return this.toCustomer(dup, isManager(tenant));
+      if (dup) return { row: dup, existed: true };
     }
     const row = await this.prisma.customer.create({ data: { salonId: tenant.salonId, ...input } });
-    return this.toCustomer(row, isManager(tenant));
+    return { row, existed: false };
   }
 
   async findInSalon(salonId: string, id: string): Promise<CustomerRow> {
     const row = await this.prisma.customer.findFirst({ where: { id, salonId } });
+    if (!row) throw new NotFoundException('Customer not found');
+    return row;
+  }
+
+  /** findInSalon, narrowed to the clients this person may see. Anyone else is a 404, the same as a record that does not exist. */
+  async findVisible(tenant: TenantContext, id: string): Promise<CustomerRow> {
+    const row = await this.prisma.customer.findFirst({ where: { id, salonId: tenant.salonId, ...visibleCustomers(tenant) } });
     if (!row) throw new NotFoundException('Customer not found');
     return row;
   }

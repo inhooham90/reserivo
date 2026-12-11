@@ -1,76 +1,81 @@
 "use client";
 
-import { RATING_MAX_STARS, type MyRating } from "@reserivo/shared";
+import { RATING_DIMENSIONS, type MyRating, type RateDesignerInput } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { RatingForm } from "@/components/rating/rating-form";
+import { Stars } from "@/components/rating/stars";
+import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
-import { cn } from "cn";
 
 export const myRatingsKey = ["me", "ratings"] as const;
 
 /**
- * Five stars a client can click to rate the designer who did their service.
+ * Rating the team member who did a completed visit, from My appointments.
  *
- * One rating per designer: clicking again replaces it, which is why the
- * request is a PUT and why an existing score is shown selected rather than the
- * control disappearing once used. People change their minds about a haircut a
- * week later.
+ * One rating per team member: saving again replaces it, which is why the
+ * request is a PUT and why an existing rating is shown with "Change" rather
+ * than the control disappearing once used. People change their minds about a
+ * haircut a week later. The same rating can be changed from any review link
+ * they were emailed.
  *
  * Only ever rendered against a completed appointment. The API enforces that
- * independently — this is the affordance, not the rule.
+ * independently: this is the affordance, not the rule.
  */
 export function RateDesigner({ designerId, designerName }: { designerId: string; designerName: string }) {
+  const t = useTranslations("rating");
   const queryClient = useQueryClient();
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
 
   const mine = useQuery({ queryKey: myRatingsKey, queryFn: () => api<MyRating[]>("/me/ratings") });
-  const saved = mine.data?.find((r) => r.designerId === designerId)?.stars ?? null;
+  const saved = mine.data?.find((r) => r.designerId === designerId) ?? null;
 
   const rate = useMutation({
-    mutationFn: (stars: number) => api<MyRating>(`/me/ratings/${designerId}`, { method: "PUT", json: { stars } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: myRatingsKey }),
+    mutationFn: (rating: RateDesignerInput) => api<MyRating>(`/me/ratings/${designerId}`, { method: "PUT", json: rating }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: myRatingsKey });
+      setOpen(false);
+    },
   });
 
-  // What the stars look like right now: the hovered value while pointing, the
-  // saved one otherwise.
-  const shown = hovered ?? saved ?? 0;
+  if (open) {
+    return (
+      <div data-component="RateDesigner" className="grid basis-full gap-4 rounded-lg bg-muted/60 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">{t("rate", { name: designerName })}</p>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+            {t("cancel")}
+          </Button>
+        </div>
+        <RatingForm
+          initial={saved}
+          saving={rate.isPending}
+          error={rate.error ? (rate.error instanceof ApiError ? rate.error.message : t("failed")) : undefined}
+          onSave={(rating) => rate.mutate(rating)}
+        />
+      </div>
+    );
+  }
+
+  if (saved) {
+    // What they gave, as one number: the plain average of their four answers.
+    const average = RATING_DIMENSIONS.reduce((sum, d) => sum + saved[d], 0) / RATING_DIMENSIONS.length;
+    return (
+      <span data-component="RateDesigner" className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground">{t("yours")}</span>
+        <Stars value={average} />
+        <span className="sr-only">{average.toFixed(1)}</span>
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          {t("change")}
+        </Button>
+      </span>
+    );
+  }
 
   return (
-    <span className="flex items-center gap-1.5">
-      <span
-        role="radiogroup"
-        aria-label={`Rate ${designerName}`}
-        className="flex items-center"
-        onMouseLeave={() => setHovered(null)}
-      >
-        {Array.from({ length: RATING_MAX_STARS }, (_, i) => i + 1).map((star) => (
-          <button
-            key={star}
-            type="button"
-            role="radio"
-            aria-checked={saved === star}
-            aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
-            disabled={rate.isPending}
-            onMouseEnter={() => setHovered(star)}
-            onFocus={() => setHovered(star)}
-            onBlur={() => setHovered(null)}
-            onClick={() => rate.mutate(star)}
-            className={cn(
-              "px-0.5 text-base leading-none transition-colors disabled:opacity-50",
-              "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              star <= shown ? "text-primary" : "text-muted-foreground/35 hover:text-primary/60",
-            )}
-          >
-            ★
-          </button>
-        ))}
-      </span>
-      {rate.isError && (
-        <span className="text-xs text-destructive">
-          {rate.error instanceof ApiError ? rate.error.message : "Could not save"}
-        </span>
-      )}
-      {!rate.isError && saved !== null && <span className="text-xs text-muted-foreground">Thanks</span>}
-    </span>
+    <Button data-component="RateDesigner" size="sm" variant="outline" onClick={() => setOpen(true)}>
+      {t("rate", { name: designerName })}
+    </Button>
   );
 }

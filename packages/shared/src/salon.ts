@@ -31,6 +31,7 @@ const RESERVED_SLUGS = new Set([
   'privacy',
   'register',
   'reset-password',
+  'review',
   's',
   'settings',
   'sms',
@@ -91,6 +92,12 @@ export const salonPoliciesSchema = z.object({
    * account or email). Null is no limit. Staff bookings ignore it.
    */
   maxUpcomingPerClient: z.number().int().min(1).max(MAX_UPCOMING_PER_CLIENT_CEILING).nullable(),
+  /**
+   * Email clients after a completed visit asking them to rate the team member
+   * (rating.ts, REVIEW_REQUEST_*). On for new businesses. Turning it on never
+   * reaches back: only visits that end after the switch are asked about.
+   */
+  reviewRequests: z.boolean(),
 });
 export type SalonPolicies = z.infer<typeof salonPoliciesSchema>;
 

@@ -256,7 +256,36 @@
     "priceFromNote": "A price marked + is a starting price. The final price can be higher, and the business sets it."
   },
   "rating": {
-    "ratedFrom": "Rated {stars} out of {max} from {count, plural, one {# client} other {# clients}}"
+    "ratedFrom": "Rated {stars} out of {max} from {count, plural, one {# client} other {# clients}}",
+    "starLabel": "{count, plural, one {# star} other {# stars}}",
+    "dimensions": {
+      "quality": {
+        "label": "Quality",
+        "hint": "How good was the work?"
+      },
+      "friendliness": {
+        "label": "Friendliness",
+        "hint": "How did they make you feel?"
+      },
+      "price": {
+        "label": "Value",
+        "hint": "Was it worth the price?"
+      },
+      "punctuality": {
+        "label": "Punctuality",
+        "hint": "Did things start and finish on time?"
+      }
+    },
+    "anonymous": "Your name is never shown with your rating. You can change it any time.",
+    "allFour": "Rate all four to save.",
+    "save": "Save my rating",
+    "saving": "Saving…",
+    "failed": "Could not save. Please try again.",
+    "rate": "Rate {name}",
+    "change": "Change",
+    "yours": "Your rating",
+    "cancel": "Cancel",
+    "notYet": "A score appears once {count} clients have rated."
   },
   "auth": {
     "email": "Email",
@@ -340,14 +369,9 @@
       "sent": "Sent. Check your inbox."
     },
     "salon": {
-      "schedule": "Schedule",
-      "customers": "Customers",
-      "messages": "Messages",
-      "settings": "Settings",
       "bookingPage": "Booking page: <link>/{slug}</link> · {timezone}",
       "switch": "Switch business",
-      "noAccess": "You do not have access to this business.",
-      "tabsLabel": "Business sections"
+      "noAccess": "You do not have access to this business."
     },
     "menu": {
       "yourSalons": "Your businesses",
@@ -355,6 +379,7 @@
     },
     "primaryLabel": "Main",
     "schedule": "Schedule",
+    "customers": "Customers",
     "personal": "Personal",
     "myMessages": "My messages",
     "unread": "{count} unread"
@@ -362,6 +387,7 @@
   "schedule": {
     "toolbar": {
       "label": "Calendar controls",
+      "dateLabel": "Date",
       "prevDay": "Previous day",
       "today": "Today",
       "nextDay": "Next day",
@@ -369,7 +395,8 @@
       "showDesigner": "Show team member",
       "everyone": "Everyone",
       "showCancelled": "Show canceled",
-      "newAppointment": "New appointment"
+      "newAppointment": "New appointment",
+      "newShort": "New"
     },
     "noDesigners": "Nobody takes appointments yet. Give someone the “Takes appointments” role under <link>Settings, Team</link>.",
     "hint": {
@@ -450,15 +477,14 @@
       "noShowFrom": "No-show can be marked from {time}, {grace} minutes after the start.",
       "confirmComplete": "Mark {client}’s {service} as completed? Completed is final: unlike a no-show, it cannot be undone.",
       "howPaid": "How did they pay? Optional.",
-      "tipOptional": "Tip? Optional.",
       "enterAmount": "Enter a dollar amount.",
-      "yesComplete": "Yes, complete",
+      "yesComplete": "Complete",
       "notYet": "Not yet",
       "confirmNoShow": "Mark {client} as a no-show? It counts on their record in the customer list. You can undo it.",
-      "yesNoShow": "Yes, no-show",
-      "keepBooked": "Keep as booked",
-      "cancelReason": "Cancel reason (optional)",
+      "yesNoShow": "Confirm no-show",
       "cancelConfirm": "Cancel this appointment?",
+      "yesCancel": "Cancel appointment",
+      "back": "Back",
       "cancel": "Cancel",
       "payment": "Payment",
       "tapToClear": "Tap again to clear it.",
@@ -495,7 +521,15 @@
       },
       "finalPrice": "Final price",
       "finalPriceListed": "Listed at {price}. Change it if they were charged something else.",
-      "finalPriceListedFrom": "Listed as starting at {price}. Enter what they were actually charged."
+      "finalPriceListedFrom": "Listed as starting at {price}. Enter what they were actually charged.",
+      "price": {
+        "label": "Price",
+        "noteLabel": "What changed",
+        "notePlaceholder": "What changed, e.g. added a toner",
+        "noteRequired": "Say what changed, so whoever takes payment knows.",
+        "duringHint": "Listed at {price}. Added something, or took longer? Update it here for whoever takes payment.",
+        "noteShown": "Price {price}:"
+      }
     },
     "form": {
       "title": "New appointment",
@@ -521,6 +555,24 @@
       "booking": "Booking…",
       "bookAt": "Book {service} at {time}",
       "book": "Book"
+    },
+    "view": {
+      "label": "Schedule view",
+      "blocks": "Blocks",
+      "calendar": "Calendar"
+    },
+    "blocks": {
+      "label": "Appointments for the day",
+      "now": "Now",
+      "emptyPast": "Nothing was booked on this day.",
+      "emptyFuture": "Nothing booked yet. Tap New appointment to add one."
+    },
+    "summary": {
+      "appointments": "{count, plural, one {# appointment} other {# appointments}}",
+      "booked": "{duration} booked",
+      "free": "{duration} free",
+      "showCancelled": "Show {count} canceled",
+      "cancelled": "{count} canceled"
     }
   },
   "setup": {
@@ -1153,7 +1205,11 @@
       "copy": "Copy",
       "copied": "Copied",
       "revoke": "Turn off",
-      "revokeConfirm": "Turn off this link? It stops working right away. Bookings already made through it stay."
+      "revokeConfirm": "Turn off this link? It stops working right away. Bookings already made through it stay.",
+      "reviewsTitle": "Ratings",
+      "reviewsHint": "Clients rate the person who did their visit on quality, friendliness, value and punctuality.",
+      "reviewsLabel": "Email clients for a rating after a visit",
+      "reviewsDetail": "Two hours after a completed visit, the client gets one email. If they don’t rate, a later visit may ask again, never within 30 days and at most three times. Once they rate, they’re never asked again. Turning this on doesn’t email anyone about earlier visits."
     },
     "payments": {
       "managersOnly": "Only managers can change payments.",
@@ -1551,6 +1607,19 @@
     "doneTitle": "You’re booked",
     "summary": "{service} with {designer} at {salon}",
     "account": "To see or cancel your bookings in one place, <link>sign in or create an account</link> with the same email."
+  },
+  "review": {
+    "metaTitle": "Rate your visit · {product}",
+    "title": "How was {designer}?",
+    "summary": "{service} at {salon}, {date}",
+    "already": "You rated them before. Change anything you like and save.",
+    "loading": "Loading…",
+    "invalidTitle": "This link doesn’t work",
+    "invalid": "It may have been mistyped, or the visit it was about was changed. You can still rate from My appointments if you have an account.",
+    "failed": "Could not save. Please try again.",
+    "doneTitle": "Thank you",
+    "done": "Your rating of {designer} is saved. Use the same link any time to change it.",
+    "changeAgain": "Change my rating"
   },
   "assistant": {
     "open": "Ask Mona",

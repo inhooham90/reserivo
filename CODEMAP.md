@@ -47,7 +47,7 @@ Biggest files (read with offset/limit or grep first):
 | `notifications` | email transport (Resend/Log), SMS (Twilio), templates | `templates.ts`, `notifications.types.ts` |
 | `reminders` | cron sweep for reminders | `reminders.service.ts` |
 | `campaigns` | marketing email, unsubscribe scopes | `campaigns.service.ts`, `campaign-template.ts` |
-| `ratings` | designer ratings (under `me/`) | |
+| `ratings` | designer ratings in four parts (`me/ratings`), staff breakdown (`salons/:id/ratings`), emailed review link (`public/reviews/:token`), review-request sweep (`review-requests.service.ts`, every 10 min) | |
 | `assistant` | Mona: read tools and confirm-first change actions over the services above, streaming chat and confirm (SSE over POST), conversations with a pending proposal, monthly cap and daily limit | `assistant.service.ts` (loop, pause/confirm, metering), `assistant.tools.ts` (reads), `assistant.actions.ts` (prepare/execute changes), `assistant.prompt.ts` |
 | `deposits` | Settings → Payments: Connect onboarding, the deposits switch, the business's terms; `isActive`, settle, refund | `deposits.service.ts`, `payments.controller.ts`; client/staff/webhook routes in `appointments/deposits.controller.ts` |
 | `billing` | Stripe over fetch, webhook, checkout/portal; Free/Trial admin override | `billing.service.ts`, `billing-state.ts` (who may take online bookings), `stripe-signature.ts` |
@@ -62,14 +62,14 @@ Biggest files (read with offset/limit or grep first):
 
 ## 3. Shared (`packages/shared/src`)
 
-`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events) · `deposit.ts` (deposit types, `depositCentsFor`, payments status, pay page) · `observability.ts` (`scrubPersonal`). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
+`salon.ts` (salon schemas, `RESERVED_SLUGS`, phone schema, `telHref`/`mapsHref`) · `address.ts` (`US_STATES`, `businessAddressSchema`, `formatAddress`, `ADDRESS_COLUMNS`) · `appointment.ts` (statuses, time gates) · `availability.ts` · `time.ts` (only place for tz conversion) · `calendar.ts` (`buildIcs`, Google URLs) · `business-request.ts` · `billing.ts` (price copy) · `setup.ts` · `rating.ts` (four dimensions, `masterStars`, `REVIEW_REQUEST_*`) · `campaign.ts` · `message.ts` · `customer.ts` · `member.ts` · `roles.ts` · `invitation.ts` · `auth.ts` · `admin.ts` · `legal.ts` (`SMS_PROGRAM_ENABLED`, company details) · `locale.ts` · `assistant.ts` (Mona chat input, status, stream events) · `deposit.ts` (deposit types, `depositCentsFor`, payments status, pay page) · `observability.ts` (`scrubPersonal`). New file → add to `index.ts`. After editing: `npm run -w @reserivo/shared build`, then restart the `api` container.
 
 ## 4. Web routes (`apps/web/src/app/[locale]`)
 
 - Public: `page.tsx` (home), `[slug]` (booking page), `pricing`, `terms`, `privacy`, `accessibility`, `sms`, `invite/[token]`, `u/[token]` (unsubscribe)
 - `(auth)`: login, register, forgot-password, reset-password, verify-email
 - `(app)`: `dashboard` (redirector only), `appointments` (client's bookings + personal calendar feed), `messages[/id]`, `settings` (account: your businesses, create, **business request**)
-- Public also: `confirm/[token]` (guest booking confirmation, button press). `[slug]` (its address is changed only by a site admin, on the admin business page; the old one is released, not forwarded) reads `?invite=` and shows an invitation-only notice without one, `?with={membershipId}` to open on one team member's services (copied from the link icon beside each name in the schedule's column headers, `components/member-link-button.tsx`, or "Copy link" in Settings → Team; unknown ids fall back to the whole team), and `?deposit=`/`?deposit_cancelled=` on return from Stripe. `pay/[token]`: the deposit request link staff send.
+- Public also: `confirm/[token]` (guest booking confirmation, button press). `[slug]` (its address is changed only by a site admin, on the admin business page; the old one is released, not forwarded) reads `?invite=` and shows an invitation-only notice without one, `?with={membershipId}` to open on one team member's services (copied from the link icon beside each name in the schedule's column headers, `components/member-link-button.tsx`, or "Copy link" in Settings → Team; unknown ids fall back to the whole team), and `?deposit=`/`?deposit_cancelled=` on return from Stripe. `pay/[token]`: the deposit request link staff send. `review/[token]`: the emailed rating link (reads on load, saves on a button press; `components/rating/rating-form.tsx` is the four-row form shared with My appointments).
 - `(app)/s/[salonId]`: `calendar` (the schedule), `customers[/campaigns]` (block/unblock on a record), `messages`, `settings/{,team,services,hours,booking,calendar,billing,payments}`, each mirrored under `@modal/(.)settings/*` as one-line re-exports of `components/settings/*`
 - `(admin)/admin`: overview, `requests` (business requests), `audit`, `users/[userId]`, `salons/[salonId]`
 
@@ -102,7 +102,7 @@ Biggest files (read with offset/limit or grep first):
 Set-Location S:\ReservationsApp\apps\api; npx tsc --noEmit -p tsconfig.json
 npx vitest run                                        # unit, ~4 s
 npx vitest run --config ./vitest.config.e2e.ts        # e2e, needs Docker, ~20 s
-npm run lint                                          # oxlint (1 old warning in ratings spec)
+npm run lint                                          # oxlint
 # Web: types and lint (ignore errors under .next/: stale generated route types)
 Set-Location S:\ReservationsApp\apps\web; npx tsc --noEmit -p tsconfig.json; npm run lint
 # Shared

@@ -10,6 +10,12 @@ export interface SalonContextValue {
   /** The current user's membership in this salon; null for a site admin with none. */
   me: Member | null;
   isManager: boolean;
+  /**
+   * The right end of the business header, beside the business name. A page
+   * portals its own controls there (the schedule's date pill); empty otherwise.
+   * Null until the layout has mounted it.
+   */
+  headerSlot: HTMLElement | null;
 }
 
 export const SalonContext = createContext<SalonContextValue | null>(null);

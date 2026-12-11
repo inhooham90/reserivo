@@ -256,7 +256,36 @@
     "priceFromNote": "标有“起”的价格为起价。最终价格可能更高，由商家决定。"
   },
   "rating": {
-    "ratedFrom": "{count} 位客户评分 {stars}（满分 {max}）"
+    "ratedFrom": "{count} 位客户评分 {stars}（满分 {max}）",
+    "starLabel": "{count} 颗星",
+    "dimensions": {
+      "quality": {
+        "label": "服务质量",
+        "hint": "服务效果如何？"
+      },
+      "friendliness": {
+        "label": "友好程度",
+        "hint": "对方的态度如何？"
+      },
+      "price": {
+        "label": "性价比",
+        "hint": "物有所值吗？"
+      },
+      "punctuality": {
+        "label": "准时",
+        "hint": "是否按时开始和结束？"
+      }
+    },
+    "anonymous": "您的名字不会与评分一起显示。您可以随时修改。",
+    "allFour": "四项都评分后才能保存。",
+    "save": "保存评分",
+    "saving": "正在保存…",
+    "failed": "无法保存，请重试。",
+    "rate": "为 {name} 评分",
+    "change": "修改",
+    "yours": "我的评分",
+    "cancel": "取消",
+    "notYet": "有 {count} 位客户评分后才会显示分数。"
   },
   "auth": {
     "email": "电子邮件",
@@ -340,14 +369,9 @@
       "sent": "已发送，请查看收件箱。"
     },
     "salon": {
-      "schedule": "日程",
-      "customers": "客户",
-      "messages": "消息",
-      "settings": "设置",
       "bookingPage": "预约页面：<link>/{slug}</link> · {timezone}",
       "switch": "切换商家",
-      "noAccess": "你无权访问这家商家。",
-      "tabsLabel": "商家分区"
+      "noAccess": "你无权访问这家商家。"
     },
     "menu": {
       "yourSalons": "我的商家",
@@ -355,6 +379,7 @@
     },
     "primaryLabel": "主导航",
     "schedule": "日程",
+    "customers": "客户",
     "personal": "个人",
     "myMessages": "我的消息",
     "unread": "{count} 条未读"
@@ -362,6 +387,7 @@
   "schedule": {
     "toolbar": {
       "label": "日历控件",
+      "dateLabel": "日期",
       "prevDay": "前一天",
       "today": "今天",
       "nextDay": "后一天",
@@ -369,7 +395,8 @@
       "showDesigner": "选择团队成员",
       "everyone": "全部",
       "showCancelled": "显示已取消",
-      "newAppointment": "新建预约"
+      "newAppointment": "新建预约",
+      "newShort": "新建"
     },
     "noDesigners": "还没有人接受预约。请在<link>设置中的团队</link>里为某人分配“接受预约”角色。",
     "hint": {
@@ -450,15 +477,14 @@
       "noShowFrom": "开始 {grace} 分钟后（{time}）起可以标记为未到店。",
       "confirmComplete": "将 {client} 的 {service} 标记为已完成？完成是最终状态，与未到店不同，无法撤销。",
       "howPaid": "付款方式（可选）",
-      "tipOptional": "小费（可选）",
       "enterAmount": "请输入美元金额。",
       "yesComplete": "确认完成",
       "notYet": "暂不",
       "confirmNoShow": "将 {client} 标记为未到店？这会记录在客户列表中，之后可以撤销。",
       "yesNoShow": "确认未到店",
-      "keepBooked": "保持预约",
-      "cancelReason": "取消原因（可选）",
       "cancelConfirm": "确定取消此预约？",
+      "yesCancel": "取消预约",
+      "back": "返回",
       "cancel": "取消预约",
       "payment": "付款",
       "tapToClear": "再点一次可清除。",
@@ -495,7 +521,15 @@
       },
       "finalPrice": "最终价格",
       "finalPriceListed": "标价为 {price}。如果实际收费不同，请修改。",
-      "finalPriceListedFrom": "标价为 {price} 起。请输入实际收取的金额。"
+      "finalPriceListedFrom": "标价为 {price} 起。请输入实际收取的金额。",
+      "price": {
+        "label": "价格",
+        "noteLabel": "变更原因",
+        "notePlaceholder": "变更原因，例如加了护色",
+        "noteRequired": "请写明变更了什么，方便收款的人知道。",
+        "duringHint": "标价为 {price}。如果加了项目或耗时更长，请在这里为收款的人更新价格。",
+        "noteShown": "价格 {price}："
+      }
     },
     "form": {
       "title": "新建预约",
@@ -521,6 +555,24 @@
       "booking": "预约中…",
       "bookAt": "预约 {time} 的 {service}",
       "book": "预约"
+    },
+    "view": {
+      "label": "日程视图",
+      "blocks": "列表",
+      "calendar": "日历"
+    },
+    "blocks": {
+      "label": "当日预约",
+      "now": "现在",
+      "emptyPast": "这一天没有预约。",
+      "emptyFuture": "还没有预约。点按“新建预约”来添加。"
+    },
+    "summary": {
+      "appointments": "{count} 个预约",
+      "booked": "已约 {duration}",
+      "free": "空闲 {duration}",
+      "showCancelled": "显示 {count} 个已取消",
+      "cancelled": "已取消 {count} 个"
     }
   },
   "setup": {
@@ -1153,7 +1205,11 @@
       "copy": "复制",
       "copied": "已复制",
       "revoke": "关闭",
-      "revokeConfirm": "关闭此链接？它将立即失效。已通过它完成的预约会保留。"
+      "revokeConfirm": "关闭此链接？它将立即失效。已通过它完成的预约会保留。",
+      "reviewsTitle": "评分",
+      "reviewsHint": "客户从服务质量、友好程度、性价比和准时四方面为服务人员评分。",
+      "reviewsLabel": "到访后发邮件请客户评分",
+      "reviewsDetail": "预约完成两小时后，客户会收到一封邮件。如果客户没有评分，之后的到访可能会再次询问，但 30 天内不会重复，最多三次。客户评分后不会再被询问。开启此项不会为之前的到访发送邮件。"
     },
     "payments": {
       "managersOnly": "只有管理员可以更改收款设置。",
@@ -1551,6 +1607,19 @@
     "doneTitle": "预约成功",
     "summary": "{salon} · {designer} · {service}",
     "account": "要在一处查看或取消预约，请使用同一邮箱<link>登录或创建账户</link>。"
+  },
+  "review": {
+    "metaTitle": "为您的到访评分 · {product}",
+    "title": "{designer} 的服务怎么样？",
+    "summary": "{salon} 的 {service}，{date}",
+    "already": "您之前评过分。可以修改任意一项后保存。",
+    "loading": "正在加载…",
+    "invalidTitle": "此链接无法使用",
+    "invalid": "链接可能有误，或相关的预约已更改。如果您有账户，仍可在“我的预约”中评分。",
+    "failed": "无法保存，请重试。",
+    "doneTitle": "谢谢",
+    "done": "您对 {designer} 的评分已保存。随时可用同一链接修改。",
+    "changeAgain": "修改我的评分"
   },
   "assistant": {
     "open": "问问 Mona",

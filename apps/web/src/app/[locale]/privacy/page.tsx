@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
-import { ASSISTANT_RETENTION_DAYS } from "@reserivo/shared";
+import { ASSISTANT_RETENTION_DAYS, REVIEW_REQUEST_GAP_DAYS, REVIEW_REQUEST_MAX_ATTEMPTS } from "@reserivo/shared";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -62,8 +62,8 @@ export default function PrivacyPage() {
           your email address
         </li>
         <li>
-          Your appointments — times, services and prices, and what the business notes when a visit ends: how you paid,
-          any tip, and the final price
+          Your appointments — times, services and prices, and what the business notes during and after a visit: the
+          final price and, when it changed, a short note saying why; how you paid; and any tip
         </li>
         <li>
           IP address and browser details when you book, confirm or cancel, kept as a security and audit record
@@ -79,8 +79,9 @@ export default function PrivacyPage() {
         </li>
         <li>Messages exchanged with the business through {LEGAL.product}</li>
         <li>
-          Star ratings you give a team member after a visit. They are only ever shown as an average, never with your
-          name
+          Ratings you give a team member after a visit: four scores, for the quality of the work, friendliness, value
+          for the price, and punctuality. Others only ever see averages across several clients, never with your name,
+          and you can change yours at any time
         </li>
         <li>Whether you agreed to text reminders, and when</li>
         <li>
@@ -139,6 +140,13 @@ export default function PrivacyPage() {
         nobody buys or rents a list, and {LEGAL.product} never emails you on its own behalf about anything other than your account.
       </p>
       <p>
+        <strong>Asking for a rating.</strong> If the business has it turned on, about two hours after a completed visit
+        we email you once asking you to rate the person who did it. If you don’t, we may ask again after a later visit
+        with them, but never within {REVIEW_REQUEST_GAP_DAYS} days of the last time and at most{" "}
+        {REVIEW_REQUEST_MAX_ATTEMPTS} times in all; once you rate them, we stop. The link in that email lets you rate
+        without an account, and change your rating later.
+      </p>
+      <p>
         <strong>How you stop it.</strong> Every one of those emails carries an unsubscribe link at the bottom, along
         with our postal address. One click stops that business’s emails, immediately and for good, and you never need an
         account or a password to do it. The page the link opens lets you go further if you want to:
@@ -155,7 +163,8 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        Unsubscribing from one business, or from every business’s promotions, does <strong>not</strong> stop
+        Unsubscribing from one business, or from every business’s promotions, also stops requests for a rating. It
+        does <strong>not</strong> stop
         confirmations, changes or reminders for appointments you book. Those are part of the booking, not marketing, and you would
         not want to lose them. Text reminders are separate: reply STOP to any of them.
       </p>
@@ -284,8 +293,8 @@ export default function PrivacyPage() {
       <h2>Contact details stay inside the business</h2>
       <p>
         {LEGAL.product} is built so a client’s email address and phone number are visible only to that business’s
-        managers. Team members see a client’s name and the business’s own notes, and message clients through the
-        platform rather than directly. This is a deliberate design choice, not only a policy.
+        managers. Other team members see only the clients who have booked with them, and of those only a name and the
+        business’s own notes; they message clients through the platform rather than directly. This is a deliberate design choice, not only a policy.
       </p>
 
       <h2>Who else sees it</h2>

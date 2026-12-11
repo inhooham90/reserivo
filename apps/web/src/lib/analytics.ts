@@ -84,7 +84,7 @@ export function loadPostHog(): Promise<PostHog | null> {
 }
 
 /** Path segments that are secrets: links emailed to one person. */
-const TOKEN_ROUTES = new Set(["confirm", "pay", "invite", "u"]);
+const TOKEN_ROUTES = new Set(["confirm", "pay", "invite", "review", "u"]);
 /** The only query parameters worth keeping; the rest can carry tokens (reset, verify, Stripe session). */
 const KEPT_PARAMS = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "guide", "to"]);
 

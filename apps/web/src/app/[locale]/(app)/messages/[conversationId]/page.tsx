@@ -45,7 +45,7 @@ export default function ConversationPage() {
       {thread.isPending && <p className="text-muted-foreground">Loading…</p>}
       {thread.isError && <p className="text-destructive">This conversation is not available.</p>}
       {thread.data && (
-        <div data-thread-box className="flex h-[calc(100dvh-3rem)] flex-col lg:h-auto lg:min-h-0 lg:flex-1">
+        <div data-thread-box className="flex h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] flex-col lg:h-auto lg:min-h-0 lg:flex-1">
           <ThreadView
             messages={thread.data.messages}
             viewer="customer"

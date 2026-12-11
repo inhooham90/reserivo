@@ -63,6 +63,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     ...(user.isBusinessAccount
       ? [
           { href: salonId ? `/s/${salonId}/calendar` : "/dashboard", label: t("schedule"), active: inSalon("calendar") },
+          { href: salonId ? `/s/${salonId}/customers` : "/dashboard?to=customers", label: t("customers"), active: inSalon("customers") },
           {
             href: salonId ? `/s/${salonId}/messages` : "/dashboard?to=messages",
             label: t("messages"),

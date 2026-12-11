@@ -2,18 +2,23 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   addDays,
-  bayesianStars,
+  masterStars,
   localToUtc,
   RATING_COUNT_VISIBLE_FROM,
   todayIn,
-  type AvailabilityResponse,
 } from '@reserivo/shared';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ReviewRequestsService } from '../src/ratings/review-requests.service.js';
 import { approveBusiness } from './business.js';
 
 const LA = 'America/Los_Angeles';
+
+/** The same stars on all four parts. */
+const four = (n: number) => ({ quality: n, friendliness: n, price: n, punctuality: n });
 
 /**
  * Client ratings of designers.
@@ -139,7 +144,7 @@ describe('Designer ratings (e2e)', () => {
         .expect(201)
     ).body.accessToken;
 
-    const res = await api().put(`/me/ratings/${designerId}`).set(auth(stranger)).send({ stars: 5 }).expect(403);
+    const res = await api().put(`/me/ratings/${designerId}`).set(auth(stranger)).send(four(5)).expect(403);
     expect(res.body.message).toMatch(/finished a service for you/i);
   });
 
@@ -151,19 +156,19 @@ describe('Designer ratings (e2e)', () => {
     // Booked, but the visit has not happened.
     await bookAsClient(token, 'Pending', email, addDays(todayIn(LA), 3), 600);
 
-    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(403);
+    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send(four(5)).expect(403);
   });
 
   it('refuses an unknown designer', async () => {
     await api()
       .put(`/me/ratings/11111111-1111-4111-8111-111111111111`)
       .set(auth(ownerToken))
-      .send({ stars: 5 })
+      .send(four(5))
       .expect(404);
   });
 
   it('requires a signed-in client', async () => {
-    await api().put(`/me/ratings/${designerId}`).send({ stars: 5 }).expect(401);
+    await api().put(`/me/ratings/${designerId}`).send(four(5)).expect(401);
   });
 
   // ---------- Rating ----------
@@ -171,8 +176,8 @@ describe('Designer ratings (e2e)', () => {
   it('accepts a rating once the visit is finished, and still shows no score from one client', async () => {
     const token = await clientWhoHasVisited('first', addDays(todayIn(LA), 4), 600);
 
-    const res = await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(200);
-    expect(res.body).toMatchObject({ designerId, stars: 5 });
+    const res = await api().put(`/me/ratings/${designerId}`).set(auth(token)).send(four(5)).expect(200);
+    expect(res.body).toEqual({ designerId, ...four(5) });
 
     const designer = await publicDesigner();
     expect(designer.rating).toEqual({ stars: null, count: null });
@@ -181,8 +186,8 @@ describe('Designer ratings (e2e)', () => {
   it('replaces rather than stacks when the same client rates again', async () => {
     const token = await clientWhoHasVisited('repeat', addDays(todayIn(LA), 5), 600);
 
-    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 1 }).expect(200);
-    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(200);
+    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send(four(1)).expect(200);
+    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send(four(5)).expect(200);
 
     // Two clients have rated: the first a 5, this one now a 5 as well. If the
     // second rating had stacked instead of replacing, there would be three, and
@@ -193,11 +198,13 @@ describe('Designer ratings (e2e)', () => {
     expect(mine.body.filter((r: { designerId: string }) => r.designerId === designerId)).toHaveLength(1);
   });
 
-  it('rejects stars outside one to five', async () => {
+  it('rejects stars outside one to five, and a rating missing a part', async () => {
     const token = await clientWhoHasVisited('range', addDays(todayIn(LA), 6), 600);
     for (const stars of [0, 6, 2.5, -1]) {
-      await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars }).expect(400);
+      await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ ...four(5), price: stars }).expect(400);
     }
+    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ quality: 5, friendliness: 5, price: 5 }).expect(400);
+    await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(400);
   });
 
   // ---------- What the booking page shows ----------
@@ -209,12 +216,13 @@ describe('Designer ratings (e2e)', () => {
 
     for (let i = 0; i < RATING_COUNT_VISIBLE_FROM - 2; i++) {
       const token = await clientWhoHasVisited(`bulk${i}`, addDays(todayIn(LA), 7 + i), 600);
-      await api().put(`/me/ratings/${designerId}`).set(auth(token)).send({ stars: 5 }).expect(200);
+      await api().put(`/me/ratings/${designerId}`).set(auth(token)).send(four(5)).expect(200);
     }
 
     const after = await publicDesigner();
     expect(after.rating.count).toBe(RATING_COUNT_VISIBLE_FROM);
-    expect(after.rating.stars).toBe(bayesianStars(RATING_COUNT_VISIBLE_FROM, RATING_COUNT_VISIBLE_FROM * 5));
+    const n = RATING_COUNT_VISIBLE_FROM;
+    expect(after.rating.stars).toBe(masterStars(n, { quality: n * 5, friendliness: n * 5, price: n * 5, punctuality: n * 5 }));
   });
 
   it('never exposes who rated what', async () => {
@@ -222,5 +230,123 @@ describe('Designer ratings (e2e)', () => {
     const body = JSON.stringify(res.body);
     expect(body).not.toContain('customerId');
     expect(body).not.toContain('@test.local');
+  });
+
+  // ---------- What staff see ----------
+
+  it('shows staff the score in four parts, with no client in it', async () => {
+    const res = await api().get(`/salons/${salonId}/ratings`).set(auth(ownerToken)).expect(200);
+    const mine = res.body.find((r: { designerId: string }) => r.designerId === designerId);
+    expect(mine).toMatchObject({ count: RATING_COUNT_VISIBLE_FROM, quality: expect.any(Number), price: expect.any(Number) });
+    expect(JSON.stringify(res.body)).not.toContain('customerId');
+  });
+
+  // ---------- Review request emails ----------
+
+  /**
+   * The sweep covers the whole test database, so it runs at the real "now"
+   * (never a clock moved forward; see CLAUDE.md) and these tests backdate
+   * their own rows instead: the business's switch-on date and the time of
+   * an earlier email. Emails are caught on their way into NotificationsService.
+   */
+  const sweepFor = async (email: string) => {
+    const notifications = app.get(NotificationsService);
+    const spy = vi.spyOn(notifications, 'emit').mockImplementation(() => undefined);
+    try {
+      await app.get(ReviewRequestsService).sweep();
+      return spy.mock.calls
+        .map(([event]) => event)
+        .filter((e) => e.type === 'appointment.review_request' && e.to.email === email);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const tokenOf = (event: { data: unknown }) => (event.data as { link: string }).link.split('/review/')[1]!;
+  const backdateSwitch = () =>
+    app.get(PrismaService).salon.update({ where: { id: salonId }, data: { reviewRequestsFrom: new Date(Date.now() - 30 * 86_400_000) } });
+
+  const visit = async (label: string, dayOffset: number) => {
+    const email = `rate-${label}-${stamp}@test.local`;
+    const token = (await api().post('/auth/register').send({ email, password: pw, name: label }).expect(201)).body
+      .accessToken as string;
+    await completeIt(await bookAsClient(token, label, email, addDays(todayIn(LA), dayOffset), 600));
+    return { email, token };
+  };
+
+  it('does not ask about visits from before review requests were switched on', async () => {
+    const { email } = await visit('before-switch', 20);
+    // The business was created today, after the visit (moved to yesterday) ended.
+    expect(await sweepFor(email)).toHaveLength(0);
+  });
+
+  it('asks once after a visit, and the emailed link rates without signing in', async () => {
+    await backdateSwitch();
+    const { email, token } = await visit('asked', 21);
+
+    const sent = await sweepFor(email);
+    expect(sent).toHaveLength(1);
+    const link = tokenOf(sent[0]!);
+
+    const page = await api().get(`/public/reviews/${link}`).expect(200);
+    expect(page.body).toMatchObject({ salonName: 'Rated Salon', serviceName: 'Cut', rating: null });
+
+    const rated = await api().put(`/public/reviews/${link}`).send({ quality: 5, friendliness: 4, price: 3, punctuality: 5 }).expect(200);
+    expect(rated.body.rating).toEqual({ quality: 5, friendliness: 4, price: 3, punctuality: 5 });
+
+    // The link keeps working, and it is the same rating the app shows.
+    await api().put(`/public/reviews/${link}`).send(four(4)).expect(200);
+    const mine = await api().get('/me/ratings').set(auth(token)).expect(200);
+    expect(mine.body.find((r: { designerId: string }) => r.designerId === designerId)).toEqual({ designerId, ...four(4) });
+
+    // Rated: never asked again, even after another visit.
+    await completeIt(await bookAsClient(token, 'asked', email, addDays(todayIn(LA), 22), 600));
+    expect(await sweepFor(email)).toHaveLength(0);
+  });
+
+  it('asks again only after another visit, 30 days on, and three times at most', async () => {
+    await backdateSwitch();
+    const prisma = app.get(PrismaService);
+    const { email, token } = await visit('unrated', 23);
+    expect(await sweepFor(email)).toHaveLength(1);
+
+    // Nothing new to ask about: no second email.
+    expect(await sweepFor(email)).toHaveLength(0);
+
+    // A second visit, but inside 30 days of the first email.
+    await completeIt(await bookAsClient(token, 'unrated', email, addDays(todayIn(LA), 24), 600));
+    expect(await sweepFor(email)).toHaveLength(0);
+
+    const customer = await prisma.customer.findFirstOrThrow({ where: { salonId, email } });
+    const age = () =>
+      prisma.reviewRequest.updateMany({ where: { customerId: customer.id }, data: { sentAt: new Date(Date.now() - 31 * 86_400_000) } });
+
+    await age();
+    expect(await sweepFor(email)).toHaveLength(1); // the second visit, now 30 days on
+
+    await completeIt(await bookAsClient(token, 'unrated', email, addDays(todayIn(LA), 25), 600));
+    await age();
+    expect(await sweepFor(email)).toHaveLength(1); // third and last
+
+    await completeIt(await bookAsClient(token, 'unrated', email, addDays(todayIn(LA), 26), 600));
+    await age();
+    expect(await sweepFor(email)).toHaveLength(0);
+    expect(await prisma.reviewRequest.count({ where: { customerId: customer.id } })).toBe(3);
+  });
+
+  it('sends nothing while the business has review requests off', async () => {
+    const off = await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ reviewRequests: false }).expect(200);
+    expect(off.body.reviewRequests).toBe(false);
+    const { email } = await visit('switched-off', 27);
+    expect(await sweepFor(email)).toHaveLength(0);
+
+    // Back on: the clock restarts, so the visit from while it was off is not asked about either.
+    const on = await api().patch(`/salons/${salonId}`).set(auth(ownerToken)).send({ reviewRequests: true }).expect(200);
+    expect(on.body.reviewRequests).toBe(true);
+    expect(await sweepFor(email)).toHaveLength(0);
+  });
+
+  it('answers an unknown review link with 404', async () => {
+    await api().get('/public/reviews/not-a-real-token').expect(404);
+    await api().put('/public/reviews/not-a-real-token').send(four(5)).expect(404);
   });
 });

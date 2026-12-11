@@ -26,6 +26,7 @@ describe('Phase 3 (e2e)', () => {
   let slug = '';
   let ownMemberId = '';
   let dsgMemberId = '';
+  let othMemberId = '';
   let serviceId = '';
   let cleoCustomerId = '';
   let walkinCustomerId = '';
@@ -189,7 +190,7 @@ describe('Phase 3 (e2e)', () => {
   it('threads are private to their designer and their customer', async () => {
     // Another designer in the salon cannot read Dee's thread; the owner (manager) can.
     const inv = await api().post(`/salons/${salonId}/invitations`).set(auth(ownToken)).send({ email: other.email, roles: ['DESIGNER'] }).expect(201);
-    await api().post(`/invitations/${inv.body.inviteUrl.split('/invite/')[1]}/accept`).set(auth(othToken)).expect(200);
+    othMemberId = (await api().post(`/invitations/${inv.body.inviteUrl.split('/invite/')[1]}/accept`).set(auth(othToken)).expect(200)).body.membershipId;
     await api().get(`/salons/${salonId}/conversations/${convId}`).set(auth(othToken)).expect(403);
     const otherList = await api().get(`/salons/${salonId}/conversations`).set(auth(othToken)).expect(200);
     expect(otherList.body).toEqual([]);
@@ -200,17 +201,81 @@ describe('Phase 3 (e2e)', () => {
     await api().post(`/me/conversations/${convId}/messages`).set(auth(othToken)).send({ body: 'x' }).expect(404);
   });
 
+  it('a team member sees only the clients who booked with them', async () => {
+    // Cleo booked Dee, never Otto (the second team member), so to Otto she does not exist.
+    const search = await api().get(`/salons/${salonId}/customers`).set(auth(othToken)).expect(200);
+    expect(search.body).toEqual([]);
+    const byName = await api().get(`/salons/${salonId}/customers`).set(auth(othToken)).query({ q: 'cleo' }).expect(200);
+    expect(byName.body).toEqual([]);
+    await api().get(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(othToken)).expect(404);
+    await api().patch(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(othToken)).send({ notes: 'x' }).expect(404);
+    await api().post(`/salons/${salonId}/conversations`).set(auth(othToken)).send({ customerId: cleoCustomerId }).expect(404);
+    // Booking by id is only good for a client they can see: Wally (the owner's
+    // walk-in) has never booked Dee, so she cannot book him by his id either.
+    await api()
+      .post(`/salons/${salonId}/appointments`)
+      .set(auth(dsgToken))
+      .send({ designerId: dsgMemberId, serviceId, startAt: localToUtc(addDays(todayIn(LA), 9), 600, LA).toISOString(), customerId: walkinCustomerId })
+      .expect(404);
+    expect(othMemberId).not.toBe('');
+    // Dee, whom she booked, still sees her; the owner, a manager, sees everyone.
+    const dee = await api().get(`/salons/${salonId}/customers`).set(auth(dsgToken)).expect(200);
+    expect(dee.body.map((c: { id: string }) => c.id)).toEqual([cleoCustomerId]);
+    const owner = await api().get(`/salons/${salonId}/customers`).set(auth(ownToken)).expect(200);
+    expect(owner.body.map((c: { id: string }) => c.id).sort()).toEqual([cleoCustomerId, walkinCustomerId].sort());
+  });
+
+  it('a customer can only open a thread with someone they booked with', async () => {
+    const res = await api().post('/me/conversations').set(auth(cliToken)).send({ salonId, designerId: ownMemberId, body: 'hi' }).expect(403);
+    expect(res.body.message).toMatch(/booked with them/i);
+  });
+
   it('staff cannot open a thread with a customer who has no account', async () => {
     const res = await api().post(`/salons/${salonId}/conversations`).set(auth(ownToken)).send({ customerId: walkinCustomerId, designerId: dsgMemberId }).expect(409);
     expect(res.body.message).toMatch(/no Morrri account/);
   });
 
-  it('a designer cannot start a thread on another designer’s behalf; a manager can', async () => {
+  it('a designer cannot start a thread on another designer’s behalf; a manager can, for someone the client booked', async () => {
     await api().post(`/salons/${salonId}/conversations`).set(auth(othToken)).send({ customerId: cleoCustomerId, designerId: dsgMemberId }).expect(403);
-    const res = await api().post(`/salons/${salonId}/conversations`).set(auth(ownToken)).send({ customerId: cleoCustomerId, designerId: ownMemberId, body: 'Welcome from the owner!' }).expect(200);
-    expect(res.body.conversationId).not.toBe(convId);
+    // Cleo never booked the owner, so not even a manager can open a thread from the owner's own inbox.
+    const refused = await api().post(`/salons/${salonId}/conversations`).set(auth(ownToken)).send({ customerId: cleoCustomerId, designerId: ownMemberId, body: 'Welcome from the owner!' }).expect(403);
+    expect(refused.body.message).toMatch(/has not booked with/);
+    // For Dee, whom she did book, the manager reaches the existing thread.
+    const res = await api().post(`/salons/${salonId}/conversations`).set(auth(ownToken)).send({ customerId: cleoCustomerId, designerId: dsgMemberId }).expect(200);
+    expect(res.body.conversationId).toBe(convId);
     const mine = await api().get('/me/conversations').set(auth(cliToken)).expect(200);
-    expect(mine.body).toHaveLength(2);
+    expect(mine.body).toHaveLength(1);
+  });
+
+  it('a colleague’s visit is listed without its amounts; managers see every amount', async () => {
+    // Otto offers the Cut too, and Cleo saw him last week: $75 instead of $60, $15 tip.
+    const ottoCut = (await api().post(`/salons/${salonId}/services`).set(auth(othToken)).send({ name: 'Cut', priceCents: 6000, durationMin: 60 }).expect(201)).body.id;
+    const visit = await api()
+      .post(`/salons/${salonId}/appointments`)
+      .set(auth(ownToken))
+      .send({ designerId: othMemberId, serviceId: ottoCut, startAt: localToUtc(addDays(todayIn(LA), -7), 600, LA).toISOString(), customerId: cleoCustomerId })
+      .expect(201);
+    await api()
+      .patch(`/salons/${salonId}/appointments/${visit.body.id}`)
+      .set(auth(othToken))
+      .send({ status: 'COMPLETED', finalPriceCents: 7500, tipCents: 1500 })
+      .expect(200);
+
+    // Dee sees that the visit happened, with whom and how it ended, but not what it cost or what Otto was tipped.
+    const dee = await api().get(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(dsgToken)).expect(200);
+    const seenByDee = dee.body.history.find((h: { id: string }) => h.id === visit.body.id);
+    expect(seenByDee).toMatchObject({ designerName: other.name, status: 'COMPLETED', priceCents: null, finalPriceCents: null, tipCents: null });
+    expect(dee.body.stats).toMatchObject({ visits: 1, spentCents: 0, tipCents: 0, tippedVisits: 0, avgTipPct: null });
+
+    // Otto sees his own visit in full, and his figures are his.
+    const otto = await api().get(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(othToken)).expect(200);
+    expect(otto.body.history.find((h: { id: string }) => h.id === visit.body.id)).toMatchObject({ priceCents: 6000, finalPriceCents: 7500, tipCents: 1500 });
+    expect(otto.body.stats).toMatchObject({ spentCents: 7500, avgTipPct: 20 });
+
+    // The owner, a manager, sees every amount.
+    const owner = await api().get(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(ownToken)).expect(200);
+    expect(owner.body.history.find((h: { id: string }) => h.id === visit.body.id)).toMatchObject({ finalPriceCents: 7500, tipCents: 1500 });
+    expect(owner.body.stats).toMatchObject({ spentCents: 7500, tippedVisits: 1 });
   });
 
   it('rejects empty or oversized messages', async () => {

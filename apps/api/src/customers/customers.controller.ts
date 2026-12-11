@@ -16,7 +16,11 @@ import { SalonRoles, Tenant } from '../tenancy/salon-roles.decorator.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 import { CustomersService } from './customers.service.js';
 
-/** The salon's CRM. Designers may search and read (names, notes, tags) but never see contact fields. */
+/**
+ * The salon's CRM. Managers see every client. Other team members see only the
+ * clients who have booked with them (`visibleCustomers`): names, notes and
+ * tags, never contact fields.
+ */
 @Controller('salons/:salonId/customers')
 @SalonRoles('MANAGER', 'DESIGNER')
 export class CustomersController {

@@ -115,6 +115,10 @@ model Salon {
   /// Most upcoming bookings one client may hold online here at once, matched
   /// by account or email. Null is no limit; staff bookings ignore it.
   maxUpcomingPerClient Int?   @default(2)
+  /// When review requests were last switched on; null is off. Only visits
+  /// ending after this are asked about, so switching on never emails a
+  /// backlog. New businesses start on.
+  reviewRequestsFrom   DateTime? @default(now()) @db.Timestamptz(6)
   /// Public contact details, entered by a manager, shown to clients on the
   /// booking page, on their reservations and in emails. The business's, not a
   /// person's: a manager's own phone and email are never exposed.
@@ -189,6 +193,7 @@ model Salon {
 
   @@map("salons")
   designerRatings DesignerRating[]
+  reviewRequests  ReviewRequest[]
   emailCampaigns  EmailCampaign[]
   assistantConversations AssistantConversation[]
   assistantUsage         AssistantUsage[]
@@ -269,6 +274,7 @@ model SalonMembership {
   appointments           Appointment[]
   conversations          Conversation[]
   ratings                DesignerRating[]
+  reviewRequests         ReviewRequest[]
 
   @@unique([salonId, userId])
   @@index([userId])
@@ -417,6 +423,7 @@ model Customer {
   appointments  Appointment[]
   conversations Conversation[]
   ratings       DesignerRating[]
+  reviewRequests ReviewRequest[]
   campaignSends EmailCampaignRecipient[]
 
   @@unique([salonId, userId])
@@ -530,8 +537,10 @@ model Appointment {
   /// recorded one; 0 means a recorded tip of nothing. The percentage a salon
   /// cares about is always against priceCentsSnapshot, never the tip alone.
   tipCents            Int?
-  /// What the client was actually charged, when it differs from the listed price (a "starting at" perm on long hair). Null means the listed price, priceCentsSnapshot. Same completion gate as the tip.
+  /// What the client was actually charged, when it differs from the listed price (a "starting at" perm on long hair). Null means the listed price, priceCentsSnapshot. Settable from the start time on, before completion, unlike the tip.
   finalPriceCents     Int?
+  /// Why the price changed, written by whoever did the work. Staff only: never in a client view, email or calendar feed.
+  priceNote           String?
   cancelledAt         DateTime?         @db.Timestamptz(6)
   cancelledByUserId   String?           @db.Uuid
   cancelReason        String?
@@ -562,6 +571,7 @@ model Appointment {
   service       Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   bookingInvite BookingInvite?        @relation(fields: [bookingInviteId], references: [id], onDelete: SetNull)
   reminders     AppointmentReminder[]
+  reviewRequest ReviewRequest?
 
   @@index([designerId, startAt])
   @@index([salonId, startAt])
@@ -804,7 +814,11 @@ model DesignerRating {
   /// The SalonMembership being rated, not a User.
   designerId String   @db.Uuid
   customerId String   @db.Uuid
-  stars      Int
+  /// Each 1-5; see RATING_DIMENSIONS. `price` is value for money (5 = worth it).
+  quality      Int
+  friendliness Int
+  price        Int
+  punctuality  Int
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @db.Timestamptz(6)
 
@@ -815,6 +829,34 @@ model DesignerRating {
   @@unique([designerId, customerId])
   @@index([designerId])
   @@map("designer_ratings")
+}
+
+/// One review email: a client asked to rate the team member who did a
+/// completed visit. The row is written before the email is sent (the claim),
+/// so two sweeps never send the same one. At most REVIEW_REQUEST_MAX_ATTEMPTS
+/// per client and team member, which the unique attempt number enforces, and
+/// none once they have rated. Only the SHA-256 of the link token is stored;
+/// the link keeps working, so a client can change their rating from it later.
+model ReviewRequest {
+  id            String   @id @default(uuid()) @db.Uuid
+  salonId       String   @db.Uuid
+  customerId    String   @db.Uuid
+  /// The SalonMembership being rated.
+  designerId    String   @db.Uuid
+  /// The visit that prompted it. One email per visit at most.
+  appointmentId String   @unique @db.Uuid
+  /// 1 for the first email to this client about this team member, then 2, 3.
+  attempt       Int
+  tokenHash     String   @unique
+  sentAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  salon       Salon           @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer    Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  designer    SalonMembership @relation(fields: [designerId], references: [id], onDelete: Cascade)
+  appointment Appointment     @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, designerId, attempt])
+  @@map("review_requests")
 }
 
 // ---------- Calendar sync ----------

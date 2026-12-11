@@ -319,16 +319,16 @@ describe('Phase 2 (e2e)', () => {
     expect(dead.body.message).toMatch(/completed/i);
   });
 
-  it('customer search hides contact fields from designers and dedupes by email', async () => {
+  it('customer search shows designers only their own clients, and dedupes by email', async () => {
     const mgr = await api().get(`/salons/${salonId}/customers`).set(auth(mgrToken)).query({ q: 'wally' }).expect(200);
     expect(mgr.body).toHaveLength(1);
     expect(mgr.body[0]).toMatchObject({ name: 'Wally Walk-in', phone: '555-333-4444', hasAccount: false });
 
+    // Wally booked with the manager, so a team member who is not a manager does
+    // not see him at all (2026-12-10). Contact fields on their own clients are
+    // covered in phase3.
     const dsg = await api().get(`/salons/${salonId}/customers`).set(auth(dsgToken)).query({ q: 'wally' }).expect(200);
-    // Designers see the salon's shared knowledge (notes, tags) but never contact fields.
-    expect(dsg.body[0]).toMatchObject({ id: mgr.body[0].id, name: 'Wally Walk-in', hasAccount: false, tags: [] });
-    expect(dsg.body[0].phone).toBeUndefined();
-    expect(dsg.body[0].email).toBeUndefined();
+    expect(dsg.body).toEqual([]);
 
     const dup = await api()
       .post(`/salons/${salonId}/customers`)

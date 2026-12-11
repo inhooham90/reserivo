@@ -124,7 +124,9 @@ function StaffMessages() {
           </div>
         )}
         {open && (
-          <Card data-thread-box className="h-[calc(100dvh-3rem)] lg:h-auto lg:min-h-0 lg:flex-1">
+          // max-h is a ceiling in case the fill-viewport chain above ever breaks:
+          // the history then still scrolls inside the card instead of growing it.
+          <Card data-thread-box className="h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] lg:h-auto lg:min-h-0 lg:flex-1">
             <CardHeader className="shrink-0">
               <CardTitle>{current?.customer.name ?? "Conversation"}</CardTitle>
               <CardDescription className="hidden md:block">

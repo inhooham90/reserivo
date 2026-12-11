@@ -256,7 +256,36 @@
     "priceFromNote": "가격 뒤에 ~ 표시가 있으면 시작 가격이에요. 최종 가격은 더 높을 수 있으며 비즈니스에서 정해요."
   },
   "rating": {
-    "ratedFrom": "고객 {count}명 평가, {max}점 만점에 {stars}점"
+    "ratedFrom": "고객 {count}명 평가, {max}점 만점에 {stars}점",
+    "starLabel": "별 {count}개",
+    "dimensions": {
+      "quality": {
+        "label": "시술 품질",
+        "hint": "결과가 얼마나 만족스러웠나요?"
+      },
+      "friendliness": {
+        "label": "친절함",
+        "hint": "응대가 어떠셨나요?"
+      },
+      "price": {
+        "label": "가격 대비 만족도",
+        "hint": "가격만큼의 가치가 있었나요?"
+      },
+      "punctuality": {
+        "label": "시간 약속",
+        "hint": "제시간에 시작하고 끝났나요?"
+      }
+    },
+    "anonymous": "평가에는 이름이 표시되지 않습니다. 언제든지 바꿀 수 있어요.",
+    "allFour": "네 가지 모두 평가해야 저장됩니다.",
+    "save": "평가 저장",
+    "saving": "저장 중…",
+    "failed": "저장하지 못했습니다. 다시 시도해 주세요.",
+    "rate": "{name} 평가하기",
+    "change": "변경",
+    "yours": "내 평가",
+    "cancel": "취소",
+    "notYet": "고객 {count}명이 평가하면 점수가 표시됩니다."
   },
   "auth": {
     "email": "이메일",
@@ -340,14 +369,9 @@
       "sent": "보냈습니다. 받은편지함을 확인하세요."
     },
     "salon": {
-      "schedule": "일정",
-      "customers": "고객",
-      "messages": "메시지",
-      "settings": "설정",
       "bookingPage": "예약 페이지: <link>/{slug}</link> · {timezone}",
       "switch": "비즈니스 전환",
-      "noAccess": "이 비즈니스에 접근할 권한이 없습니다.",
-      "tabsLabel": "비즈니스 메뉴"
+      "noAccess": "이 비즈니스에 접근할 권한이 없습니다."
     },
     "menu": {
       "yourSalons": "내 비즈니스",
@@ -355,6 +379,7 @@
     },
     "primaryLabel": "주 메뉴",
     "schedule": "일정",
+    "customers": "고객",
     "personal": "개인",
     "myMessages": "내 메시지",
     "unread": "읽지 않음 {count}개"
@@ -362,6 +387,7 @@
   "schedule": {
     "toolbar": {
       "label": "달력 제어",
+      "dateLabel": "날짜",
       "prevDay": "이전 날",
       "today": "오늘",
       "nextDay": "다음 날",
@@ -369,7 +395,8 @@
       "showDesigner": "팀원 선택",
       "everyone": "전체",
       "showCancelled": "취소된 예약 보기",
-      "newAppointment": "새 예약"
+      "newAppointment": "새 예약",
+      "newShort": "새 예약"
     },
     "noDesigners": "아직 예약을 받는 사람이 없습니다. <link>설정의 팀</link>에서 ‘예약 받음’ 역할을 지정하세요.",
     "hint": {
@@ -450,15 +477,14 @@
       "noShowFrom": "노쇼는 시작 {grace}분 후인 {time}부터 표시할 수 있습니다.",
       "confirmComplete": "{client}님의 {service}을(를) 완료 처리할까요? 완료는 최종 상태로, 노쇼와 달리 되돌릴 수 없습니다.",
       "howPaid": "결제 방법 (선택)",
-      "tipOptional": "팁 (선택)",
       "enterAmount": "달러 금액을 입력하세요.",
       "yesComplete": "완료 처리",
       "notYet": "아직 아님",
       "confirmNoShow": "{client}님을 노쇼로 표시할까요? 고객 목록의 기록에 남습니다. 나중에 되돌릴 수 있습니다.",
-      "yesNoShow": "노쇼로 표시",
-      "keepBooked": "예약 유지",
-      "cancelReason": "취소 사유 (선택)",
+      "yesNoShow": "노쇼 확정",
       "cancelConfirm": "이 예약을 취소할까요?",
+      "yesCancel": "예약 취소",
+      "back": "돌아가기",
       "cancel": "예약 취소",
       "payment": "결제",
       "tapToClear": "다시 누르면 지워집니다.",
@@ -495,7 +521,15 @@
       },
       "finalPrice": "최종 가격",
       "finalPriceListed": "표시 가격은 {price}이에요. 다른 금액을 받았다면 바꿔 주세요.",
-      "finalPriceListedFrom": "시작 가격 {price}(으)로 표시돼 있어요. 실제로 받은 금액을 입력하세요."
+      "finalPriceListedFrom": "시작 가격 {price}(으)로 표시돼 있어요. 실제로 받은 금액을 입력하세요.",
+      "price": {
+        "label": "가격",
+        "noteLabel": "변경 사유",
+        "notePlaceholder": "변경 사유 (예: 토너 추가)",
+        "noteRequired": "결제를 받는 사람이 알 수 있도록 무엇이 바뀌었는지 적어 주세요.",
+        "duringHint": "표시 가격은 {price}이에요. 서비스를 추가했거나 더 오래 걸렸다면 결제 담당자를 위해 여기서 바꿔 주세요.",
+        "noteShown": "가격 {price}:"
+      }
     },
     "form": {
       "title": "새 예약",
@@ -521,6 +555,24 @@
       "booking": "예약 중…",
       "bookAt": "{time}에 {service} 예약",
       "book": "예약"
+    },
+    "view": {
+      "label": "일정 보기 방식",
+      "blocks": "블록",
+      "calendar": "달력"
+    },
+    "blocks": {
+      "label": "오늘의 예약",
+      "now": "지금",
+      "emptyPast": "이날은 예약이 없었습니다.",
+      "emptyFuture": "아직 예약이 없습니다. 새 예약을 눌러 추가하세요."
+    },
+    "summary": {
+      "appointments": "예약 {count}건",
+      "booked": "{duration} 예약됨",
+      "free": "{duration} 비어 있음",
+      "showCancelled": "취소된 예약 {count}건 보기",
+      "cancelled": "취소 {count}건"
     }
   },
   "setup": {
@@ -1153,7 +1205,11 @@
       "copy": "복사",
       "copied": "복사됨",
       "revoke": "끄기",
-      "revokeConfirm": "이 링크를 끌까요? 바로 작동하지 않게 됩니다. 이미 받은 예약은 유지됩니다."
+      "revokeConfirm": "이 링크를 끌까요? 바로 작동하지 않게 됩니다. 이미 받은 예약은 유지됩니다.",
+      "reviewsTitle": "평가",
+      "reviewsHint": "고객이 담당자를 시술 품질, 친절함, 가격 대비 만족도, 시간 약속으로 평가합니다.",
+      "reviewsLabel": "방문 후 고객에게 평가 요청 이메일 보내기",
+      "reviewsDetail": "방문이 완료되고 2시간 후 고객에게 이메일을 한 번 보냅니다. 평가하지 않으면 이후 방문 때 다시 요청할 수 있지만, 30일 안에는 보내지 않으며 최대 세 번까지입니다. 한 번 평가한 고객에게는 다시 묻지 않습니다. 켜더라도 이전 방문에 대해서는 이메일을 보내지 않습니다."
     },
     "payments": {
       "managersOnly": "결제 설정은 매니저만 변경할 수 있어요.",
@@ -1551,6 +1607,19 @@
     "doneTitle": "예약이 완료되었습니다",
     "summary": "{salon} · {designer} · {service}",
     "account": "예약을 한곳에서 보고 취소하려면 같은 이메일로 <link>로그인하거나 계정을 만드세요</link>."
+  },
+  "review": {
+    "metaTitle": "방문 평가 · {product}",
+    "title": "{designer} 님은 어떠셨나요?",
+    "summary": "{salon}의 {service}, {date}",
+    "already": "이전에 평가하셨어요. 원하는 항목을 바꾸고 저장하세요.",
+    "loading": "불러오는 중…",
+    "invalidTitle": "이 링크는 사용할 수 없습니다",
+    "invalid": "주소가 잘못되었거나 해당 방문이 변경되었을 수 있습니다. 계정이 있다면 내 예약에서 평가할 수 있어요.",
+    "failed": "저장하지 못했습니다. 다시 시도해 주세요.",
+    "doneTitle": "감사합니다",
+    "done": "{designer} 님에 대한 평가가 저장되었습니다. 같은 링크로 언제든지 바꿀 수 있어요.",
+    "changeAgain": "평가 변경"
   },
   "assistant": {
     "open": "Mona에게 묻기",

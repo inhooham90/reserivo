@@ -1,6 +1,6 @@
 "use client";
 
-import { emailSchema, type CreateInvitationInput, type Invitation, type Member, type SalonRole, type UpdateMemberInput } from "@reserivo/shared";
+import { emailSchema, type CreateInvitationInput, type DesignerRatingBreakdown, type Invitation, type Member, type SalonRole, type UpdateMemberInput } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FieldError } from "@/components/field-error";
 import { memberBookingUrl } from "@/components/member-link-button";
+import { RatingBreakdownLine } from "@/components/rating/rating-form";
 import { RolePicker } from "@/components/role-picker";
 import { SettingsRows, SettingsSection } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,12 @@ export default function TeamSettings() {
   const t = useTranslations("settings.team");
   // Opened from the setup guide's profile step: the person's own row starts open.
   const guide = useSearchParams().get("guide");
+  // Managers get everyone who takes appointments; anyone else only themselves. The API decides.
+  const ratings = useQuery({
+    queryKey: [...salonKeys.salon(salon.id), "ratings"],
+    queryFn: () => api<DesignerRatingBreakdown[]>(`/salons/${salon.id}/ratings`),
+    enabled: Boolean(me?.roles.includes("DESIGNER")) || isManager,
+  });
 
   return (
     // minmax(0, 1fr): a long email in a row is truncated, not allowed to widen the pane.
@@ -41,6 +48,7 @@ export default function TeamSettings() {
               salonId={salon.id}
               salonSlug={salon.slug}
               startEditing={guide === "profile" && me?.id === m.id}
+              rating={ratings.data?.find((r) => r.designerId === m.id)}
             />
           ))}
         </SettingsRows>
@@ -72,6 +80,7 @@ function MemberRow({
   salonId,
   salonSlug,
   startEditing = false,
+  rating,
 }: {
   member: Member;
   isMe: boolean;
@@ -80,6 +89,7 @@ function MemberRow({
   salonId: string;
   salonSlug: string;
   startEditing?: boolean;
+  rating?: DesignerRatingBreakdown;
 }) {
   const f = useFormat();
   const t = useTranslations("settings.team");
@@ -112,6 +122,11 @@ function MemberRow({
             )}
           </p>
           <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p>
+          {rating && (
+            <div className="mt-1">
+              <RatingBreakdownLine rating={rating} />
+            </div>
+          )}
         </div>
         {member.roles.includes("DESIGNER") && <CopyMemberLink slug={salonSlug} member={member} />}
         {canEdit && (

@@ -562,6 +562,19 @@ describe('Mona, the assistant (e2e)', () => {
       expect(asDesigner.appointments[0].client.email).toBeUndefined();
       expect(asDesigner.appointments[0].client.phone).toBeUndefined();
 
+      // Casey booked with the owner: a team member who is not a manager cannot find them at all.
+      expect(JSON.parse((await tools.run(designerTenant, 'find_clients', { query: 'Casey' })).content)).toEqual([]);
+
+      // Once Casey has had a visit with them, they can, still without contact details.
+      const dsgCut = (
+        await api().post(`/salons/${salonId}/services`).set(auth(ownerToken)).send({ designerId: dsgMemberId, name: 'Cut', priceCents: 6500, durationMin: 60 }).expect(201)
+      ).body.id;
+      await api()
+        .post(`/salons/${salonId}/appointments`)
+        .set(auth(ownerToken))
+        .send({ designerId: dsgMemberId, serviceId: dsgCut, startAt: localToUtc(addDays(D, -14), 600, NY).toISOString(), customerId })
+        .expect(201);
+
       const found = JSON.parse((await tools.run(designerTenant, 'find_clients', { query: 'Casey' })).content);
       expect(found[0]).toMatchObject({ id: customerId, name: client.name });
       expect(found[0].email).toBeUndefined();

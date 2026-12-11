@@ -21,16 +21,17 @@ export default function DashboardPage() {
 
 /**
  * Where signing in lands. Staff go straight to a schedule — that is the screen
- * they live in — and everyone else to their own bookings. `?to=messages` opens
- * the business inbox instead, which is where a business account's header
- * Messages link goes from outside a business. An approved account with no
+ * they live in — and everyone else to their own bookings. `?to=messages` and
+ * `?to=customers` open the business inbox or client list instead, which is
+ * where a business account's header links go from outside a business. An approved account with no
  * business yet goes to /settings to create one. Nothing is rendered here
  * beyond the moment it takes to decide.
  */
 function Dashboard() {
   const router = useRouter();
   const { user } = useAuth();
-  const to = useSearchParams().get("to") === "messages" ? "messages" : "calendar";
+  const asked = useSearchParams().get("to");
+  const to = asked === "messages" || asked === "customers" ? asked : "calendar";
   const salons = useQuery({ queryKey: ["salons", "mine"], queryFn: () => api<MySalon[]>("/salons/mine") });
 
   const list = salons.data;

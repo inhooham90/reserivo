@@ -99,6 +99,7 @@ type ApptRow = {
   paymentMethod: 'CARD' | 'CASH' | 'GIFT_CARD' | 'MOBILE_PAY' | 'OTHER' | null;
   tipCents: number | null;
   finalPriceCents: number | null;
+  priceNote: string | null;
   notes: string | null;
   internalNotes: string | null;
   cancelReason: string | null;
@@ -637,9 +638,12 @@ export class AppointmentsService {
     assertCanManageMember(tenant, input.designerId);
     const service = await this.serviceInSalon(tenant.salonId, input.serviceId, input.designerId);
 
+    // An id must be one of the clients this person can see. Typed details may
+    // match someone already on record (by email); booking them is what makes
+    // them this person's client, so that links without showing the record.
     const customer = input.customerId
-      ? await this.customers.findInSalon(tenant.salonId, input.customerId)
-      : await this.customers.create(tenant, input.customer!).then((c) => this.customers.findInSalon(tenant.salonId, c.id));
+      ? await this.customers.findVisible(tenant, input.customerId)
+      : (await this.customers.findOrCreate(tenant, input.customer!)).row;
 
     const row = await this.insert({
       salonId: tenant.salonId,
@@ -709,14 +713,20 @@ export class AppointmentsService {
       }
     }
 
-    // What they paid, tipped and were charged are notes on a finished
-    // appointment, so they only make sense once it is one. Null clears a mistaken entry.
-    if (input.paymentMethod !== undefined || input.tipCents !== undefined || input.finalPriceCents !== undefined) {
-      const completed = input.status === 'COMPLETED' || (!input.status && row.status === 'COMPLETED');
-      if (!completed) {
-        const what = input.paymentMethod !== undefined ? 'A payment method' : input.tipCents !== undefined ? 'A tip' : 'A final price';
-        throw new ConflictException(`${what} can only be recorded on a completed appointment`);
-      }
+    // How they paid and what they tipped are notes on a finished appointment,
+    // so they only make sense once it is one. Null clears a mistaken entry.
+    const completed = input.status === 'COMPLETED' || (!input.status && row.status === 'COMPLETED');
+    if ((input.paymentMethod !== undefined || input.tipCents !== undefined) && !completed) {
+      const what = input.paymentMethod !== undefined ? 'A payment method' : 'A tip';
+      throw new ConflictException(`${what} can only be recorded on a completed appointment`);
+    }
+    // The price can change while the work is under way (an added treatment,
+    // longer hair), from the start time on, so the person doing it can write it
+    // down for whoever takes the money. Not before it starts, and not on a
+    // canceled or no-show appointment.
+    if ((input.finalPriceCents !== undefined || input.priceNote !== undefined) && !completed) {
+      const underway = !input.status && isOpen && new Date() >= completableFrom(row.startAt);
+      if (!underway) throw new ConflictException('The price can only be changed once the appointment has started');
     }
 
     const data: Record<string, unknown> = {};
@@ -724,6 +734,7 @@ export class AppointmentsService {
     if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
     if (input.tipCents !== undefined) data.tipCents = input.tipCents;
     if (input.finalPriceCents !== undefined) data.finalPriceCents = input.finalPriceCents;
+    if (input.priceNote !== undefined) data.priceNote = input.priceNote || null;
     if (input.startAt) {
       const startAt = new Date(input.startAt);
       data.startAt = startAt;
@@ -979,6 +990,7 @@ export class AppointmentsService {
       designerName: row.designer.displayName,
       serviceName: row.serviceNameSnapshot,
       startAt: row.startAt.toISOString(),
+      endAt: row.endAt.toISOString(),
       timezone: row.salon.timezone,
       salonPhone: row.salon.phone,
       salonAddress: formatAddress(storedAddress(row.salon)),
@@ -1024,6 +1036,7 @@ export class AppointmentsService {
       paymentMethod: r.paymentMethod,
       tipCents: r.tipCents,
       finalPriceCents: r.finalPriceCents,
+      priceNote: r.priceNote,
       deposit: depositView(r),
       cancelWindowStartsAt: this.cancelWindowStart(r).toISOString(),
       customer: {

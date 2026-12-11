@@ -277,7 +277,8 @@ export class AssistantTools {
         cancellations: c.stats.cancellations,
         upcoming: c.stats.upcoming,
         spentUsd: usd(c.stats.spentCents),
-        tipsUsd: usd(c.stats.tipCents),
+        // No tip total: no screen shows one, so Mona does not say one either.
+        // The per-visit tips and the average are below and in recentAppointments.
         tippedVisits: c.stats.tippedVisits,
         averageTipPercent: c.stats.avgTipPct,
         firstVisit: local(c.stats.firstVisitAt),
@@ -335,6 +336,7 @@ export class AssistantTools {
         bookableDaysAhead: salon.maxAdvanceDays,
         clientsCanCancelUntilHoursBefore: salon.cancelWindowHours,
         maxUpcomingBookingsPerClient: salon.maxUpcomingPerClient,
+        emailsClientsForReviewAfterVisits: salon.reviewRequests,
       },
       openingHours: this.weekly(hours.rules),
       closuresAndSpecialHours: this.exceptions(hours.exceptions),

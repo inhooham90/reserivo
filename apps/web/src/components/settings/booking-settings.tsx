@@ -54,10 +54,11 @@ function PolicyForm({ salon, canEdit }: { salon: Salon; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<BookingMode>(salon.bookingMode);
   const [cap, setCap] = useState<number | null>(salon.maxUpcomingPerClient);
-  const dirty = mode !== salon.bookingMode || cap !== salon.maxUpcomingPerClient;
+  const [reviews, setReviews] = useState(salon.reviewRequests);
+  const dirty = mode !== salon.bookingMode || cap !== salon.maxUpcomingPerClient || reviews !== salon.reviewRequests;
 
   const save = useMutation({
-    mutationFn: () => api<Salon>(`/salons/${salon.id}`, { method: "PATCH", json: { bookingMode: mode, maxUpcomingPerClient: cap } }),
+    mutationFn: () => api<Salon>(`/salons/${salon.id}`, { method: "PATCH", json: { bookingMode: mode, maxUpcomingPerClient: cap, reviewRequests: reviews } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: salonKeys.salon(salon.id) }),
   });
   const set = (fn: () => void) => {
@@ -110,6 +111,24 @@ function PolicyForm({ salon, canEdit }: { salon: Salon; canEdit: boolean }) {
               <option value="">{t("capNone")}</option>
             </select>
           </SettingsRow>
+        </SettingsRows>
+      </SettingsSection>
+
+      <SettingsSection title={t("reviewsTitle")} hint={t("reviewsHint")}>
+        <SettingsRows>
+          <label data-component="ReviewRequestsSwitch" className="flex cursor-pointer items-start gap-3 px-4 py-4 md:px-6">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 accent-primary"
+              checked={reviews}
+              disabled={!canEdit}
+              onChange={(e) => set(() => setReviews(e.target.checked))}
+            />
+            <span className="grid gap-0.5">
+              <span className="text-sm font-medium">{t("reviewsLabel")}</span>
+              <span className="text-sm text-muted-foreground">{t("reviewsDetail")}</span>
+            </span>
+          </label>
         </SettingsRows>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-3">

@@ -1,3 +1,4 @@
+import { googleCalendarEventUrl, LEGAL, mapsHref, telHref } from '@reserivo/shared';
 import type { NotificationEvent } from './notifications.types.js';
 
 export interface RenderedEmail {
@@ -21,12 +22,166 @@ function when(startAt: string, timezone: string): string {
   }).format(new Date(startAt));
 }
 
-function wrap(title: string, lines: string[], cta?: { label: string; href: string }): string {
-  const body = lines.map((l) => `<p style="margin:0 0 12px;font:15px/1.5 -apple-system,Segoe UI,sans-serif;color:#2a2622">${esc(l)}</p>`).join('');
-  const button = cta
-    ? `<p style="margin:20px 0 0"><a href="${esc(cta.href)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#b5563b;color:#fff;text-decoration:none;font:600 14px -apple-system,Segoe UI,sans-serif">${esc(cta.label)}</a></p>`
+/**
+ * Morrri v3 in an email: lavender page, white card, butter panel for Mona,
+ * one navy pill button, serif headings (DESIGN.md). Email clients ignore
+ * stylesheets and web fonts, so every style is inline, the layout is tables,
+ * and the fonts fall back to what every machine has: Georgia stands in for
+ * PP Kyoto, the system sans for Geist. The hex values are DESIGN.md's.
+ */
+const C = {
+  page: '#e9e8fc', // lavender
+  panel: '#fdfee9', // butter
+  card: '#ffffff',
+  navy: '#12122a',
+  ink: '#15141f',
+  body: '#45445a',
+  muted: '#66657a',
+  line: '#dcdbee',
+  subtle: '#f8f8fc',
+  borderStrong: '#85849a',
+};
+const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+const SERIF = "Newsreader,Georgia,'Times New Roman',serif";
+
+/**
+ * Which Mona goes on which email. Images are the small copies in
+ * apps/web/public/images/email, loaded from WEB_URL. None on a cancellation or
+ * a billing notice, where a cheerful cat would read wrong.
+ *
+ * Only drawings that fit any kind of business (2026-12-11): Morrri serves
+ * small businesses of every kind and does not know which kind a business is,
+ * so the hair-flip and scissors drawings are not used here.
+ */
+const ART: Partial<Record<NotificationEvent['type'], string>> = {
+  'appointment.booked': 'mona-binoculars',
+  'appointment.rescheduled': 'mona-binoculars',
+  'appointment.confirm_request': 'mona-binoculars',
+  'appointment.deposit_request': 'mona-binoculars',
+  'appointment.reminder': 'mona-binoculars',
+  'appointment.review_request': 'mona-binoculars',
+  'booking.invite': 'mona-binoculars',
+  'message.received': 'mona-binoculars',
+  'auth.verify_email': 'mona-magnifier',
+  'auth.password_reset': 'mona-magnifier',
+  // Addressed to the business owner, as "whipping up" their business.
+  'business.approved': 'mona-baker',
+};
+
+/**
+ * The visit at a glance, for the emails a client opens on their way there:
+ * when, what, where and how to reach the business, plus one-tap actions
+ * (directions, call, add to calendar). Rows and actions appear only for what
+ * the business has filled in.
+ */
+interface VisitDetails {
+  rows: { label: string; value: string; href?: string }[];
+  actions: { label: string; href: string }[];
+}
+
+function visitDetails(d: {
+  salonName: string;
+  designerName: string;
+  serviceName: string;
+  startAt: string;
+  endAt?: string;
+  timezone: string;
+  salonPhone?: string | null;
+  salonAddress?: string | null;
+}): VisitDetails {
+  const address = d.salonAddress?.replace(/\s*\n\s*/g, ', ') || null;
+  const rows: VisitDetails['rows'] = [
+    { label: 'When', value: when(d.startAt, d.timezone) },
+    { label: 'What', value: `${d.serviceName} with ${d.designerName}` },
+    { label: 'Where', value: address ? `${d.salonName}, ${address}` : d.salonName, href: address ? mapsHref(address) : undefined },
+  ];
+  if (d.salonPhone) rows.push({ label: 'Phone', value: d.salonPhone, href: telHref(d.salonPhone) });
+
+  const actions: VisitDetails['actions'] = [];
+  if (address) actions.push({ label: 'Get directions', href: mapsHref(address) });
+  if (d.salonPhone) actions.push({ label: 'Call', href: telHref(d.salonPhone) });
+  if (d.endAt) {
+    actions.push({
+      label: 'Add to Google Calendar',
+      href: googleCalendarEventUrl({
+        start: new Date(d.startAt),
+        end: new Date(d.endAt),
+        summary: `${d.serviceName} at ${d.salonName}`,
+        description: [`With ${d.designerName}`, d.salonPhone && `Phone: ${d.salonPhone}`].filter(Boolean).join('\n'),
+        location: address ?? d.salonName,
+      }),
+    });
+  }
+  return { rows, actions };
+}
+
+/** The same details for the plain-text part. */
+function visitDetailsText(v: VisitDetails): string {
+  return [
+    ...v.rows.map((r) => `${r.label}: ${r.value}`),
+    ...v.actions.map((a) => `${a.label}: ${a.href}`),
+  ].join('\n');
+}
+
+function shell(
+  ctx: { webUrl: string; art?: string },
+  title: string,
+  lines: string[],
+  cta?: { label: string; href: string },
+  unsubscribe?: { label: string; href: string; before: string; after: string },
+  details?: VisitDetails,
+): string {
+  const img = (name: string) => `${ctx.webUrl}/images/email/${name}.png`;
+  const p = (text: string) => `<p style="margin:0 0 14px;font:16px/1.55 ${SANS};color:${C.body}">${esc(text)}</p>`;
+  const art = ctx.art
+    ? `<tr><td style="padding:0 0 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.panel};border-radius:20px"><tr><td align="center" style="padding:20px 0 12px"><img src="${img(ctx.art)}" width="130" height="140" alt="" style="display:block;width:130px;height:140px;object-fit:contain;border:0"></td></tr></table></td></tr>`
     : '';
-  return `<!doctype html><html><body style="margin:0;padding:24px;background:#faf8f4"><div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e9e3da;border-radius:12px;padding:28px"><h1 style="margin:0 0 16px;font:600 22px Georgia,serif;color:#2a2622">${esc(title)}</h1>${body}${button}</div></body></html>`;
+  const button = cta
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 4px"><tr><td style="border-radius:999px;background:${C.navy}"><a href="${esc(cta.href)}" style="display:inline-block;padding:14px 26px;border-radius:999px;font:600 15px ${SANS};color:#ffffff;text-decoration:none">${esc(cta.label)}</a></td></tr></table>`
+    : '';
+  const small = `font:13px/1.55 ${SANS};color:${C.muted}`;
+  const visit = details
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 6px;background:${C.subtle};border:1px solid ${C.line};border-radius:16px">`
+      + details.rows
+        .map(
+          (r, i) =>
+            `<tr><td valign="top" style="width:72px;padding:${i ? 10 : 16}px 0 ${i === details.rows.length - 1 ? 16 : 0}px 18px;font:13px/1.5 ${SANS};color:${C.muted}">${esc(r.label)}</td>`
+            + `<td style="padding:${i ? 10 : 16}px 18px ${i === details.rows.length - 1 ? 16 : 0}px 8px;font:600 15px/1.5 ${SANS};color:${C.ink}">`
+            + (r.href ? `<a href="${esc(r.href)}" style="color:${C.ink};text-decoration:underline">${esc(r.value)}</a>` : esc(r.value))
+            + `</td></tr>`,
+        )
+        .join('')
+      + `</table>`
+      + (details.actions.length
+        ? `<p style="margin:12px 0 0">${details.actions
+            .map(
+              (a) =>
+                `<a href="${esc(a.href)}" style="display:inline-block;margin:0 8px 8px 0;padding:9px 16px;border:1px solid ${C.borderStrong};border-radius:999px;font:600 14px ${SANS};color:${C.ink};text-decoration:none">${esc(a.label)}</a>`,
+            )
+            .join('')}</p>`
+        : '')
+    : '';
+  const footer = [
+    unsubscribe
+      ? `<p style="margin:0 0 6px;${small}">${esc(unsubscribe.before)} <a href="${esc(unsubscribe.href)}" style="color:${C.muted}">${esc(unsubscribe.label)}</a></p><p style="margin:0 0 6px;${small}">${esc(unsubscribe.after)}</p>`
+      : '',
+    `<p style="margin:0;${small}">Sent with <a href="${esc(ctx.webUrl)}" style="color:${C.muted}">${esc(LEGAL.product)}</a>, online booking for small businesses.</p>`,
+  ].join('');
+  // The preview line inboxes show beside the subject: the first sentence after the greeting.
+  const preheader = lines[1] ?? '';
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(title)}</title></head>`
+    + `<body style="margin:0;padding:0;background:${C.page}">`
+    + `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}"><tr><td align="center" style="padding:32px 16px 40px">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">`
+    + `<tr><td style="padding:0 4px 20px"><a href="${esc(ctx.webUrl)}"><img src="${img('morrri-wordmark')}" width="104" height="25" alt="${esc(LEGAL.product)}" style="display:block;border:0"></a></td></tr>`
+    + `<tr><td style="background:${C.card};border-radius:24px;padding:28px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">`
+    + art
+    + `<tr><td><h1 style="margin:0 0 18px;font:500 30px/1.2 ${SERIF};letter-spacing:-0.01em;color:${C.ink}">${esc(title)}</h1>${lines.map(p).join('')}${visit}${button}</td></tr>`
+    + `</table></td></tr>`
+    + `<tr><td style="padding:20px 8px 0">${footer}</td></tr>`
+    + `</table></td></tr></table></body></html>`;
 }
 
 /**
@@ -39,6 +194,11 @@ function contactLines(d: { salonName: string; salonPhone?: string | null; salonA
   if (d.salonPhone) lines.push(`To change it, call ${d.salonName} at ${d.salonPhone}.`);
   if (d.salonAddress) lines.push(`Address: ${d.salonAddress.replace(/\s*\n\s*/g, ', ')}`);
   return lines;
+}
+
+/** One line on how to change a booking: call, when the business gave a number. */
+function changeLine(d: { salonName: string; salonPhone?: string | null }): string[] {
+  return d.salonPhone ? [`Need to change it? Call ${d.salonName} at ${d.salonPhone}.`] : [];
 }
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -66,27 +226,34 @@ function depositLines(type: 'booked' | 'cancelled', d: { salonName: string; depo
 
 /** Plain-text first; HTML is the same content with a button. */
 export function render(event: NotificationEvent, webUrl: string): RenderedEmail {
+  const wrap = (
+    title: string,
+    lines: string[],
+    cta?: { label: string; href: string },
+    unsubscribe?: { label: string; href: string; before: string; after: string },
+    details?: VisitDetails,
+  ) => shell({ webUrl, art: ART[event.type] }, title, lines, cta, unsubscribe, details);
   switch (event.type) {
     case 'appointment.booked': {
       const d = event.data;
-      const at = when(d.startAt, d.timezone);
-      const lines = [`Hi ${event.to.name},`, `You're booked for ${d.serviceName} with ${d.designerName} at ${d.salonName}.`, at, ...depositLines('booked', d), ...contactLines(d)];
+      const details = visitDetails(d);
+      const lines = [`Hi ${event.to.name},`, `You're booked at ${d.salonName}. Everything you need is below.`, ...depositLines('booked', d)];
       const cta = { label: 'See my appointments', href: `${webUrl}/appointments` };
       return {
         subject: `Booked: ${d.serviceName} at ${d.salonName}`,
-        text: `${lines.join('\n\n')}\n\nManage it here: ${cta.href}`,
-        html: wrap("You're booked", lines, cta),
+        text: `${lines.join('\n\n')}\n\n${visitDetailsText(details)}\n\nManage it here: ${cta.href}`,
+        html: wrap("You're booked", lines, cta, undefined, details),
       };
     }
     case 'appointment.rescheduled': {
       const d = event.data;
-      const at = when(d.startAt, d.timezone);
-      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} with ${d.designerName} at ${d.salonName} has a new time:`, at, ...contactLines(d)];
+      const details = visitDetails(d);
+      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} at ${d.salonName} has a new time. Here are the updated details.`];
       const cta = { label: 'See my appointments', href: `${webUrl}/appointments` };
       return {
         subject: `New time: ${d.serviceName} at ${d.salonName}`,
-        text: `${lines.join('\n\n')}\n\n${cta.href}`,
-        html: wrap('Your appointment moved', lines, cta),
+        text: `${lines.join('\n\n')}\n\n${visitDetailsText(details)}\n\n${cta.href}`,
+        html: wrap('Your appointment moved', lines, cta, undefined, details),
       };
     }
     case 'appointment.cancelled': {
@@ -102,20 +269,27 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
     }
     case 'appointment.reminder': {
       const d = event.data;
-      const at = when(d.startAt, d.timezone);
-      const lead = d.hoursBefore >= 24 ? `${Math.round(d.hoursBefore / 24)} day` : `${d.hoursBefore} hour`;
+      const details = visitDetails(d);
+      const days = Math.round(d.hoursBefore / 24);
+      const heading =
+        d.hoursBefore >= 24
+          ? days === 1
+            ? 'Your appointment is tomorrow'
+            : `Your appointment is in ${days} days`
+          : d.hoursBefore === 1
+            ? 'Your appointment is in an hour'
+            : `Your appointment is in ${d.hoursBefore} hours`;
       const lines = [
         `Hi ${event.to.name},`,
-        `A reminder that you're booked for ${d.serviceName} with ${d.designerName} at ${d.salonName}.`,
-        at,
+        `A reminder that you're booked at ${d.salonName}.`,
         // With a phone number, calling is the answer; the link only cancels, and only inside the window.
-        ...(d.salonPhone ? contactLines(d) : ['Need to change it? Use the link below.', ...contactLines(d)]),
+        ...(d.salonPhone ? changeLine(d) : ['Need to change it? Use the link below.']),
       ];
       const cta = { label: 'View or cancel', href: d.link };
       return {
         subject: `Reminder: ${d.serviceName} at ${d.salonName}`,
-        text: `${lines.join('\n\n')}\n\n${cta.href}`,
-        html: wrap(`Your appointment is in about a ${lead}`, lines, cta),
+        text: `${lines.join('\n\n')}\n\n${visitDetailsText(details)}\n\n${cta.href}`,
+        html: wrap(heading, lines, cta, undefined, details),
       };
     }
     case 'auth.verify_email': {
@@ -177,6 +351,28 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         subject: `Confirm your booking at ${d.salonName}`,
         text: `${lines.join('\n\n')}\n\n${cta.href}`,
         html: wrap('Confirm your booking', lines, cta),
+      };
+    }
+    case 'appointment.review_request': {
+      const d = event.data;
+      const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: d.timezone }).format(new Date(d.startAt));
+      const lines = [
+        `Hi ${event.to.name},`,
+        `Thanks for visiting ${d.salonName}. How was your ${d.serviceName} with ${d.designerName} on ${day}?`,
+        'Four quick ratings, one tap each: the quality of the work, how friendly they were, whether it was worth the price, and whether things ran on time.',
+        'Your name is never shown with your rating. You can change it any time from this link.',
+      ];
+      const cta = { label: `Rate ${d.designerName}`, href: d.link };
+      const footer = `Don’t want emails like this from ${d.salonName}? Unsubscribe: ${d.unsubscribeLink}\n\n${LEGAL.legalName}, ${LEGAL.address}`;
+      return {
+        subject: `How was your visit to ${d.salonName}?`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}\n\n${footer}`,
+        html: wrap(`How was ${d.designerName}?`, lines, cta, {
+          label: 'Unsubscribe',
+          href: d.unsubscribeLink,
+          before: `Don’t want emails like this from ${d.salonName}?`,
+          after: `${LEGAL.legalName}, ${LEGAL.address}`,
+        }),
       };
     }
     case 'booking.invite': {

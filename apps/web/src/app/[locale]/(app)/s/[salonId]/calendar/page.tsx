@@ -7,6 +7,7 @@ import {
   noShowMarkableFrom,
   NO_SHOW_GRACE_MIN,
   PAYMENT_METHODS,
+  PRICE_NOTE_MAX,
   todayIn,
   utcToLocal,
   windowsForDate,
@@ -20,7 +21,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { FieldError } from "@/components/field-error";
 import { NewAppointmentForm, resolveServiceId, type AppointmentDraft } from "@/components/staff/new-appointment-form";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +72,26 @@ function parseDollars(input: string): number | null | undefined {
   return Math.round(value * 100);
 }
 
-const centsToInput = (cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
+type ScheduleView = "blocks" | "calendar";
+/** Remembered per browser: a phone that switched to the grid keeps it. */
+const VIEW_KEY = "reserivo:schedule-view";
+const viewListeners = new Set<() => void>();
+/** Read through useSyncExternalStore: the server (and first client) render says "blocks". */
+const readView = (): ScheduleView => (window.localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "blocks");
+const subscribeView = (onChange: () => void) => {
+  viewListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    viewListeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+};
+const chooseView = (next: ScheduleView) => {
+  window.localStorage.setItem(VIEW_KEY, next);
+  viewListeners.forEach((fn) => fn());
+};
+
+const centsToInput =(cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
 const yFor = (minutes: number) => (minutes - DAY_START) * PX_PER_MIN;
 
 /** An existing appointment reduced to the span it occupies on one designer's day. */
@@ -170,7 +191,7 @@ function blockTone(a: StaffAppointment): string {
 export default function CalendarPage() {
   const f = useFormat();
   const t = useTranslations("schedule");
-  const { salon, members, me, isManager } = useSalon();
+  const { salon, members, me, isManager, headerSlot } = useSalon();
   const [date, setDate] = useState(() => todayIn(salon.timezone));
   const [selected, setSelected] = useState<StaffAppointment | null>(null);
   const [draft, setDraft] = useState<AppointmentDraft | null>(null);
@@ -179,6 +200,16 @@ export default function CalendarPage() {
   /** One designer's column only, or null for everyone. */
   const [only, setOnly] = useState<string | null>(null);
   const dateInput = useRef<HTMLInputElement>(null);
+  /**
+   * How a single column reads on a phone. "blocks" is the default: one
+   * person's day as a list of cards, readable at a glance where a 56px-an-hour
+   * grid makes a 30-minute appointment a sliver. Only phones see the choice;
+   * from md up, and with more than one column, the grid is always shown. The
+   * switch is CSS (max-md:hidden / md:hidden), never a viewport read during
+   * render, which would differ between server and client.
+   */
+  const view = useSyncExternalStore(subscribeView, readView, () => "blocks" as const);
+  const aside = useRef<HTMLElement>(null);
   // Ticks so the now-line and the shading over past time keep up without a reload.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -358,18 +389,31 @@ export default function CalendarPage() {
     setDraft(null);
     setSelected(a);
   };
+  const newAppointment = () => openDraft(columns[0]?.id ?? "", null);
+  /** The phone list instead of the grid: one column, and the list not switched off. */
+  const blockView = columns.length === 1 && view === "blocks";
+  // Below lg the panel stacks under the schedule, where a tap on a card would
+  // open it out of sight. Bring it up; from lg it sits beside the grid already.
+  const panelOpen = selected?.id ?? (draft ? "draft" : null);
+  useEffect(() => {
+    if (panelOpen && window.matchMedia("(max-width: 1023.98px)").matches) aside.current?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+  }, [panelOpen]);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <BillingNotice />
       <SetupGuide />
-      {/* Two fixed rows. The date's length varies by day and language, so the
-          date navigation and New appointment share a row that never wraps from
-          md up, and the filters always sit on the second. On a phone each
-          control takes its own line rather than wrapping wherever the date ends. */}
-      <div data-component="ScheduleToolbar" role="toolbar" aria-label={t("toolbar.label")} className="grid gap-3">
-        <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
-          <div data-component="DatePill" className="flex w-full items-center gap-0.5 rounded-full md:w-auto md:shrink-0 md:gap-1 bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)]">
+      {/* The date pill lives in the business header, top right (see
+          headerSlot); a page's own position in time belongs beside its title.
+          Everything else is one row that wraps: the team filter, the phone's
+          view switch, Show canceled and New appointment, which stays at the
+          right end. */}
+      {headerSlot &&
+        createPortal(
+          <div data-component="DatePill" role="group" aria-label={t("toolbar.dateLabel")} className="flex w-full items-center gap-0.5 rounded-full bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)] md:w-auto md:shrink-0 md:gap-1">
             <Button variant="ghost" size="icon" className="size-10 hover:bg-surface-muted" aria-label={t("toolbar.prevDay")} onClick={() => setDate((d) => addDays(d, -1))}>
               <ChevronLeft aria-hidden />
             </Button>
@@ -393,14 +437,43 @@ export default function CalendarPage() {
                 onChange={(e) => e.target.value && setDate(e.target.value)}
               />
             </label>
-          </div>
-          <Button className={cn(pillButtonSm, "shrink-0")} onClick={() => openDraft(columns[0]?.id ?? "", null)} disabled={columns.length === 0}>
-            <Plus aria-hidden />
-            {t("toolbar.newAppointment")}
-          </Button>
-        </div>
+          </div>,
+          headerSlot,
+        )}
 
-        <div className="flex flex-wrap items-center gap-3">
+      {/* The hint and the toolbar share one row, which keeps the grid's top in
+          the first screen. The toolbar fills what the hint leaves and spreads
+          out: filters at its left, Show canceled and New appointment held
+          together at the right edge (the label's ml-auto). They wrap onto two
+          lines only when they do not fit. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        {columns.length === 0 ? (
+          <p className="min-w-0 flex-[1_1_20rem] text-sm text-body">
+            {t.rich("noDesigners", {
+              link: (chunks) => (
+                <Link href={`/s/${salon.id}/settings/team`} className={textLink}>
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
+        ) : (
+          !draft &&
+          !selected && (
+            // Phones skip it: it is about clicking the grid with a pointer, and every line above the day pushes the day down.
+            <p className="flex min-w-0 flex-[1_1_20rem] flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-body max-md:hidden">
+              <Info aria-hidden className="size-4 shrink-0" />
+              {dayAppts.length ? t("hint.withAppointments") : t("hint.empty")}
+              {isManager && (
+                <Link href={`/s/${salon.id}/settings/hours`} className={textLink}>
+                  {t("hint.editHours")}
+                </Link>
+              )}
+            </p>
+          )
+        )}
+
+        <div data-component="ScheduleToolbar" role="toolbar" aria-label={t("toolbar.label")} className="flex flex-auto flex-wrap items-center justify-between gap-3 max-md:w-full">
           {allowed.length > 1 && (
             <div data-component="TeamFilter" role="group" aria-label={t("toolbar.showDesigner")} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)]">
               {[{ id: null, displayName: t("toolbar.everyone") }, ...allowed].map((m) => {
@@ -422,72 +495,58 @@ export default function CalendarPage() {
               })}
             </div>
           )}
-          <label className="ml-auto flex items-center gap-3 text-sm text-body">
-            <input
-              type="checkbox"
-              className="size-5 accent-foreground"
-              checked={showCancelled}
-              onChange={(e) => setShowCancelled(e.target.checked)}
-            />
-            {t("toolbar.showCancelled")}
+          {columns.length === 1 && (
+            <div data-component="ScheduleViewToggle" role="group" aria-label={t("view.label")} className="inline-flex gap-1 rounded-full bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)] md:hidden">
+              {(["blocks", "calendar"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => chooseView(v)}
+                  className={cn(
+                    "h-10 shrink-0 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring",
+                    view === v ? "bg-primary text-primary-foreground" : "hover:bg-surface-muted",
+                  )}
+                >
+                  {t(`view.${v}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {/* A phone shows it only on a day that has cancellations, with the count. */}
+          <label className={cn("ml-auto flex h-10 items-center gap-3 text-sm text-body", cancelled.length === 0 && "max-md:hidden")}>
+            <input type="checkbox" className="size-5 accent-foreground" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} />
+            <span className="max-md:hidden">{t("toolbar.showCancelled")}</span>
+            <span className="md:hidden">{t("summary.showCancelled", { count: cancelled.length })}</span>
           </label>
+          {/* "New" on a phone, so it shares a row with the view switch. A
+              floating button would sit on Mona's launcher. */}
+          <Button className={cn(pillButtonSm, "shrink-0")} onClick={newAppointment} disabled={columns.length === 0}>
+            <Plus aria-hidden />
+            <span className="md:hidden">{t("toolbar.newShort")}</span>
+            <span className="max-md:hidden">{t("toolbar.newAppointment")}</span>
+          </Button>
         </div>
       </div>
-
-      {columns.length === 0 ? (
-        <p className="text-sm text-body">
-          {t.rich("noDesigners", {
-            link: (chunks) => (
-              <Link href={`/s/${salon.id}/settings/team`} className={textLink}>
-                {chunks}
-              </Link>
-            ),
-          })}
-        </p>
-      ) : (
-        !draft &&
-        !selected && (
-          <p className="-mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-body">
-            <Info aria-hidden className="size-4 shrink-0" />
-            {dayAppts.length ? t("hint.withAppointments") : t("hint.empty")}
-            {isManager && (
-              <Link href={`/s/${salon.id}/settings/hours`} className={textLink}>
-                {t("hint.editHours")}
-              </Link>
-            )}
-          </p>
-        )
-      )}
-
-      <section aria-label={t("tiles.label")} className="grid grid-cols-2 gap-3 md:gap-6 lg:grid-cols-4">
-        <Tile accent label={t("tiles.appointments")} value={String(live.length)}>
-          {live.length === 0
-            ? t("tiles.nothingBooked")
-            : date < today
-              ? t("tiles.completedCount", { count: live.filter((a) => a.status === "COMPLETED").length })
-              : t("tiles.stillToCome", { count: stillToCome })}
-        </Tile>
-        <Tile label={t("tiles.booked")} value={f.duration(bookedMin)}>
-          {openMin > 0
-            ? t("tiles.ofOpen", { open: f.duration(openMin), count: columns.length })
-            : hours.isSuccess
-              ? t("tiles.closedDay")
-              : " "}
-        </Tile>
-        <Tile label={t("tiles.openTime")} value={f.duration(Math.max(0, openMin - bookedMin))}>
-          {t("tiles.freeInside")}
-        </Tile>
-        <Tile label={t("tiles.cancelled")} value={String(cancelled.length)}>
-          {cancelled.length === 0 ? t("tiles.noneCancelled") : showCancelled ? t("tiles.cancelledShown") : t("tiles.cancelledHidden")}
-        </Tile>
-      </section>
 
       {/* The side column exists only while something is open in it, so an idle
           schedule gets the full width instead of a strip holding a hint. */}
       <div className={cn("grid gap-6", (draft || selected) && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
         {columns.length > 0 && (
           <section aria-label={t("grid.label")} className="min-w-0 self-start">
-            <div className="relative overflow-x-auto rounded-lg bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+            {blockView && (
+              <BlockList
+                className="md:hidden"
+                rows={visible}
+                loaded={appts.isSuccess}
+                selectedId={selected?.id ?? null}
+                onSelect={select}
+                timezone={salon.timezone}
+                nowAt={date === today ? now : null}
+                past={date < today}
+              />
+            )}
+            <div className={cn("relative overflow-x-auto rounded-lg bg-card shadow-[inset_0_0_0_1px_var(--border)]", blockView && "max-md:hidden")}>
               <div
                 className="grid"
                 style={{
@@ -678,7 +737,10 @@ export default function CalendarPage() {
               <LegendItem className="bg-surface-muted">{f.status("COMPLETED")}</LegendItem>
               <LegendItem className="bg-destructive/10">{f.status("NO_SHOW")}</LegendItem>
               <LegendItem className="border border-dashed border-(--cancelled-edge) bg-card">{f.status("CANCELLED")}</LegendItem>
-              <LegendItem className="bg-[repeating-linear-gradient(135deg,var(--closed-hatch)_0_3px,transparent_3px_6px)] shadow-[inset_0_0_0_1px_var(--border)]">
+              <LegendItem
+                className="bg-[repeating-linear-gradient(135deg,var(--closed-hatch)_0_3px,transparent_3px_6px)] shadow-[inset_0_0_0_1px_var(--border)]"
+                itemClassName={cn(blockView && "max-md:hidden")}
+              >
                 {t("legend.closed")}
               </LegendItem>
             </ul>
@@ -686,7 +748,7 @@ export default function CalendarPage() {
         )}
 
         {(draft || selected) && (
-          <aside className="self-start lg:sticky lg:top-4">
+          <aside ref={aside} className="scroll-mt-4 self-start lg:sticky lg:top-4">
             {draft && (
               <NewAppointmentForm
                 draft={draft}
@@ -723,8 +785,72 @@ export default function CalendarPage() {
         )}
       </div>
 
+      {/* The day in numbers comes after the day itself: the schedule is what
+          people open this page for. A phone gets one line instead of the four
+          tiles, which were taller than a screen there. */}
       {columns.length > 0 && (
-        <section aria-labelledby="up-next" className="overflow-x-auto rounded-lg bg-muted p-4 shadow-[inset_0_0_0_1px_var(--border)] md:p-6">
+        <section data-component="DaySummaryLine" aria-label={t("tiles.label")} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-body md:hidden">
+          <span className="font-semibold text-foreground">{t("summary.appointments", { count: live.length })}</span>
+          {live.length > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <span>
+                {date < today
+                  ? t("tiles.completedCount", { count: live.filter((a) => a.status === "COMPLETED").length })
+                  : t("tiles.stillToCome", { count: stillToCome })}
+              </span>
+              <span aria-hidden>·</span>
+              <span className="tabular-nums">{t("summary.booked", { duration: f.duration(bookedMin) })}</span>
+            </>
+          )}
+          {openMin > 0 ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="tabular-nums">{t("summary.free", { duration: f.duration(Math.max(0, openMin - bookedMin)) })}</span>
+            </>
+          ) : (
+            hours.isSuccess && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{t("tiles.closedDay")}</span>
+              </>
+            )
+          )}
+          {cancelled.length > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{t("summary.cancelled", { count: cancelled.length })}</span>
+            </>
+          )}
+        </section>
+      )}
+
+      <section aria-label={t("tiles.label")} className="grid grid-cols-2 gap-3 max-md:hidden md:gap-6 lg:grid-cols-4">
+        <Tile accent label={t("tiles.appointments")} value={String(live.length)}>
+          {live.length === 0
+            ? t("tiles.nothingBooked")
+            : date < today
+              ? t("tiles.completedCount", { count: live.filter((a) => a.status === "COMPLETED").length })
+              : t("tiles.stillToCome", { count: stillToCome })}
+        </Tile>
+        <Tile label={t("tiles.booked")} value={f.duration(bookedMin)}>
+          {openMin > 0
+            ? t("tiles.ofOpen", { open: f.duration(openMin), count: columns.length })
+            : hours.isSuccess
+              ? t("tiles.closedDay")
+              : " "}
+        </Tile>
+        <Tile label={t("tiles.openTime")} value={f.duration(Math.max(0, openMin - bookedMin))}>
+          {t("tiles.freeInside")}
+        </Tile>
+        <Tile label={t("tiles.cancelled")} value={String(cancelled.length)}>
+          {cancelled.length === 0 ? t("tiles.noneCancelled") : showCancelled ? t("tiles.cancelledShown") : t("tiles.cancelledHidden")}
+        </Tile>
+      </section>
+
+      {columns.length > 0 && (
+        // The phone's block list already is this table, card for card.
+        <section aria-labelledby="up-next" className={cn("overflow-x-auto rounded-lg bg-muted p-4 shadow-[inset_0_0_0_1px_var(--border)] md:p-6", blockView && "max-md:hidden")}>
           <h2 id="up-next" className="mb-4 text-[28px] leading-[1.3]">
             {date === today ? t("upNext.upNext") : t("upNext.thisDay")}
           </h2>
@@ -750,12 +876,114 @@ function Tile({ label, value, accent, children }: { label: string; value: string
   );
 }
 
-function LegendItem({ className, children }: { className: string; children: ReactNode }) {
+function LegendItem({ className, itemClassName, children }: { className: string; itemClassName?: string; children: ReactNode }) {
   return (
-    <li className="flex items-center gap-2">
+    <li className={cn("flex items-center gap-2", itemClassName)}>
       <span aria-hidden className={cn("size-3.5 rounded-xs", className)} />
       {children}
     </li>
+  );
+}
+
+/**
+ * One person's day as a column of cards (the phone's block view). Each card
+ * carries the block colors of the grid, so the legend still applies, and opens
+ * the same panel the grid does. On today a "Now" rule sits before the first
+ * appointment still to start.
+ */
+function BlockList({
+  className,
+  rows,
+  loaded,
+  selectedId,
+  onSelect,
+  timezone,
+  nowAt,
+  past,
+}: {
+  className?: string;
+  rows: StaffAppointment[];
+  loaded: boolean;
+  selectedId: string | null;
+  onSelect: (a: StaffAppointment) => void;
+  timezone: string;
+  /** The clock, on today only. */
+  nowAt: Date | null;
+  past: boolean;
+}) {
+  const f = useFormat();
+  const t = useTranslations("schedule");
+  const sorted = [...rows].sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const nowIndex = nowAt ? sorted.findIndex((a) => new Date(a.startAt) >= nowAt) : -1;
+
+  if (loaded && sorted.length === 0) {
+    return (
+      <div data-component="BlockListEmpty" className={cn("grid justify-items-center gap-4 rounded-lg bg-card px-6 py-8 text-center shadow-[inset_0_0_0_1px_var(--border)]", className)}>
+        <Image src="/images/mona-binoculars.png" alt="" width={538} height={720} className="h-auto w-[110px]" />
+        <p className="rounded-2xl bg-butter px-5 py-3 text-sm font-medium">{past ? t("blocks.emptyPast") : t("blocks.emptyFuture")}</p>
+      </div>
+    );
+  }
+
+  const nowRule = (
+    <li key="now" aria-hidden className="flex items-center gap-2 text-xs font-medium">
+      <span className="size-2.5 rounded-full bg-foreground" />
+      {t("blocks.now")}
+      <span className="h-0.5 flex-1 bg-foreground" />
+    </li>
+  );
+
+  return (
+    <ol data-component="BlockList" aria-label={t("blocks.label")} className={cn("grid gap-2", className)}>
+      {sorted.map((a, i) => {
+        const start = utcToLocal(new Date(a.startAt), timezone).minutes;
+        const end = start + a.durationMin;
+        return [
+          i === nowIndex && nowRule,
+          <li key={a.id}>
+            <button
+              type="button"
+              aria-label={`${t("grid.block", {
+                status: f.status(a.status),
+                client: a.customer.name,
+                service: a.serviceName,
+                start: f.minutes(start),
+                end: f.minutes(end),
+                source: a.source === "ONLINE" ? t("grid.sourceOnline") : t("grid.sourceStaff"),
+              })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}`}
+              onClick={() => onSelect(a)}
+              className={cn(
+                "grid w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-lg p-3 text-left transition-shadow outline-none hover:shadow-[inset_0_0_0_1.5px_var(--foreground)] focus-visible:ring-3 focus-visible:ring-ring",
+                blockTone(a),
+                selectedId === a.id && "shadow-[inset_0_0_0_2px_var(--foreground)]",
+              )}
+            >
+              <span className="grid content-start gap-0.5 tabular-nums">
+                <span className="text-sm font-semibold whitespace-nowrap">{f.minutes(start)}</span>
+                <span className="text-xs whitespace-nowrap text-body">{f.minutes(end)}</span>
+              </span>
+              <span className="grid min-w-0 content-start gap-1">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="who truncate text-base leading-tight font-medium">{a.customer.name}</span>
+                  {a.deposit?.status === "PAID" && <CircleDollarSign aria-hidden className="size-3.5 shrink-0" />}
+                </span>
+                <span className="what truncate text-sm leading-tight text-body">{a.serviceName}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-body">
+                  <span className="tabular-nums">
+                    {f.duration(a.durationMin)}
+                    {a.bufferMin > 0 && a.status !== "CANCELLED" ? ` ${t("panel.buffer", { duration: f.duration(a.bufferMin) })}` : ""}
+                  </span>
+                  <span className="inline-flex h-5 items-center rounded-full bg-card/70 px-2 font-medium shadow-[inset_0_0_0_1px_var(--border)]">
+                    {f.status(a.status)}
+                  </span>
+                </span>
+              </span>
+            </button>
+          </li>,
+        ];
+      })}
+      {nowAt && nowIndex === -1 && sorted.length > 0 && nowRule}
+    </ol>
   );
 }
 
@@ -818,35 +1046,59 @@ function UpNextTable({
 }
 
 /**
- * Records or corrects what a completed appointment actually cost. Empty, or
- * the listed price, stores null: "the listed price was charged".
+ * The price of one appointment and why it changed. Used while the service is
+ * under way (from its start time), so whoever does the work can write down an
+ * upsell or a longer service for whoever takes the money, and afterwards to
+ * correct the record. Empty, or the listed price, stores null: "the listed
+ * price". A different price needs a note saying what changed.
  */
-function FinalPriceEditor({
+function PriceEditor({
   appt,
   saving,
+  during,
   onSave,
 }: {
   appt: StaffAppointment;
   saving: boolean;
-  onSave: (cents: number | null) => void;
+  /** The service is under way rather than completed: says so in the hint. */
+  during: boolean;
+  onSave: (cents: number | null, note: string | null) => void;
 }) {
   const t = useTranslations("schedule.panel");
   const f = useFormat();
   const [value, setValue] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
+  const [note, setNote] = useState(appt.priceNote ?? "");
   const parsed = parseDollars(value);
   const next = parsed === appt.priceCents ? null : parsed;
+  const noteText = note.trim() || null;
+  const needsNote = next !== null && next !== undefined && noteText === null;
+  const unchanged = next === appt.finalPriceCents && noteText === appt.priceNote;
 
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor="appt-final-saved">{t("finalPrice")}</Label>
+    <div data-component="PriceEditor" className="grid gap-1.5">
+      <Label htmlFor="appt-price">{during ? t("price.label") : t("finalPrice")}</Label>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Input id="appt-final-saved" className="h-8 w-24" inputMode="decimal" placeholder={centsToInput(appt.priceCents)} value={value} onChange={(e) => setValue(e.target.value)} />
-        <Button size="xs" disabled={saving || parsed === undefined || next === appt.finalPriceCents} onClick={() => next !== undefined && onSave(next)}>
+        <Input id="appt-price" className="h-10 w-24" inputMode="decimal" placeholder={centsToInput(appt.priceCents)} value={value} onChange={(e) => setValue(e.target.value)} />
+        <Input
+          aria-label={t("price.noteLabel")}
+          className="h-10 min-w-0 flex-1 basis-40"
+          maxLength={PRICE_NOTE_MAX}
+          placeholder={t("price.notePlaceholder")}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <Button size="sm" className="h-10 px-4" disabled={saving || parsed === undefined || needsNote || unchanged} onClick={() => next !== undefined && onSave(next, noteText)}>
           {t("save")}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {parsed === undefined ? t("enterAmount") : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
+      <p className={cn("text-xs", parsed === undefined ? "text-destructive" : "text-muted-foreground")}>
+        {parsed === undefined
+          ? t("enterAmount")
+          : needsNote
+            ? t("price.noteRequired")
+            : during
+              ? t("price.duringHint", { price: f.servicePrice(appt.priceCents, appt.priceFrom) })
+              : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
       </p>
     </div>
   );
@@ -925,17 +1177,24 @@ function AppointmentPanel({
   const f = useFormat();
   const t = useTranslations("schedule.panel");
   const { salon, members, isManager } = useSalon();
-  const [reason, setReason] = useState("");
   /** Late cancellation only: keep a paid deposit instead of refunding it. */
   const [keepDeposit, setKeepDeposit] = useState(false);
   const [confirmNoShow, setConfirmNoShow] = useState(false);
   const [confirmComplete, setConfirmComplete] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  /**
+   * While one of the three confirmation steps is open it is the whole panel's
+   * business: notes, rescheduling and the other actions step aside, so the
+   * only buttons on screen are that step's own pair.
+   */
+  const confirming = confirmComplete || confirmNoShow || confirmCancel;
   /** Chosen in the confirm step; null means nobody recorded how they paid. */
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
-  /** Kept as text so an empty field stays "not recorded" rather than zero. */
-  const [tip, setTip] = useState("");
-  /** What they were charged, starting at the listed price. For a "starting at" service it often goes up. */
-  const [finalPrice, setFinalPrice] = useState(() => centsToInput(appt.priceCents));
+  /**
+   * What they were charged. Set when the complete step opens, from the price
+   * changed during the service if there was one, else the listed price.
+   */
+  const [finalPrice, setFinalPrice] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
   // A proposed new time, not a readout of the current one — the header already
   // shows that — so snapping an off-grid appointment to the nearest quarter is
   // honest rather than misleading.
@@ -984,8 +1243,6 @@ function AppointmentPanel({
    */
   const chosen = !timesChecked || openStarts.includes(moveMinutes) ? moveMinutes : (openStarts[0] ?? null);
   const nothingOpen = timesChecked && reschedule.isSuccess && openStarts.length === 0;
-  /** null = not recorded, undefined = the field does not read as an amount. */
-  const tipCents = parseDollars(tip);
   /** null or undefined (not an amount) fall back to the listed price wherever a number is needed. */
   const finalCents = parseDollars(finalPrice);
   const chargedCents = finalCents ?? appt.priceCents;
@@ -1024,13 +1281,18 @@ function AppointmentPanel({
             <span className="text-muted-foreground">{t("customerNote")}</span> {appt.notes}
           </p>
         )}
+        {appt.priceNote && (
+          <p data-component="PriceNote">
+            <span className="text-muted-foreground">{t("price.noteShown", { price: f.cents(appt.finalPriceCents ?? appt.priceCents) })}</span> {appt.priceNote}
+          </p>
+        )}
         {appt.cancelReason && <p className="text-muted-foreground">{t("cancelledReason", { reason: appt.cancelReason })}</p>}
         <p className="text-xs text-muted-foreground">{appt.source === "ONLINE" ? t("bookedOnline") : t("bookedStaff")}</p>
         <DepositSection appt={appt} now={now} canEdit={canEdit} isManager={isManager} onChanged={onChanged} />
 
         {canEdit && (
           <>
-            <div className="grid gap-1.5">
+            <div className={cn("grid gap-1.5", confirming && "hidden")}>
               <Label htmlFor="appt-notes">{t("internalNotes")}</Label>
               <Input id="appt-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
               <Button
@@ -1046,7 +1308,7 @@ function AppointmentPanel({
 
             {open && (
               <>
-                <div className="grid gap-1.5 border-t pt-4">
+                <div className={cn("grid gap-1.5 border-t pt-4", confirming && "hidden")}>
                   <Label htmlFor="appt-move-hour">{t("moveTo")}</Label>
                   {reschedule.isPending && timesChecked && (
                     <p className="text-xs text-muted-foreground">{t("findingTimes")}</p>
@@ -1089,6 +1351,7 @@ function AppointmentPanel({
                         <Button
                           size="sm"
                           variant="outline"
+                          className="h-10 px-4"
                           disabled={update.isPending}
                           onClick={() =>
                             update.mutate({ startAt: localToUtc(date, chosen, salon.timezone).toISOString() })
@@ -1103,37 +1366,49 @@ function AppointmentPanel({
                     </>
                   )}
                 </div>
+                {/* Once the service has started, whoever is doing it can change the price
+                    (an added treatment, longer hair) with a note for whoever takes payment. */}
+                {canComplete && !confirming && (
+                  <div className="border-t pt-4">
+                    <PriceEditor
+                      key={`during-${appt.finalPriceCents}-${appt.priceNote}`}
+                      appt={appt}
+                      during
+                      saving={update.isPending}
+                      onSave={(cents, note) => update.mutate({ finalPriceCents: cents, priceNote: note })}
+                    />
+                  </div>
+                )}
                 <div className="grid gap-2 border-t pt-4">
-                  <div className="flex gap-2">
-                    {!confirmComplete && (
-                      <Button
-                        size="sm"
-                        disabled={!canComplete || update.isPending}
-                        onClick={() => setConfirmComplete(true)}
+                  {/* The three final actions, one under the other at the height of
+                      the reschedule controls. Each opens its own confirmation step. */}
+                  {!confirming && (
+                    <div data-component="AppointmentActions" className="grid gap-2">
+                      <Button size="sm" className="h-10 w-full" disabled={!canComplete || update.isPending}
+                        onClick={() => {
+                          setFinalPrice(centsToInput(appt.finalPriceCents ?? appt.priceCents));
+                          setConfirmComplete(true);
+                        }}
                       >
                         {t("complete")}
                       </Button>
-                    )}
-                    {!confirmNoShow && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={!canNoShow || update.isPending}
-                        onClick={() => setConfirmNoShow(true)}
-                      >
+                      {!canComplete && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("completeFrom", { time: f.inTz(completeFrom, salon.timezone, "time") })}
+                        </p>
+                      )}
+                      <Button size="sm" variant="outline" className="h-10 w-full" disabled={!canNoShow || update.isPending} onClick={() => setConfirmNoShow(true)}>
                         {t("noShow")}
                       </Button>
-                    )}
-                  </div>
-                  {!canComplete && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("completeFrom", { time: f.inTz(completeFrom, salon.timezone, "time") })}
-                    </p>
-                  )}
-                  {!canNoShow && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("noShowFrom", { time: f.inTz(markableFrom, salon.timezone, "time"), grace: NO_SHOW_GRACE_MIN })}
-                    </p>
+                      {!canNoShow && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("noShowFrom", { time: f.inTz(markableFrom, salon.timezone, "time"), grace: NO_SHOW_GRACE_MIN })}
+                        </p>
+                      )}
+                      <Button size="sm" variant="destructive" className="h-10 w-full" disabled={update.isPending} onClick={() => setConfirmCancel(true)}>
+                        {t("cancel")}
+                      </Button>
+                    </div>
                   )}
                   {confirmComplete && (
                     <div className="grid gap-3 rounded-lg bg-lavender p-3">
@@ -1147,7 +1422,7 @@ function AppointmentPanel({
                         <Label htmlFor="appt-final" className="text-xs font-normal text-muted-foreground">
                           {t("finalPrice")}
                         </Label>
-                        <Input id="appt-final" className="h-8 w-24" inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
+                        <Input id="appt-final" className="h-8 w-24 bg-card"inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
                         <p className={cn("text-xs", finalCents === undefined ? "text-destructive" : "text-muted-foreground")}>
                           {finalCents === undefined
                             ? t("enterAmount")
@@ -1170,46 +1445,24 @@ function AppointmentPanel({
                           ))}
                         </div>
                       </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="appt-tip" className="text-xs font-normal text-muted-foreground">
-                          {t("tipOptional")}
-                        </Label>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Input
-                            id="appt-tip"
-                            className="h-8 w-24"
-                            inputMode="decimal"
-                            placeholder="$0.00"
-                            value={tip}
-                            onChange={(e) => setTip(e.target.value)}
-                          />
-                          {TIP_PERCENTS.map((percent) => (
-                            <Button
-                              key={percent}
-                              size="xs"
-                              variant="outline"
-                              onClick={() => setTip(centsToInput(Math.round((chargedCents * percent) / 100)))}
-                            >
-                              {percent}%
-                            </Button>
-                          ))}
-                        </div>
-                        {tipCents === undefined && <p className="text-xs text-destructive">{t("enterAmount")}</p>}
-                      </div>
+                      {/* No tip here: whoever does the work is usually not who takes the
+                          money, and asking them about their own tip is awkward. It is
+                          recorded once the appointment is complete (TipEditor). */}
                       <div className="flex gap-2">
                         <Button
                           size="sm"
-                          disabled={update.isPending || tipCents === undefined || finalCents === undefined}
+                          className="h-10 px-4"
+                          disabled={update.isPending || finalCents === undefined}
                           onClick={() => {
                             setConfirmComplete(false);
                             // The listed price, or an emptied field, is "nothing different was charged".
                             const charged = finalCents === appt.priceCents ? null : finalCents;
-                            update.mutate({ status: "COMPLETED", paymentMethod: payment, tipCents, finalPriceCents: charged });
+                            update.mutate({ status: "COMPLETED", paymentMethod: payment, finalPriceCents: charged });
                           }}
                         >
                           {t("yesComplete")}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmComplete(false)}>
+                        <Button size="sm" variant="ghost" className="h-10 px-4" onClick={() => setConfirmComplete(false)}>
                           {t("notYet")}
                         </Button>
                       </div>
@@ -1222,6 +1475,7 @@ function AppointmentPanel({
                         <Button
                           size="sm"
                           variant="destructive"
+                          className="h-10 px-4"
                           disabled={update.isPending}
                           onClick={() => {
                             setConfirmNoShow(false);
@@ -1230,45 +1484,53 @@ function AppointmentPanel({
                         >
                           {t("yesNoShow")}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmNoShow(false)}>
-                          {t("keepBooked")}
+                        <Button size="sm" variant="ghost" className="h-10 px-4" onClick={() => setConfirmNoShow(false)}>
+                          {t("back")}
                         </Button>
                       </div>
                     </div>
                   )}
-                  {appt.deposit?.status === "PAID" && (
-                    now >= new Date(appt.cancelWindowStartsAt) ? (
-                      <label className="flex items-start gap-2 text-xs">
-                        <input type="checkbox" className="mt-0.5" checked={keepDeposit} onChange={(e) => setKeepDeposit(e.target.checked)} />
-                        <span>{t("deposit.keepLate", { amount: f.cents(appt.deposit.cents) })}</span>
-                      </label>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        {t("deposit.refundOnCancel", { amount: f.cents(appt.deposit.cents), time: f.inTz(appt.cancelWindowStartsAt, salon.timezone) })}
-                      </p>
-                    )
-                  )}
-                  <div className="flex gap-2">
-                    <Input placeholder={t("cancelReason")} value={reason} onChange={(e) => setReason(e.target.value)} />
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={update.isPending}
-                      onClick={() => {
-                        const paid = appt.deposit?.status === "PAID" ? appt.deposit : null;
-                        const question = !paid
+                  {confirmCancel && (
+                    <div data-component="ConfirmCancel" className="grid gap-3 rounded-lg bg-destructive/10 p-3">
+                      {/* The question names what happens to a paid deposit, so it follows the keep box below. */}
+                      <p className="text-xs">
+                        {appt.deposit?.status !== "PAID"
                           ? t("cancelConfirm")
                           : keepDeposit
-                            ? t("deposit.cancelKeepConfirm", { amount: f.cents(paid.cents) })
-                            : t("deposit.cancelRefundConfirm", { amount: f.cents(paid.cents) });
-                        if (confirm(question)) {
-                          update.mutate({ status: "CANCELLED", cancelReason: reason || undefined, ...(paid && keepDeposit ? { keepDeposit: true } : {}) });
-                        }
-                      }}
-                    >
-                      {t("cancel")}
-                    </Button>
-                  </div>
+                            ? t("deposit.cancelKeepConfirm", { amount: f.cents(appt.deposit.cents) })
+                            : t("deposit.cancelRefundConfirm", { amount: f.cents(appt.deposit.cents) })}
+                      </p>
+                      {appt.deposit?.status === "PAID" &&
+                        (now >= new Date(appt.cancelWindowStartsAt) ? (
+                          <label className="flex items-start gap-2 text-xs">
+                            <input type="checkbox" className="mt-0.5" checked={keepDeposit} onChange={(e) => setKeepDeposit(e.target.checked)} />
+                            <span>{t("deposit.keepLate", { amount: f.cents(appt.deposit.cents) })}</span>
+                          </label>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            {t("deposit.refundOnCancel", { amount: f.cents(appt.deposit.cents), time: f.inTz(appt.cancelWindowStartsAt, salon.timezone) })}
+                          </p>
+                        ))}
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-10 px-4"
+                          disabled={update.isPending}
+                          onClick={() => {
+                            setConfirmCancel(false);
+                            const keep = appt.deposit?.status === "PAID" && keepDeposit;
+                            update.mutate({ status: "CANCELLED", ...(keep ? { keepDeposit: true } : {}) });
+                          }}
+                        >
+                          {t("yesCancel")}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-10 px-4" onClick={() => setConfirmCancel(false)}>
+                          {t("back")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -1295,7 +1557,14 @@ function AppointmentPanel({
                     {appt.paymentMethod ? t("tapToClear") : t("paymentNotRecorded")}
                   </p>
                 </div>
-                <FinalPriceEditor key={`final-${appt.finalPriceCents}`} appt={appt} saving={update.isPending} onSave={(cents) => update.mutate({ finalPriceCents: cents })} />
+                <PriceEditor
+                  // Remount on the saved values so the fields show what was stored.
+                  key={`final-${appt.finalPriceCents}-${appt.priceNote}`}
+                  appt={appt}
+                  during={false}
+                  saving={update.isPending}
+                  onSave={(cents, note) => update.mutate({ finalPriceCents: cents, priceNote: note })}
+                />
                 <TipEditor
                   // Remount on the saved value so the field shows what was stored.
                   key={String(appt.tipCents)}

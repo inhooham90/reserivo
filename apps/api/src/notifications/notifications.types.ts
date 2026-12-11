@@ -19,6 +19,8 @@ export type NotificationEvent =
         designerName: string;
         serviceName: string;
         startAt: string;
+        /** The end of the service, for an "Add to calendar" link. */
+        endAt?: string;
         timezone: string;
         /** The business's public contact details, so the client can reach them to change it. */
         salonPhone?: string | null;
@@ -69,6 +71,7 @@ export type NotificationEvent =
         timezone: string;
         salonPhone?: string | null;
         salonAddress?: string | null;
+        endAt?: string;
         /** How far ahead this reminder is going out, so the wording can match. */
         hoursBefore: number;
         /** Where the customer can cancel or reschedule. */
@@ -90,6 +93,26 @@ export type NotificationEvent =
         timezone: string;
         link: string;
         expiresInMinutes: number;
+      };
+    }
+  | {
+      /**
+       * After a completed visit: please rate the team member. `link` is the
+       * /review/{token} page and is never logged. `unsubscribeLink` is the
+       * client's unsubscribe page for this business; this is the one
+       * transactional-looking email a client can turn off there.
+       */
+      type: 'appointment.review_request';
+      to: Recipient;
+      data: {
+        appointmentId: string;
+        salonName: string;
+        designerName: string;
+        serviceName: string;
+        startAt: string;
+        timezone: string;
+        link: string;
+        unsubscribeLink: string;
       };
     }
   | {

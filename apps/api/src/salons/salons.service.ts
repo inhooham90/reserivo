@@ -12,6 +12,7 @@ import {
 } from '@reserivo/shared';
 import { BillingService } from '../billing/billing.service.js';
 import { DepositsService } from '../deposits/deposits.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RatingsService } from '../ratings/ratings.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
@@ -130,9 +131,16 @@ export class SalonsService {
 
   /** Managers edit identity and booking policies. Saving counts as the setup guide's "business details" step. */
   async update(salonId: string, input: UpdateSalonInput, membershipId?: string): Promise<Salon> {
-    const { address, ...rest } = input;
+    const { address, reviewRequests, ...rest } = input;
     // Absent leaves the address alone; null clears all four parts.
-    const data = address === undefined ? rest : { ...rest, ...addressColumns(address) };
+    const data: Prisma.SalonUpdateInput = address === undefined ? rest : { ...rest, ...addressColumns(address) };
+    // Review requests: off is null; switching on starts the clock now, so no
+    // visit from before the switch is asked about. Already on stays as it was.
+    if (reviewRequests === false) data.reviewRequestsFrom = null;
+    if (reviewRequests === true) {
+      const current = await this.prisma.salon.findUnique({ where: { id: salonId }, select: { reviewRequestsFrom: true } });
+      if (!current?.reviewRequestsFrom) data.reviewRequestsFrom = new Date();
+    }
     const salon = await this.prisma.salon.update({ where: { id: salonId }, data });
     await markSetupStep(this.prisma, membershipId, 'business');
     return this.toSalon(salon);
@@ -155,6 +163,7 @@ export class SalonsService {
     reminderHoursBefore: number[];
     bookingMode: 'PUBLIC' | 'INVITE_ONLY';
     maxUpcomingPerClient: number | null;
+    reviewRequestsFrom: Date | null;
     createdAt: Date;
   }): Salon {
     return {
@@ -172,6 +181,7 @@ export class SalonsService {
       reminderHoursBefore: s.reminderHoursBefore,
       bookingMode: s.bookingMode,
       maxUpcomingPerClient: s.maxUpcomingPerClient,
+      reviewRequests: s.reviewRequestsFrom !== null,
       createdAt: s.createdAt.toISOString(),
     };
   }

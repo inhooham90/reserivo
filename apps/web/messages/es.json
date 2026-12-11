@@ -256,7 +256,36 @@
     "priceFromNote": "Un precio marcado con + es un precio inicial. El precio final puede ser mayor y lo fija el negocio."
   },
   "rating": {
-    "ratedFrom": "Valoración de {stars} sobre {max} de {count, plural, one {# cliente} other {# clientes}}"
+    "ratedFrom": "Valoración de {stars} sobre {max} de {count, plural, one {# cliente} other {# clientes}}",
+    "starLabel": "{count, plural, one {# estrella} other {# estrellas}}",
+    "dimensions": {
+      "quality": {
+        "label": "Calidad",
+        "hint": "¿Qué tal quedó el trabajo?"
+      },
+      "friendliness": {
+        "label": "Amabilidad",
+        "hint": "¿Cómo te hicieron sentir?"
+      },
+      "price": {
+        "label": "Relación calidad-precio",
+        "hint": "¿Valió lo que pagaste?"
+      },
+      "punctuality": {
+        "label": "Puntualidad",
+        "hint": "¿Empezó y terminó a tiempo?"
+      }
+    },
+    "anonymous": "Tu nombre nunca se muestra con tu calificación. Puedes cambiarla cuando quieras.",
+    "allFour": "Califica los cuatro para guardar.",
+    "save": "Guardar mi calificación",
+    "saving": "Guardando…",
+    "failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "rate": "Calificar a {name}",
+    "change": "Cambiar",
+    "yours": "Tu calificación",
+    "cancel": "Cancelar",
+    "notYet": "La puntuación aparece cuando {count} clientes hayan calificado."
   },
   "auth": {
     "email": "Correo electrónico",
@@ -340,14 +369,9 @@
       "sent": "Enviado. Revisa tu bandeja de entrada."
     },
     "salon": {
-      "schedule": "Agenda",
-      "customers": "Clientes",
-      "messages": "Mensajes",
-      "settings": "Ajustes",
       "bookingPage": "Página de reservas: <link>/{slug}</link> · {timezone}",
       "switch": "Cambiar de negocio",
-      "noAccess": "No tienes acceso a este negocio.",
-      "tabsLabel": "Secciones del negocio"
+      "noAccess": "No tienes acceso a este negocio."
     },
     "menu": {
       "yourSalons": "Tus negocios",
@@ -355,6 +379,7 @@
     },
     "primaryLabel": "Principal",
     "schedule": "Agenda",
+    "customers": "Clientes",
     "personal": "Personal",
     "myMessages": "Mis mensajes",
     "unread": "{count} sin leer"
@@ -362,6 +387,7 @@
   "schedule": {
     "toolbar": {
       "label": "Controles del calendario",
+      "dateLabel": "Fecha",
       "prevDay": "Día anterior",
       "today": "Hoy",
       "nextDay": "Día siguiente",
@@ -369,7 +395,8 @@
       "showDesigner": "Mostrar miembro del equipo",
       "everyone": "Todos",
       "showCancelled": "Mostrar canceladas",
-      "newAppointment": "Nueva cita"
+      "newAppointment": "Nueva cita",
+      "newShort": "Nueva"
     },
     "noDesigners": "Nadie acepta citas todavía. Asigna a alguien el rol «Acepta citas» en <link>Ajustes, Equipo</link>.",
     "hint": {
@@ -450,15 +477,14 @@
       "noShowFrom": "Se puede marcar como no presentada a partir de las {time}, {grace} minutos después del inicio.",
       "confirmComplete": "¿Marcar {service} de {client} como completada? Completada es definitivo: a diferencia de una ausencia, no se puede deshacer.",
       "howPaid": "¿Cómo pagó? Opcional.",
-      "tipOptional": "¿Propina? Opcional.",
       "enterAmount": "Introduce un importe en dólares.",
-      "yesComplete": "Sí, completar",
+      "yesComplete": "Completar",
       "notYet": "Todavía no",
       "confirmNoShow": "¿Marcar que {client} no se presentó? Cuenta en su historial de la lista de clientes. Puedes deshacerlo.",
-      "yesNoShow": "Sí, no se presentó",
-      "keepBooked": "Mantener la cita",
-      "cancelReason": "Motivo de la cancelación (opcional)",
+      "yesNoShow": "Confirmar que no se presentó",
       "cancelConfirm": "¿Cancelar esta cita?",
+      "yesCancel": "Cancelar cita",
+      "back": "Volver",
       "cancel": "Cancelar cita",
       "payment": "Pago",
       "tapToClear": "Toca otra vez para quitarlo.",
@@ -495,7 +521,15 @@
       },
       "finalPrice": "Precio final",
       "finalPriceListed": "Precio de lista: {price}. Cámbialo si se cobró otra cantidad.",
-      "finalPriceListedFrom": "Precio de lista desde {price}. Escribe lo que realmente se cobró."
+      "finalPriceListedFrom": "Precio de lista desde {price}. Escribe lo que realmente se cobró.",
+      "price": {
+        "label": "Precio",
+        "noteLabel": "Qué cambió",
+        "notePlaceholder": "Qué cambió, p. ej. se añadió un matiz",
+        "noteRequired": "Indica qué cambió, para que lo sepa quien cobre.",
+        "duringHint": "Precio de lista: {price}. ¿Añadiste algo o tardó más? Actualízalo aquí para quien cobre.",
+        "noteShown": "Precio {price}:"
+      }
     },
     "form": {
       "title": "Nueva cita",
@@ -521,6 +555,24 @@
       "booking": "Reservando…",
       "bookAt": "Reservar {service} a las {time}",
       "book": "Reservar"
+    },
+    "view": {
+      "label": "Vista de la agenda",
+      "blocks": "Bloques",
+      "calendar": "Calendario"
+    },
+    "blocks": {
+      "label": "Citas del día",
+      "now": "Ahora",
+      "emptyPast": "No hubo reservas este día.",
+      "emptyFuture": "Aún no hay reservas. Toca Nueva cita para añadir una."
+    },
+    "summary": {
+      "appointments": "{count, plural, one {# cita} other {# citas}}",
+      "booked": "Reservado: {duration}",
+      "free": "Libre: {duration}",
+      "showCancelled": "Mostrar {count, plural, one {# cancelada} other {# canceladas}}",
+      "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}"
     }
   },
   "setup": {
@@ -1153,7 +1205,11 @@
       "copy": "Copiar",
       "copied": "Copiado",
       "revoke": "Desactivar",
-      "revokeConfirm": "¿Desactivar este enlace? Deja de funcionar de inmediato. Las reservas ya hechas con él se mantienen."
+      "revokeConfirm": "¿Desactivar este enlace? Deja de funcionar de inmediato. Las reservas ya hechas con él se mantienen.",
+      "reviewsTitle": "Calificaciones",
+      "reviewsHint": "Los clientes califican a quien los atendió en calidad, amabilidad, relación calidad-precio y puntualidad.",
+      "reviewsLabel": "Pedir una calificación por correo después de cada visita",
+      "reviewsDetail": "Dos horas después de una visita completada, el cliente recibe un correo. Si no califica, una visita posterior puede volver a pedirlo, nunca antes de 30 días y como máximo tres veces. Quien ya calificó no vuelve a recibirlo. Activarlo no envía correos sobre visitas anteriores."
     },
     "payments": {
       "managersOnly": "Solo los administradores pueden cambiar los pagos.",
@@ -1551,6 +1607,19 @@
     "doneTitle": "Tienes tu reserva",
     "summary": "{service} con {designer} en {salon}",
     "account": "Para ver o cancelar tus reservas en un solo lugar, <link>inicia sesión o crea una cuenta</link> con el mismo correo."
+  },
+  "review": {
+    "metaTitle": "Califica tu visita · {product}",
+    "title": "¿Qué tal te fue con {designer}?",
+    "summary": "{service} en {salon}, {date}",
+    "already": "Ya calificaste antes. Cambia lo que quieras y guarda.",
+    "loading": "Cargando…",
+    "invalidTitle": "Este enlace no funciona",
+    "invalid": "Puede que esté mal escrito o que la visita haya cambiado. Si tienes una cuenta, aún puedes calificar desde Mis citas.",
+    "failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "doneTitle": "Gracias",
+    "done": "Tu calificación de {designer} está guardada. Usa el mismo enlace cuando quieras para cambiarla.",
+    "changeAgain": "Cambiar mi calificación"
   },
   "assistant": {
     "open": "Pregúntale a Mona",

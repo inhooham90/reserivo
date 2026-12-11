@@ -28,6 +28,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
 import { SalonsService } from '../salons/salons.service.js';
 import { ServicesService } from '../services/services.service.js';
+import { visibleCustomers } from '../customers/customers.service.js';
 import { assertCanManageMember, assertManager } from '../tenancy/access.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 import type { ToolOutcome } from './assistant.tools.js';
@@ -449,7 +450,11 @@ export class AssistantActions {
         const [member, service] = await Promise.all([this.members.get(tenant, args.designerId), this.serviceOf(tenant, args.serviceId)]);
         if (service.designerId !== args.designerId) throw new BadRequestException('That service is not on that team member’s menu.');
         const client = args.customerId
-          ? await this.prisma.customer.findFirst({ where: { id: args.customerId, salonId: tenant.salonId }, select: { name: true, email: true } })
+          ? // Only a client this person can see (see visibleCustomers), or the card would name someone they may not.
+            await this.prisma.customer.findFirst({
+              where: { id: args.customerId, salonId: tenant.salonId, ...visibleCustomers(tenant) },
+              select: { name: true, email: true },
+            })
           : { name: args.customer!.name, email: args.customer!.email ?? null };
         if (!client) throw new NotFoundException('Client not found');
 

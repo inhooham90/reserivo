@@ -259,7 +259,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
           }}
           // A fixed height, so the panel doesn't grow and jump while a reply streams in.
           // Flat, like every Morrri surface: a Line ring separates it, not a shadow.
-          className="fixed inset-x-4 bottom-20 z-40 flex h-[min(600px,calc(100dvh-9rem))] flex-col overflow-hidden rounded-2xl bg-card text-foreground ring-1 ring-border sm:left-auto sm:w-[420px]"
+          className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-[min(600px,calc(100dvh-9rem))] flex-col overflow-hidden rounded-2xl bg-card text-foreground ring-1 ring-border sm:left-auto sm:w-[420px]"
         >
           <header className="flex items-center justify-between gap-2 bg-butter py-3 pr-3 pl-5">
             <div className="min-w-0">
@@ -415,7 +415,7 @@ export function MonaChat({ salonId }: { salonId: string }) {
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
         data-component="MonaLauncher"
-        className="fixed right-4 bottom-4 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-butter px-5 text-sm font-semibold text-foreground ring-1 ring-border transition-transform outline-none hover:scale-[1.04] focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100"
+        className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 inline-flex h-12 items-center gap-2 rounded-full bg-butter px-5 text-sm font-semibold text-foreground ring-1 ring-border transition-transform outline-none hover:scale-[1.04] focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100"
       >
         {open ? <X aria-hidden className="size-4" /> : <Sparkles aria-hidden className="size-4" />}
         {open ? t("close") : t("open")}

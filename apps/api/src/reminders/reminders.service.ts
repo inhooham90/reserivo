@@ -97,6 +97,7 @@ export class RemindersService {
       id: string;
       customerId: string;
       startAt: Date;
+      endAt: Date;
       serviceNameSnapshot: string;
       salon: { id: string; name: string; slug: string; timezone: string; phone: string | null; addressLine: string | null; addressCity: string | null; addressState: string | null; addressZip: string | null };
       designer: { displayName: string };
@@ -125,6 +126,7 @@ export class RemindersService {
             designerName: appt.designer.displayName,
             serviceName: appt.serviceNameSnapshot,
             startAt: appt.startAt.toISOString(),
+            endAt: appt.endAt.toISOString(),
             timezone: appt.salon.timezone,
             salonPhone: appt.salon.phone,
             salonAddress: formatAddress(storedAddress(appt.salon)),

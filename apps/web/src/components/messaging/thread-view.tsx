@@ -13,8 +13,8 @@ import { cn } from "cn";
  * composer promises about identity.
  *
  * Laid out like a messenger: it fills its parent's height, only the bubbles
- * scroll, the composer stays put, and the list stays pinned to the newest
- * message unless the reader has scrolled up into the history. The parent is
+ * scroll, the composer stays put, and each new message scrolls the list to
+ * the bottom. The parent is
  * the screen left under the header from lg up (the page opts in with
  * `data-fill-viewport`); below lg, where the headers stack too tall to leave
  * room, it is a box one screen high that opening the thread scrolls into view.
@@ -45,19 +45,18 @@ export function ThreadView({
   useLayoutEffect(() => {
     if (window.matchMedia("(max-width: 1023.98px)").matches) rootRef.current?.closest("[data-thread-box]")?.scrollIntoView({ block: "end" });
   }, []);
-  // Starts true so the first render lands on the latest message.
-  const pinned = useRef(true);
   const last = messages.at(-1);
-  // Keyed on the newest id, not the array: the 5s poll returns a fresh array
-  // with the same messages, and that must not yank someone reading history.
+  const opened = useRef(false);
+  // Every new message brings the list to the bottom, so the newest is always
+  // in view. Keyed on the newest id, not the array: the poll returns a fresh
+  // array with the same messages, and that alone must not move anything.
+  // Opening lands there at once; later arrivals glide unless motion is reduced.
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    if (pinned.current || (last && isOwn(last))) {
-      list.scrollTop = list.scrollHeight;
-      pinned.current = true;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const glide = opened.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ top: list.scrollHeight, behavior: glide ? "smooth" : "auto" });
+    opened.current = true;
   }, [last?.id]);
 
   const submit = () => {
@@ -71,10 +70,6 @@ export function ThreadView({
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col gap-4">
       <ol
         ref={listRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-        }}
         // tabIndex so keyboard users can scroll the history; the label names the region for them.
         tabIndex={0}
         aria-label="Messages"
