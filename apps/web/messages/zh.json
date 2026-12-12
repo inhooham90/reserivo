@@ -1708,7 +1708,9 @@
         "add_time_off": "添加休假",
         "add_services": "添加服务",
         "update_service": "更改服务",
-        "update_profile": "更新个人资料"
+        "update_profile": "更新个人资料",
+        "block_time": "屏蔽时间",
+        "remove_time_block": "取消屏蔽"
       },
       "fields": {
         "client": "客户",
@@ -1741,13 +1743,16 @@
         "active": "提供中",
         "displayName": "显示名称",
         "bio": "简介",
-        "finalPrice": "最终价格"
+        "finalPrice": "最终价格",
+        "blockedTime": "屏蔽时段",
+        "lastDate": "截至"
       },
       "notices": {
         "clientEmailed": "系统会发邮件通知客户。",
         "notAnOpenTime": "这不是日程中的可预约时间。确认后仍会预约。",
         "replacesWeek": "将替换整周设置。未列出的日子将设为休息。",
-        "everyonesCopy": "将修改商家菜单：提供此服务的所有团队成员都会更新为新版本。"
+        "everyonesCopy": "将修改商家菜单：提供此服务的所有团队成员都会更新为新版本。",
+        "bookedStay": "这段时间内已有的预约会保留。请另行改期或取消。"
       }
     },
     "stop": "停止",

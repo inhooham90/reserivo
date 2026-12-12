@@ -43,6 +43,26 @@ export class TimeBlocksService {
   }
 
   async create(tenant: TenantContext, input: CreateTimeBlockInput, userId: string): Promise<TimeBlock> {
+    const { startAt, endAt } = await this.check(tenant, input);
+    const row = await this.prisma.timeBlock.create({
+      data: {
+        salonId: tenant.salonId,
+        designerId: input.designerId,
+        startAt,
+        endAt,
+        note: input.note || null,
+        createdByUserId: userId,
+      },
+    });
+    return toView(row);
+  }
+
+  /**
+   * Everything that would refuse this block, without saving it: Mona runs it
+   * when proposing, so a refusal comes back before the card is shown. Returns
+   * the member (for the card) and the instants.
+   */
+  async check(tenant: TenantContext, input: CreateTimeBlockInput) {
     assertCanManageMember(tenant, input.designerId);
     const member = await this.prisma.salonMembership.findFirst({
       where: { id: input.designerId, salonId: tenant.salonId, status: 'ACTIVE', roles: { has: 'DESIGNER' } },
@@ -75,24 +95,23 @@ export class TimeBlocksService {
           : `${member.displayName} has ${clashing} appointments in that time. Move or cancel them first.`,
       );
     }
-
-    const row = await this.prisma.timeBlock.create({
-      data: {
-        salonId: tenant.salonId,
-        designerId: input.designerId,
-        startAt,
-        endAt,
-        note: input.note || null,
-        createdByUserId: userId,
-      },
-    });
-    return toView(row);
+    return { member, startAt, endAt };
   }
 
-  async remove(tenant: TenantContext, id: string): Promise<void> {
-    const row = await this.prisma.timeBlock.findFirst({ where: { id, salonId: tenant.salonId }, select: { designerId: true } });
-    // Someone else's block is a 404 to a non-manager, who never sees it listed either.
+  /** One block, if this person may see it (the same rule as the list). */
+  async findVisible(tenant: TenantContext, id: string): Promise<TimeBlock & { designerName: string }> {
+    const row = await this.prisma.timeBlock.findFirst({
+      where: { id, salonId: tenant.salonId },
+      include: { designer: { select: { displayName: true } } },
+    });
     if (!row || (!isManager(tenant) && row.designerId !== tenant.membership?.id)) throw new NotFoundException('Block not found');
+    return { ...toView(row), designerName: row.designer.displayName };
+  }
+
+
+  async remove(tenant: TenantContext, id: string): Promise<void> {
+    // Someone else's block is a 404 to a non-manager, who never sees it listed either.
+    await this.findVisible(tenant, id);
     await this.prisma.timeBlock.delete({ where: { id } });
   }
 

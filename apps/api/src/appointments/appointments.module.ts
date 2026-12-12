@@ -29,6 +29,6 @@ import { TimeBlocksService } from './time-blocks.service.js';
     TimeBlocksController,
   ],
   providers: [AppointmentsService, SlotsService, BookingGuard, PendingBookingsScheduler, TimeBlocksService],
-  exports: [AppointmentsService],
+  exports: [AppointmentsService, TimeBlocksService],
 })
 export class AppointmentsModule {}

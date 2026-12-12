@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { addDays, daysBetween, localDateSchema, type SalonRole, utcToLocal } from '@reserivo/shared';
 import { z } from 'zod';
 import { AppointmentsService } from '../appointments/appointments.service.js';
+import { TimeBlocksService } from '../appointments/time-blocks.service.js';
 import { AvailabilityService } from '../availability/availability.service.js';
 import type { Env } from '../config/env.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -58,7 +59,7 @@ export const ASSISTANT_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_schedule',
     description:
-      'Appointments between two dates (inclusive, at most 31 days), in the business’s local time, with client, service, price, status and notes. Includes canceled and no-show appointments; check status. Optionally one team member only.',
+      'Appointments between two dates (inclusive, at most 31 days), in the business’s local time, with client, service, price, status and notes. Includes canceled and no-show appointments; check status. Also blockedTime: time team members blocked out within a day (nothing can be booked into it). Optionally one team member only.',
     input_schema: {
       type: 'object',
       properties: { from: date, to: date, team_member_id: memberId },
@@ -154,6 +155,7 @@ export class AssistantTools {
     private readonly salonHours: SalonHoursService,
     private readonly salons: SalonsService,
     private readonly config: ConfigService<Env, true>,
+    private readonly blocks: TimeBlocksService,
   ) {}
 
   private isKnown(name: string): name is AssistantToolName {
@@ -206,10 +208,12 @@ export class AssistantTools {
     if (span < 0) throw new HttpException('"to" is before "from"', 400);
     if (span >= MAX_RANGE_DAYS) throw new HttpException(`Ask for at most ${MAX_RANGE_DAYS} days at a time`, 400);
 
-    const [timezone, rows, team] = await Promise.all([
+    const [timezone, rows, team, blocks] = await Promise.all([
       this.timezone(tenant),
       this.appointments.listStaff(tenant, { from: input.from, to: input.to, designerId: input.team_member_id }),
       this.members.list(tenant),
+      // Scoped as in the app: a non-manager sees only their own.
+      this.blocks.list(tenant, { from: input.from, to: input.to }),
     ]);
     const names = new Map(team.map((m) => [m.id, m.displayName]));
     const appointments = rows.slice(0, MAX_ROWS).map((a) => {
@@ -238,7 +242,22 @@ export class AssistantTools {
         tipUsd: usd(a.tipCents),
       };
     });
-    return { timezone, count: rows.length, truncated: rows.length > MAX_ROWS, appointments };
+    const blockedTime = blocks
+      .filter((b) => !input.team_member_id || b.designerId === input.team_member_id)
+      .map((b) => {
+        const start = utcToLocal(new Date(b.startAt), timezone);
+        const end = utcToLocal(new Date(b.endAt), timezone);
+        return {
+          id: b.id,
+          date: start.date,
+          start: hhmm(start.minutes),
+          end: end.date > start.date ? '24:00' : hhmm(end.minutes),
+          teamMemberId: b.designerId,
+          teamMember: names.get(b.designerId) ?? 'former team member',
+          note: b.note,
+        };
+      });
+    return { timezone, count: rows.length, truncated: rows.length > MAX_ROWS, appointments, blockedTime };
   }
 
   private async findClients(tenant: TenantContext, input: z.infer<typeof inputs.find_clients>) {

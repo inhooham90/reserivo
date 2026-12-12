@@ -75,6 +75,8 @@ export const ASSISTANT_ACTIONS = [
   'add_business_closure',
   'set_team_member_hours',
   'add_time_off',
+  'block_time',
+  'remove_time_block',
   'add_services',
   'update_service',
   'update_profile',
@@ -115,6 +117,8 @@ export const ASSISTANT_PREVIEW_NOTICES = [
   'replacesWeek',
   /** A change to the menu item's own text or settings: every team member who offers it gets it. */
   'everyonesCopy',
+  /** Days off or a closure over days that already have bookings: those stay booked until someone moves or cancels them. */
+  'bookedStay',
 ] as const;
 
 export const actionPreviewSchema = z.object({

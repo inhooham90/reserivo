@@ -4,11 +4,16 @@ import {
   type ActionPreview,
   ASSISTANT_ACTIONS,
   type AssistantAction,
+  addDays,
+  BLOCKING_STATUSES,
   createAvailabilityExceptionSchema,
+  createTimeBlockSchema,
+  daysBetween,
   createServicesInputSchema,
   localDateSchema,
   localToUtc,
   paymentMethodSchema,
+  utcToLocal,
   type PreviewValue,
   replaceAvailabilityRulesSchema,
   staffBookAppointmentSchema,
@@ -20,6 +25,7 @@ import {
 } from '@reserivo/shared';
 import { z } from 'zod';
 import { AppointmentsService } from '../appointments/appointments.service.js';
+import { TimeBlocksService } from '../appointments/time-blocks.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { AvailabilityService } from '../availability/availability.service.js';
@@ -51,7 +57,17 @@ const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.
 const cents = (usd: number) => Math.round(usd * 100);
 const uuid = z.uuid();
 const weekSchema = z.array(z.object({ day: z.enum(DAYS), open: time, close: time })).max(42);
-const dayOffSchema = z.object({ date: localDateSchema, closed: z.boolean(), open: time.optional(), close: time.optional(), note: z.string().max(200).optional() });
+const dayOffSchema = z.object({
+  date: localDateSchema,
+  /** The last day of a run of days off, inclusive. Closed days only. */
+  last_date: localDateSchema.optional(),
+  closed: z.boolean(),
+  open: time.optional(),
+  close: time.optional(),
+  note: z.string().max(200).optional(),
+});
+/** The longest run of days one card may close: a month. */
+const MAX_DAYS_OFF = 31;
 
 const inputs = {
   book_appointment: z.object({
@@ -87,6 +103,8 @@ const inputs = {
   add_business_closure: dayOffSchema,
   set_team_member_hours: z.object({ team_member_id: uuid, days: weekSchema }),
   add_time_off: dayOffSchema.extend({ team_member_id: uuid }),
+  block_time: z.object({ team_member_id: uuid, date: localDateSchema, from: time, to: time, note: z.string().optional() }),
+  remove_time_block: z.object({ block_id: uuid }),
   add_services: z.object({
     team_member_id: uuid.optional(),
     services: z.array(
@@ -126,6 +144,7 @@ const week = {
 } as const;
 const dayOff = {
   date,
+  last_date: { type: 'string', description: 'Optional, closed days only: the last day of a run of days off, inclusive, YYYY-MM-DD (at most 31 days). Leave out for one day.' },
   closed: { type: 'boolean', description: 'true for closed all day; false for special hours given by open and close.' },
   open: hhmm,
   close: hhmm,
@@ -218,7 +237,7 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'add_business_closure',
-    description: 'Managers only. Propose closing the business on one date, or opening it with special hours that day.' + CONFIRM,
+    description: 'Managers only. Propose closing the business on one date or a run of dates (last_date), or opening it with special hours on one date.' + CONFIRM,
     input_schema: { type: 'object', properties: dayOff, required: ['date', 'closed'], additionalProperties: false },
   },
   {
@@ -235,13 +254,38 @@ export const ACTION_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'add_time_off',
-    description: 'Propose a day off for a team member, or special working hours on one date.' + CONFIRM,
+    description:
+      'Propose whole days off for a team member (one date, or a run of dates with last_date, such as a vacation), or special working hours on one date. For part of a day, use block_time instead.' +
+      CONFIRM,
     input_schema: {
       type: 'object',
       properties: { team_member_id: memberId, ...dayOff },
       required: ['team_member_id', 'date', 'closed'],
       additionalProperties: false,
     },
+  },
+  {
+    name: 'block_time',
+    description:
+      'Propose blocking out part of one day for a team member: stepping out, a long lunch, an errand. The time stops being offered online and nothing can be booked into it. Refused if they have an appointment in that time, and it must not have already passed. Anyone may block their own time; managers anyone’s. Whole days off are add_time_off.' +
+      CONFIRM,
+    input_schema: {
+      type: 'object',
+      properties: {
+        team_member_id: memberId,
+        date,
+        from: hhmm,
+        to: { type: 'string', description: 'Local time, 24-hour HH:MM; 24:00 for midnight.' },
+        note: { type: 'string', description: 'Optional, staff-only, e.g. "Doctor".' },
+      },
+      required: ['team_member_id', 'date', 'from', 'to'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remove_time_block',
+    description: 'Propose removing a block of blocked-out time (its id from blockedTime in get_schedule), which opens that time again.' + CONFIRM,
+    input_schema: { type: 'object', properties: { block_id: { type: 'string' } }, required: ['block_id'], additionalProperties: false },
   },
   {
     name: 'add_services',
@@ -337,6 +381,7 @@ export class AssistantActions {
     private readonly salonHours: SalonHoursService,
     private readonly salons: SalonsService,
     private readonly audit: AuditService,
+    private readonly blocks: TimeBlocksService,
   ) {}
 
   isAction(name: string): name is AssistantAction {
@@ -400,14 +445,21 @@ export class AssistantActions {
         return { entityType: 'Salon', entityId: tenant.salonId, result: {} };
       case 'add_business_closure':
         assertManager(tenant);
-        await this.salonHours.addException(tenant.salonId, a);
+        for (const day of datesOf(p.args)) await this.salonHours.addException(tenant.salonId, oneDate(p.args, day));
         return { entityType: 'Salon', entityId: tenant.salonId, result: {} };
       case 'set_team_member_hours':
         await this.availability.replaceRules(tenant, p.targetId!, a);
         return { entityType: 'SalonMembership', entityId: p.targetId, result: {} };
       case 'add_time_off':
-        await this.availability.addException(tenant, p.targetId!, a);
+        for (const day of datesOf(p.args)) await this.availability.addException(tenant, p.targetId!, oneDate(p.args, day));
         return { entityType: 'SalonMembership', entityId: p.targetId, result: {} };
+      case 'block_time': {
+        const block = await this.blocks.create(tenant, a, user.id);
+        return { entityType: 'TimeBlock', entityId: block.id, result: { blockId: block.id } };
+      }
+      case 'remove_time_block':
+        await this.blocks.remove(tenant, p.targetId!);
+        return { entityType: 'TimeBlock', entityId: p.targetId, result: {} };
       case 'add_services': {
         const created = await this.services.createMany(tenant, a);
         return { entityType: 'Service', entityId: created[0]?.id ?? null, result: { serviceIds: created.map((s) => s.id) } };
@@ -560,6 +612,7 @@ export class AssistantActions {
         assertManager(tenant);
         const args = this.dayOff(input as z.infer<typeof dayOffSchema>);
         this.dayOffFields(fields, args);
+        if (args.type === 'OFF' && (await this.bookedIn(tenant, null, args))) notices.push('bookedStay');
         return done(args, tenant.salonId);
       }
 
@@ -580,7 +633,46 @@ export class AssistantActions {
         const args = this.dayOff(i);
         fields.push({ key: 'teamMember', value: text(member.displayName) });
         this.dayOffFields(fields, args);
+        if (args.type === 'OFF' && (await this.bookedIn(tenant, member.id, args))) notices.push('bookedStay');
         return done(args, member.id);
+      }
+
+      case 'block_time': {
+        const i = input as z.infer<typeof inputs.block_time>;
+        const salon = await this.salons.getById(tenant.salonId);
+        const from = toMinutes(i.from);
+        const to = toMinutes(i.to);
+        const args = createTimeBlockSchema.parse({
+          designerId: i.team_member_id,
+          startAt: localToUtc(i.date, from, salon.timezone).toISOString(),
+          endAt: localToUtc(i.date, to, salon.timezone).toISOString(),
+          note: i.note,
+        });
+        // The app's own checks, now: an appointment in the way comes back before any card.
+        const { member } = await this.blocks.check(tenant, args);
+        fields.push(
+          { key: 'teamMember', value: text(member.displayName) },
+          { key: 'date', value: { t: 'date', v: i.date } },
+          { key: 'blockedTime', value: { t: 'hours', start: from, end: to } },
+        );
+        if (args.note) fields.push({ key: 'note', value: text(args.note) });
+        return done(args, member.id);
+      }
+
+      case 'remove_time_block': {
+        const i = input as z.infer<typeof inputs.remove_time_block>;
+        const block = await this.blocks.findVisible(tenant, i.block_id);
+        assertCanManageMember(tenant, block.designerId);
+        const salon = await this.salons.getById(tenant.salonId);
+        const start = utcToLocal(new Date(block.startAt), salon.timezone);
+        const end = utcToLocal(new Date(block.endAt), salon.timezone);
+        fields.push(
+          { key: 'teamMember', value: text(block.designerName) },
+          { key: 'date', value: { t: 'date', v: start.date } },
+          { key: 'blockedTime', value: { t: 'hours', start: start.minutes, end: end.date > start.date ? 1440 : end.minutes } },
+        );
+        if (block.note) fields.push({ key: 'note', value: text(block.note) });
+        return done({}, block.id);
       }
 
       case 'add_services': {
@@ -652,7 +744,24 @@ export class AssistantActions {
     }
   }
 
+  /**
+   * The app's exception input for one date, plus `lastDate` for a run of
+   * days off, which execute applies one date at a time through the same
+   * service call the Hours screen makes.
+   */
   private dayOff(i: z.infer<typeof dayOffSchema>) {
+    const run = i.last_date !== undefined && i.last_date !== i.date;
+    if (run) {
+      if (!i.closed) throw new BadRequestException('Special hours are for one date at a time. A run of dates is for days off.');
+      const span = daysBetween(i.date, i.last_date!);
+      if (span < 0) throw new BadRequestException('last_date is before date.');
+      if (span >= MAX_DAYS_OFF) throw new BadRequestException(`At most ${MAX_DAYS_OFF} days at a time.`);
+    }
+    const one = this.oneDayOff(i);
+    return run ? { ...one, lastDate: i.last_date } : one;
+  }
+
+  private oneDayOff(i: z.infer<typeof dayOffSchema>) {
     return createAvailabilityExceptionSchema.parse({
       date: i.date,
       type: i.closed ? 'OFF' : 'CUSTOM',
@@ -662,9 +771,24 @@ export class AssistantActions {
     });
   }
 
-  private dayOffFields(fields: ActionPreview['fields'], e: { date: string; startMinutes?: number; endMinutes?: number; note?: string }) {
+  /** Whether open appointments already fall on these days: they stay booked, so the card says so. */
+  private async bookedIn(tenant: TenantContext, designerId: string | null, e: { date: string; lastDate?: string }) {
+    const tz = (await this.salons.getById(tenant.salonId)).timezone;
+    const count = await this.prisma.appointment.count({
+      where: {
+        salonId: tenant.salonId,
+        ...(designerId ? { designerId } : {}),
+        status: { in: [...BLOCKING_STATUSES] },
+        startAt: { gte: localToUtc(e.date, 0, tz), lt: localToUtc(e.lastDate ?? e.date, 1440, tz) },
+      },
+    });
+    return count > 0;
+  }
+
+  private dayOffFields(fields: ActionPreview['fields'], e: { date: string; lastDate?: string; startMinutes?: number; endMinutes?: number; note?: string }) {
     fields.push(
       { key: 'date', value: { t: 'date', v: e.date } },
+      ...(e.lastDate ? [{ key: 'lastDate', value: { t: 'date', v: e.lastDate } as PreviewValue }] : []),
       { key: 'hours', value: { t: 'hours', start: e.startMinutes ?? null, end: e.endMinutes ?? null } },
     );
     if (e.note) fields.push({ key: 'note', value: text(e.note) });
@@ -693,4 +817,17 @@ export class AssistantActions {
       return false;
     }
   }
+}
+
+/** Every date a day-off proposal covers: one, or date through lastDate. */
+function datesOf(args: Record<string, unknown>): string[] {
+  const first = args.date as string;
+  const last = (args.lastDate as string | undefined) ?? first;
+  return Array.from({ length: daysBetween(first, last) + 1 }, (_, i) => addDays(first, i));
+}
+
+/** The stored proposal as the app's input for one of its dates. */
+function oneDate(args: Record<string, unknown>, date: string) {
+  const { lastDate: _lastDate, ...one } = args;
+  return { ...one, date } as never;
 }

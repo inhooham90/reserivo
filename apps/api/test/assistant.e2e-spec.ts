@@ -528,6 +528,69 @@ describe('Mona, the assistant (e2e)', () => {
       const names = (await prisma.service.findMany({ where: { designerId: ownerMemberId }, select: { name: true } })).map((s) => s.name);
       expect(names).toEqual(expect.arrayContaining(['Cut', 'Blowout', 'Color']));
     });
+
+    /** Has Mona propose one change, then answers it; returns the proposal's events. */
+    async function proposeAndConfirm(token: string, name: string, input: object, approve = true) {
+      useClient(fakeClient([() => reply([toolUse('tu_x', name, input)], 'tool_use'), () => reply([text('Done.')], 'end_turn')]).client);
+      const proposed = await chat(token, { message: `please ${name}` });
+      const card = proposed.find((e) => e.type === 'confirm') as Extract<AssistantStreamEvent, { type: 'confirm' }> | undefined;
+      if (card) await confirm(token, { conversationId: conversationOf(proposed)!, approve });
+      return { proposed, card: card?.actions[0] };
+    }
+
+    it('blocks out part of a day, shows it in the schedule, and removes it again', async () => {
+      const day = addDays(D, 1);
+      const blocks = () => prisma.timeBlock.findMany({ where: { designerId: dsgMemberId } });
+
+      const { card } = await proposeAndConfirm(dsgToken, 'block_time', { team_member_id: dsgMemberId, date: day, from: '13:00', to: '16:00', note: 'dentist' });
+      expect(card!.action).toBe('block_time');
+      expect(card!.fields).toEqual(
+        expect.arrayContaining([
+          { key: 'date', value: { t: 'date', v: day } },
+          { key: 'blockedTime', value: { t: 'hours', start: 780, end: 960 } },
+          { key: 'note', value: { t: 'text', v: 'dentist' } },
+        ]),
+      );
+      const [block] = await blocks();
+      expect(block.startAt.toISOString()).toBe(localToUtc(day, 780, NY).toISOString());
+      expect(await prisma.auditLog.count({ where: { salonId, action: 'assistant.block_time' } })).toBe(1);
+
+      // Mona reads it back; a colleague who is not a manager never sees it.
+      const mine = JSON.parse((await tools.run(designerTenant, 'get_schedule', { from: day, to: day })).content);
+      expect(mine.blockedTime).toEqual([
+        { id: block.id, date: day, start: '13:00', end: '16:00', teamMemberId: dsgMemberId, teamMember: designer.name, note: 'dentist' },
+      ]);
+      const ownerView = JSON.parse((await tools.run(managerTenant, 'get_schedule', { from: day, to: day })).content);
+      expect(ownerView.blockedTime).toHaveLength(1);
+
+      const removed = await proposeAndConfirm(dsgToken, 'remove_time_block', { block_id: block.id });
+      expect(removed.card!.fields).toContainEqual({ key: 'blockedTime', value: { t: 'hours', start: 780, end: 960 } });
+      expect(await blocks()).toHaveLength(0);
+    });
+
+    it('offers no card for a block over an appointment, or over someone else’s time without being a manager', async () => {
+      const overCasey = await proposeAndConfirm(ownerToken, 'block_time', { team_member_id: ownerMemberId, date: D, from: '09:30', to: '11:00' });
+      expect(overCasey.card).toBeUndefined();
+      const colleague = await proposeAndConfirm(dsgToken, 'block_time', { team_member_id: ownerMemberId, date: addDays(D, 1), from: '13:00', to: '14:00' });
+      expect(colleague.card).toBeUndefined();
+      expect(await prisma.timeBlock.count({ where: { salonId } })).toBe(0);
+    });
+
+    it('takes a run of days off in one card, and says booked appointments stay', async () => {
+      const first = addDays(D, -1);
+      const last = addDays(D, 1);
+      const { card } = await proposeAndConfirm(ownerToken, 'add_time_off', { team_member_id: ownerMemberId, date: first, last_date: last, closed: true, note: 'vacation' });
+      expect(card!.fields).toContainEqual({ key: 'lastDate', value: { t: 'date', v: last } });
+      expect(card!.notices).toContain('bookedStay'); // Casey on D
+      const days = await prisma.availabilityException.findMany({ where: { designerId: ownerMemberId, type: 'OFF' }, orderBy: { date: 'asc' } });
+      expect(days.map((d) => d.date.toISOString().slice(0, 10))).toEqual([first, D, last]);
+      expect((await prisma.appointment.findUniqueOrThrow({ where: { id: caseyAppointmentId } })).status).toBe('CONFIRMED');
+
+      // Reversed and over-long runs are refused before any card.
+      expect((await proposeAndConfirm(ownerToken, 'add_time_off', { team_member_id: dsgMemberId, date: last, last_date: first, closed: true })).card).toBeUndefined();
+      expect((await proposeAndConfirm(ownerToken, 'add_time_off', { team_member_id: dsgMemberId, date: D, last_date: addDays(D, 40), closed: true })).card).toBeUndefined();
+      await prisma.availabilityException.deleteMany({ where: { designerId: ownerMemberId } });
+    });
   });
 
   describe('conversations are not kept longer than they are useful', () => {

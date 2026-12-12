@@ -1708,7 +1708,9 @@
         "add_time_off": "Add time off",
         "add_services": "Add services",
         "update_service": "Change a service",
-        "update_profile": "Update a profile"
+        "update_profile": "Update a profile",
+        "block_time": "Block out time",
+        "remove_time_block": "Remove blocked time"
       },
       "fields": {
         "client": "Client",
@@ -1741,13 +1743,16 @@
         "active": "Offered",
         "displayName": "Display name",
         "bio": "Bio",
-        "finalPrice": "Final price"
+        "finalPrice": "Final price",
+        "blockedTime": "Blocked",
+        "lastDate": "Through"
       },
       "notices": {
         "clientEmailed": "The client will be emailed about it.",
         "notAnOpenTime": "This isn't one of the open times on the schedule. It will still be booked if you confirm.",
         "replacesWeek": "Replaces the whole week. Days not listed will be closed.",
-        "everyonesCopy": "Changes the business menu: everyone who offers this service gets the new version."
+        "everyonesCopy": "Changes the business menu: everyone who offers this service gets the new version.",
+        "bookedStay": "Appointments already booked in this time stay booked. Move or cancel them separately."
       }
     },
     "stop": "Stop",
