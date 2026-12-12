@@ -431,6 +431,7 @@
       "sourceStaff": "员工预约",
       "emptyPast": "这一天没有预约。",
       "emptyFuture": "点击空闲时间，添加第一个预约。",
+      "dismissHint": "关闭此提示",
       "depositPaid": "· 已付定金"
     },
     "conflict": {

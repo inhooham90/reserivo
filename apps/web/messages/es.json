@@ -431,6 +431,7 @@
       "sourceStaff": "reservada por el personal",
       "emptyPast": "No hubo citas este día.",
       "emptyFuture": "Haz clic en un hueco libre para reservar la primera cita.",
+      "dismissHint": "Ocultar este consejo",
       "depositPaid": "· depósito pagado"
     },
     "conflict": {

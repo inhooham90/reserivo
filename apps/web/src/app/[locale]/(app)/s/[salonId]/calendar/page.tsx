@@ -19,7 +19,7 @@ import {
   type TimeBlock,
 } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
@@ -230,6 +230,8 @@ export default function CalendarPage() {
    */
   const view = useSyncExternalStore(subscribeView, readView, () => "blocks" as const);
   const aside = useRef<HTMLElement>(null);
+  // The empty-day tip can be closed; it stays closed until the page is reloaded.
+  const [emptyHintClosed, setEmptyHintClosed] = useState(false);
   // Ticks so the now-line and the shading over past time keep up without a reload.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -905,9 +907,18 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              {appts.isSuccess && visible.length === 0 && dayBlocks.length === 0 && (
+              {appts.isSuccess && visible.length === 0 && dayBlocks.length === 0 && !emptyHintClosed && (
                 <div className="pointer-events-none absolute inset-0 top-14 grid place-items-center p-4">
-                  <div className="grid justify-items-center gap-4 rounded-2xl bg-card px-8 py-6 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <div data-component="EmptyDayHint" className="relative grid justify-items-center gap-4 rounded-2xl bg-card px-8 py-6 shadow-[inset_0_0_0_1px_var(--border)]">
+                    <button
+                      type="button"
+                      onClick={() => setEmptyHintClosed(true)}
+                      aria-label={t("grid.dismissHint")}
+                      title={t("grid.dismissHint")}
+                      className="pointer-events-auto absolute top-2 right-2 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X aria-hidden className="size-4" />
+                    </button>
                     <Image src="/images/mona-binoculars.png" alt="" width={538} height={720} className="h-auto w-[120px] md:w-[150px]" />
                     <p className="flex items-center gap-2 rounded-full bg-butter px-6 py-3 text-sm font-medium">
                       <MousePointerClick aria-hidden className="size-4 shrink-0" />

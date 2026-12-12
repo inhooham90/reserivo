@@ -431,6 +431,7 @@
       "sourceStaff": "직원 예약",
       "emptyPast": "이날은 예약이 없었습니다.",
       "emptyFuture": "빈 시간을 클릭해 첫 예약을 잡으세요.",
+      "dismissHint": "이 안내 닫기",
       "depositPaid": "· 예약금 결제됨"
     },
     "conflict": {

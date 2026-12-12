@@ -431,6 +431,7 @@
       "sourceStaff": "booked by staff",
       "emptyPast": "Nothing was booked on this day.",
       "emptyFuture": "Click an empty time to book the first appointment.",
+      "dismissHint": "Hide this tip",
       "depositPaid": "· deposit paid"
     },
     "conflict": {
