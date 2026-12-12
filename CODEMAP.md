@@ -186,4 +186,4 @@ Committed and deployed 2026-11-26 (one commit after `cfb3419`): calendar feeds, 
 
 2026-12-11, later: deployed `6c1f50a` (web v33; API image unchanged, still v38). The schedule was wider than a phone: the date pill's hidden jump-to-date input kept Android's ~180px date-field width past `absolute inset-0` and stuck out past the right edge, and Mona's panel stretched with the page. Now `size-full` and clipped by its label. Reproduced in headless Edge only by forcing the input to Android's width (540px page on a 412px screen before, 412px after); not yet checked on a real phone.
 
-2026-12-12: deployed `1f2da44` (API v39, web v34). Team invitations are now emailed to the invitee (`team.invite`); the manager still gets the link once. No migration. API e2e 290/290, unit 134/134 (incl. a new template test). Not yet checked: a real invite landing in a real inbox.
+2026-12-12: deployed `1f2da44` (API v39, web v34). Team invitations are now emailed to the invitee (`team.invite`); the manager still gets the link once. No migration. API e2e 290/290, unit 133/133 (incl. a new template test). Not yet checked: a real invite landing in a real inbox.
