@@ -627,7 +627,7 @@ export class AppointmentsService {
       include: APPT_INCLUDE,
       orderBy: { startAt: 'asc' },
     });
-    return rows.map((r) => this.toStaffView(r, isManager(tenant)));
+    return rows.map((r) => this.toStaffView(r, tenant));
   }
 
   /**
@@ -656,7 +656,7 @@ export class AppointmentsService {
       createdByUserId: user.id,
     });
     this.notify('appointment.booked', row);
-    return this.toStaffView(row, isManager(tenant));
+    return this.toStaffView(row, tenant);
   }
 
   async updateStaff(
@@ -733,8 +733,15 @@ export class AppointmentsService {
     if (input.internalNotes !== undefined) data.internalNotes = input.internalNotes;
     if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
     if (input.tipCents !== undefined) data.tipCents = input.tipCents;
-    if (input.finalPriceCents !== undefined) data.finalPriceCents = input.finalPriceCents;
     if (input.priceNote !== undefined) data.priceNote = input.priceNote || null;
+    if (input.finalPriceCents !== undefined) {
+      // The listed price is "nothing different was charged", stored as null, and
+      // a note saying why it changed no longer applies to anything: clear it, or
+      // a note left from an earlier change would sit beside the listed price.
+      const back = input.finalPriceCents === null || input.finalPriceCents === row.priceCentsSnapshot;
+      data.finalPriceCents = back ? null : input.finalPriceCents;
+      if (back) data.priceNote = null;
+    }
     if (input.startAt) {
       const startAt = new Date(input.startAt);
       data.startAt = startAt;
@@ -766,7 +773,7 @@ export class AppointmentsService {
       if (!input.keepDeposit) updated = await this.refundAfterCancel(updated);
       this.notify('appointment.cancelled', updated);
     } else if (input.startAt) this.notify('appointment.rescheduled', updated);
-    return this.toStaffView(updated, isManager(tenant));
+    return this.toStaffView(updated, tenant);
   }
 
   /**
@@ -814,7 +821,7 @@ export class AppointmentsService {
         link: `${this.config.get('WEB_URL')}/pay/${token}`,
       },
     });
-    return this.toStaffView(updated, isManager(tenant));
+    return this.toStaffView(updated, tenant);
   }
 
   /** A full refund, at any time. Managers only (the controller says so): it is the business's money. */
@@ -824,7 +831,7 @@ export class AppointmentsService {
     if (row.depositStatus !== 'PAID') throw new ConflictException('There is no paid deposit to refund');
     await this.deposits.refund(id);
     const updated = await this.prisma.appointment.findUniqueOrThrow({ where: { id }, include: APPT_INCLUDE });
-    return this.toStaffView(updated, isManager(tenant));
+    return this.toStaffView(updated, tenant);
   }
 
   // ---------- Internals ----------
@@ -1018,7 +1025,16 @@ export class AppointmentsService {
     };
   }
 
-  private toStaffView(r: ApptRow, includeContact: boolean): StaffAppointment {
+  /**
+   * Everyone on staff sees the whole schedule; managers also see contact
+   * fields. What a visit actually cost, the tip and the note on why the price
+   * changed reach a non-manager only on their own appointments, the same split
+   * as the client record (`CustomersService.detail`). The listed price stays:
+   * it is on the public booking page anyway.
+   */
+  private toStaffView(r: ApptRow, tenant: TenantContext): StaffAppointment {
+    const includeContact = isManager(tenant);
+    const amountsShown = includeContact || r.designerId === tenant.membership?.id;
     return {
       id: r.id,
       designerId: r.designerId,
@@ -1034,9 +1050,9 @@ export class AppointmentsService {
       durationMin: r.durationMinSnapshot,
       allowsDoubleBooking: r.allowsDoubleBooking,
       paymentMethod: r.paymentMethod,
-      tipCents: r.tipCents,
-      finalPriceCents: r.finalPriceCents,
-      priceNote: r.priceNote,
+      tipCents: amountsShown ? r.tipCents : null,
+      finalPriceCents: amountsShown ? r.finalPriceCents : null,
+      priceNote: amountsShown ? r.priceNote : null,
       deposit: depositView(r),
       cancelWindowStartsAt: this.cancelWindowStart(r).toISOString(),
       customer: {

@@ -1074,7 +1074,9 @@ function PriceEditor({
   const [note, setNote] = useState(appt.priceNote ?? "");
   const parsed = parseDollars(value);
   const next = parsed === appt.priceCents ? null : parsed;
-  const noteText = note.trim() || null;
+  // Back at the listed price there is nothing to explain, so no note is sent
+  // (the API clears it too).
+  const noteText = next === null ? null : note.trim() || null;
   const needsNote = next !== null && next !== undefined && noteText === null;
   const unchanged = next === appt.finalPriceCents && noteText === appt.priceNote;
 
@@ -1199,6 +1201,8 @@ function AppointmentPanel({
    * changed during the service if there was one, else the listed price.
    */
   const [finalPrice, setFinalPrice] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
+  /** Why the price differs from the listed one; required whenever it does. */
+  const [finalNote, setFinalNote] = useState(appt.priceNote ?? "");
   // A proposed new time, not a readout of the current one — the header already
   // shows that — so snapping an off-grid appointment to the nearest quarter is
   // honest rather than misleading.
@@ -1250,6 +1254,10 @@ function AppointmentPanel({
   /** null or undefined (not an amount) fall back to the listed price wherever a number is needed. */
   const finalCents = parseDollars(finalPrice);
   const chargedCents = finalCents ?? appt.priceCents;
+  /** null: the listed price (or an emptied field), which needs no note. */
+  const chargedDiffers = finalCents !== undefined && finalCents !== null && finalCents !== appt.priceCents;
+  const finalNoteText = chargedDiffers ? finalNote.trim() || null : null;
+  const finalNeedsNote = chargedDiffers && finalNoteText === null;
   // Someone ten minutes late is late, not absent. The API enforces the same gate.
   const markableFrom = noShowMarkableFrom(appt.startAt);
   const canNoShow = now >= markableFrom;
@@ -1391,6 +1399,7 @@ function AppointmentPanel({
                       <Button size="sm" className="h-10 w-full" disabled={!canComplete || update.isPending}
                         onClick={() => {
                           setFinalPrice(centsToInput(appt.finalPriceCents ?? appt.priceCents));
+                          setFinalNote(appt.priceNote ?? "");
                           setConfirmComplete(true);
                         }}
                       >
@@ -1426,11 +1435,25 @@ function AppointmentPanel({
                         <Label htmlFor="appt-final" className="text-xs font-normal text-muted-foreground">
                           {t("finalPrice")}
                         </Label>
-                        <Input id="appt-final" className="h-8 w-24 bg-card"inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Input id="appt-final" className="h-8 w-24 bg-card" inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
+                          {chargedDiffers && (
+                            <Input
+                              aria-label={t("price.noteLabel")}
+                              className="h-8 min-w-0 flex-1 basis-40 bg-card"
+                              maxLength={PRICE_NOTE_MAX}
+                              placeholder={t("price.notePlaceholder")}
+                              value={finalNote}
+                              onChange={(e) => setFinalNote(e.target.value)}
+                            />
+                          )}
+                        </div>
                         <p className={cn("text-xs", finalCents === undefined ? "text-destructive" : "text-muted-foreground")}>
                           {finalCents === undefined
                             ? t("enterAmount")
-                            : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
+                            : finalNeedsNote
+                              ? t("price.noteRequired")
+                              : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
                         </p>
                       </div>
                       <div className="grid gap-1.5">
@@ -1456,12 +1479,13 @@ function AppointmentPanel({
                         <Button
                           size="sm"
                           className="h-10 px-4"
-                          disabled={update.isPending || finalCents === undefined}
+                          disabled={update.isPending || finalCents === undefined || finalNeedsNote}
                           onClick={() => {
                             setConfirmComplete(false);
-                            // The listed price, or an emptied field, is "nothing different was charged".
-                            const charged = finalCents === appt.priceCents ? null : finalCents;
-                            update.mutate({ status: "COMPLETED", paymentMethod: payment, finalPriceCents: charged });
+                            // The listed price, or an emptied field, is "nothing different was charged",
+                            // and then a note from an earlier change no longer applies.
+                            const charged = chargedDiffers ? finalCents : null;
+                            update.mutate({ status: "COMPLETED", paymentMethod: payment, finalPriceCents: charged, priceNote: finalNoteText });
                           }}
                         >
                           {t("yesComplete")}

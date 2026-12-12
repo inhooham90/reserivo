@@ -258,8 +258,18 @@ describe('Phase 3 (e2e)', () => {
     await api()
       .patch(`/salons/${salonId}/appointments/${visit.body.id}`)
       .set(auth(othToken))
-      .send({ status: 'COMPLETED', finalPriceCents: 7500, tipCents: 1500 })
+      .send({ status: 'COMPLETED', finalPriceCents: 7500, priceNote: 'Long hair', tipCents: 1500 })
       .expect(200);
+
+    // The schedule is everyone's, but the same split holds there (and so for Mona, who reads it).
+    const day = addDays(todayIn(LA), -7);
+    const onSchedule = async (tok: string) =>
+      (await api().get(`/salons/${salonId}/appointments`).set(auth(tok)).query({ from: day, to: day }).expect(200)).body.find(
+        (a: { id: string }) => a.id === visit.body.id,
+      );
+    expect(await onSchedule(dsgToken)).toMatchObject({ priceCents: 6000, finalPriceCents: null, tipCents: null, priceNote: null });
+    expect(await onSchedule(othToken)).toMatchObject({ finalPriceCents: 7500, tipCents: 1500, priceNote: 'Long hair' });
+    expect(await onSchedule(ownToken)).toMatchObject({ finalPriceCents: 7500, tipCents: 1500, priceNote: 'Long hair' });
 
     // Dee sees that the visit happened, with whom and how it ended, but not what it cost or what Otto was tipped.
     const dee = await api().get(`/salons/${salonId}/customers/${cleoCustomerId}`).set(auth(dsgToken)).expect(200);

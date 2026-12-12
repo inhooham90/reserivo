@@ -415,6 +415,17 @@ describe('Double booking (e2e)', () => {
     // Correctable afterwards; null goes back to the listed price.
     const cleared = await api().patch(`/salons/${salonId}/appointments/${appt.id}`).set(auth()).send({ finalPriceCents: null }).expect(200);
     expect(cleared.body.finalPriceCents).toBeNull();
+    // ...and the note about why it changed goes with it.
+    expect(cleared.body.priceNote).toBeNull();
+  });
+
+  it('stores the listed price as null and drops a stale note, however it comes back', async () => {
+    const appt = (await bookStaff(cutId, at(addDays(todayIn(LA), -7), 600), 'Back To List Client').expect(201)).body;
+    const patch = (body: object) => api().patch(`/salons/${salonId}/appointments/${appt.id}`).set(auth()).send(body).expect(200);
+    await patch({ finalPriceCents: 6500, priceNote: 'Added toner' });
+    // Completed at the listed $50, sent as the number rather than null.
+    const done = await patch({ status: 'COMPLETED', finalPriceCents: 5000 });
+    expect(done.body).toMatchObject({ status: 'COMPLETED', finalPriceCents: null, priceNote: null });
   });
 
   it('leaves the average null until a tip is recorded', async () => {
