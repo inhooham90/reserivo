@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { Env } from '../config/env.js';
 import { BillingService } from '../billing/billing.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalonHoursService } from '../salon-hours/salon-hours.service.js';
 
@@ -23,6 +24,7 @@ export class InvitationsService {
     private readonly config: ConfigService<Env, true>,
     private readonly salonHours: SalonHoursService,
     private readonly billing: BillingService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -44,6 +46,8 @@ export class InvitationsService {
       await this.billing.assertRoomForBookable(salonId, 1, replacing);
     }
 
+    // Read before the invite exists: a failure after it would lose the only copy of its link.
+    const salon = await this.prisma.salon.findUniqueOrThrow({ where: { id: salonId }, select: { name: true, timezone: true } });
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
 
@@ -64,7 +68,22 @@ export class InvitationsService {
       });
     });
 
-    return { ...this.toInvitation(created), inviteUrl: `${this.config.get('WEB_URL')}/invite/${token}` };
+    const inviteUrl = `${this.config.get('WEB_URL')}/invite/${token}`;
+    // The invitee hears about it from us. The manager still gets the link once,
+    // to share by hand if the email goes astray (or the address turned every
+    // email off, which this respects: it is not in ALWAYS_SENT).
+    this.notifications.emit({
+      type: 'team.invite',
+      to: { email: created.email, name: 'there' },
+      data: {
+        salonName: salon.name,
+        inviterName: inviter.name,
+        link: inviteUrl,
+        expiresAt: created.expiresAt.toISOString(),
+        timezone: salon.timezone,
+      },
+    });
+    return { ...this.toInvitation(created), inviteUrl };
   }
 
   async listPending(salonId: string): Promise<Invitation[]> {

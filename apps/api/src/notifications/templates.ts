@@ -61,6 +61,7 @@ const ART: Partial<Record<NotificationEvent['type'], string>> = {
   'appointment.reminder': 'mona-binoculars',
   'appointment.review_request': 'mona-binoculars',
   'booking.invite': 'mona-binoculars',
+  'team.invite': 'mona-binoculars',
   'message.received': 'mona-binoculars',
   'auth.verify_email': 'mona-magnifier',
   'auth.password_reset': 'mona-magnifier',
@@ -389,6 +390,22 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
         subject: `${d.salonName} invited you to book`,
         text: `${lines.join('\n\n')}\n\n${cta.href}`,
         html: wrap(`Book with ${d.salonName}`, lines, cta),
+      };
+    }
+    case 'team.invite': {
+      const d = event.data;
+      const until = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: d.timezone }).format(new Date(d.expiresAt));
+      const lines = [
+        `Hi ${event.to.name},`,
+        `${d.inviterName} has invited you to join the team at ${d.salonName} on Morrri, where you'll see your schedule, clients and messages.`,
+        `Accept with an account that uses this email address. If you don't have one yet, you can create it from the link. The invitation works once, until ${until}.`,
+        'Not expecting this? You can ignore this email and nothing will change.',
+      ];
+      const cta = { label: `Join ${d.salonName}`, href: d.link };
+      return {
+        subject: `${d.inviterName} invited you to join ${d.salonName} on Morrri`,
+        text: `${lines.join('\n\n')}\n\n${cta.href}`,
+        html: wrap(`Join ${d.salonName}`, lines, cta),
       };
     }
     case 'business.approved': {

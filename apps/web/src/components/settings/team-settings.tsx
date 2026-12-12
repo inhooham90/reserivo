@@ -2,7 +2,7 @@
 
 import { emailSchema, type CreateInvitationInput, type DesignerRatingBreakdown, type Invitation, type Member, type SalonRole, type UpdateMemberInput } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Link2 } from "lucide-react";
+import { Check, Copy, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -245,13 +245,13 @@ function InviteSection({ salonId }: { salonId: string }) {
   const [email, setEmail] = useState("");
   const [roles, setRoles] = useState<SalonRole[]>(["DESIGNER"]);
   const [error, setError] = useState<string | null>(null);
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ url: string; email: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const invite = useMutation({
     mutationFn: (input: CreateInvitationInput) => api<Invitation>(`/salons/${salonId}/invitations`, { method: "POST", json: input }),
     onSuccess: (inv) => {
-      setInviteUrl(inv.inviteUrl ?? null);
+      setSent(inv.inviteUrl ? { url: inv.inviteUrl, email: inv.email } : null);
       setCopied(false);
       setEmail("");
       setRoles(["DESIGNER"]);
@@ -288,18 +288,18 @@ function InviteSection({ salonId }: { salonId: string }) {
           </fieldset>
           <FieldError message={invite.error instanceof ApiError ? invite.error.message : undefined} />
           <Button type="submit" variant="outline" className={cn(outlinePillSm, "justify-self-start")} disabled={invite.isPending || roles.length === 0}>
-            <Link2 aria-hidden />
+            <Send aria-hidden />
             {invite.isPending ? t("creating") : t("createInvite")}
           </Button>
         </form>
-        {inviteUrl && (
+        {sent && (
           <div className="mt-5 grid gap-3 rounded-lg bg-butter p-4 text-sm">
-            <p className="text-body">{t("share")}</p>
-            <code className="font-mono break-all">{inviteUrl}</code>
+            <p className="text-body" role="status">{t("share", { email: sent.email })}</p>
+            <code className="font-mono break-all">{sent.url}</code>
             <Button
               variant="outline"
               className={cn(outlinePillSm, "justify-self-start")}
-              onClick={() => navigator.clipboard.writeText(inviteUrl).then(() => setCopied(true))}
+              onClick={() => navigator.clipboard.writeText(sent.url).then(() => setCopied(true))}
             >
               {copied ? t("copied") : t("copy")}
             </Button>

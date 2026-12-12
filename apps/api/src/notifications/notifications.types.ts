@@ -122,6 +122,16 @@ export type NotificationEvent =
       data: { salonName: string; link: string; expiresAt: string | null; timezone: string };
     }
   | {
+      /**
+       * A manager invited this address to join the business's team. `link` is
+       * the /invite/{token} page (only its hash is stored) and is never logged
+       * outside the dev transport.
+       */
+      type: 'team.invite';
+      to: Recipient;
+      data: { salonName: string; inviterName: string; link: string; expiresAt: string; timezone: string };
+    }
+  | {
       /** A site admin approved this account's business request. */
       type: 'business.approved';
       to: Recipient;

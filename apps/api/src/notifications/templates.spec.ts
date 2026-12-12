@@ -40,3 +40,21 @@ describe('booked and reminder emails', () => {
     expect(heading(1)).toBe('Your appointment is in an hour');
   });
 });
+
+describe('team invitation email', () => {
+  it('names who invited them, the business and the expiry, with the join link, escaped', () => {
+    const mail = render(
+      {
+        type: 'team.invite',
+        to: { email: 'new@example.com', name: 'there' },
+        data: { salonName: 'Glow & <Co>', inviterName: 'Mara Lee', link: `${web}/invite/abc`, expiresAt: '2026-12-19T18:00:00Z', timezone: 'America/Los_Angeles' },
+      },
+      web,
+    );
+    expect(mail.subject).toBe('Mara Lee invited you to join Glow & <Co> on Morrri');
+    expect(mail.text).toContain(`${web}/invite/abc`);
+    expect(mail.text).toContain('until December 19');
+    expect(mail.html).toContain('Join Glow &amp; &lt;Co&gt;');
+    expect(mail.html).not.toContain('<Co>');
+  });
+});
