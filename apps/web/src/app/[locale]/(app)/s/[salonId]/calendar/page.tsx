@@ -77,6 +77,10 @@ function parseDollars(input: string): number | null | undefined {
 type ScheduleView = "blocks" | "calendar";
 /** Remembered per browser: a phone that switched to the grid keeps it. */
 const VIEW_KEY = "reserivo:schedule-view";
+/** How long a finger must rest on free time before moving it drags out a range. */
+const HOLD_MS = 450;
+/** Movement allowed during the hold before it counts as a scroll. */
+const HOLD_SLOP_PX = 8;
 const viewListeners = new Set<() => void>();
 /** Read through useSyncExternalStore: the server (and first client) render says "blocks". */
 const readView = (): ScheduleView => (window.localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "blocks");
@@ -210,12 +214,32 @@ export default function CalendarPage() {
   /**
    * A range being dragged out on the grid with a mouse or pen. `anchor` is
    * where the press landed; the range runs from it to wherever the pointer is,
-   * either way. Touch never drags: on a phone it would fight scrolling, and
-   * the panel sets a range by its From/To fields instead.
+   * either way. A touch drags only after a press and hold (HOLD_MS without
+   * moving), because an immediate drag would fight scrolling; a touch that
+   * moves first is a scroll, and the panel's From/To fields still work.
    */
   const [drag, setDrag] = useState<{ designerId: string; anchor: number; from: number; to: number } | null>(null);
   /** Set once a press moves past one step, so the click that ends the drag places nothing. */
   const dragged = useRef(false);
+  /** A touch press waiting out HOLD_MS before it becomes a drag. */
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  /** True while a touch drag is under way: the page must not scroll under it. */
+  const touchDragging = useRef(false);
+  const cancelHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  useEffect(() => {
+    // React's touch listeners are passive, so the scroll is stopped here.
+    const stop = (e: TouchEvent) => {
+      if (touchDragging.current && e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => {
+      document.removeEventListener("touchmove", stop);
+      if (hold.current) window.clearTimeout(hold.current.timer);
+    };
+  }, []);
   const [showCancelled, setShowCancelled] = useState(false);
   /** One designer's column only, or null for everyone. */
   const [only, setOnly] = useState<string | null>(null);
@@ -681,7 +705,7 @@ export default function CalendarPage() {
                     <div
                       key={m.id}
                       aria-label={m.displayName}
-                      className={cn("relative border-l border-border", editable && "cursor-copy select-none")}
+                      className={cn("relative border-l border-border", editable && "cursor-copy select-none [-webkit-touch-callout:none]")}
                       style={{
                         height: yFor(DAY_END),
                         backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_PX - 1}px, var(--hour-rule) ${HOUR_PX - 1}px ${HOUR_PX}px)`,
@@ -700,10 +724,29 @@ export default function CalendarPage() {
                         editable
                           ? (e: PointerEvent<HTMLDivElement>) => {
                               // Only presses on the column itself: blocks and cards are buttons of their own.
-                              if (e.pointerType === "touch" || e.button !== 0 || e.target !== e.currentTarget) return;
+                              if (e.button !== 0 || e.target !== e.currentTarget) return;
                               const minutes = minutesAt(e);
-                              if (cellState(m.id, minutes) !== "free") return;
                               dragged.current = false;
+                              cancelHold();
+                              if (cellState(m.id, minutes) !== "free") return;
+                              if (e.pointerType === "touch") {
+                                // Hold still to start a drag; moving first scrolls as usual.
+                                const { clientX: x, clientY: y } = e;
+                                hold.current = {
+                                  x,
+                                  y,
+                                  timer: window.setTimeout(() => {
+                                    hold.current = null;
+                                    touchDragging.current = true;
+                                    // A hold is a drag even before it moves: letting go opens Block time.
+                                    dragged.current = true;
+                                    navigator.vibrate?.(10);
+                                    setHover(null);
+                                    setDrag({ designerId: m.id, anchor: minutes, from: minutes, to: minutes + snap });
+                                  }, HOLD_MS),
+                                };
+                                return;
+                              }
                               e.currentTarget.setPointerCapture(e.pointerId);
                               setDrag({ designerId: m.id, anchor: minutes, from: minutes, to: minutes + snap });
                             }
@@ -712,6 +755,7 @@ export default function CalendarPage() {
                       onPointerMove={
                         editable
                           ? (e: PointerEvent<HTMLDivElement>) => {
+                              if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > HOLD_SLOP_PX) cancelHold();
                               if (!drag || drag.designerId !== m.id) return;
                               const at = minutesAt(e);
                               const from = Math.min(drag.anchor, at);
@@ -724,6 +768,8 @@ export default function CalendarPage() {
                       onPointerUp={
                         editable
                           ? () => {
+                              cancelHold();
+                              touchDragging.current = false;
                               if (!drag) return;
                               setDrag(null);
                               if (!dragged.current) return; // a plain click: onClick places an appointment as before
@@ -740,7 +786,18 @@ export default function CalendarPage() {
                             }
                           : undefined
                       }
-                      onPointerCancel={editable ? () => setDrag(null) : undefined}
+                      onPointerCancel={
+                        editable
+                          ? () => {
+                              cancelHold();
+                              touchDragging.current = false;
+                              dragged.current = false;
+                              setDrag(null);
+                            }
+                          : undefined
+                      }
+                      // A long press would otherwise open the phone's own menu.
+                      onContextMenu={editable ? (e) => (drag || hold.current) && e.preventDefault() : undefined}
                       onClick={
                         editable
                           ? (e) => {
