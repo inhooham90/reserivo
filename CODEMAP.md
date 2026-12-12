@@ -36,11 +36,11 @@ Biggest files (read with offset/limit or grep first):
 | `tenancy` | `:salonId` guard, `@SalonRoles`, `@Tenant`, isManager | `salon-membership.guard.ts`, `access.ts` |
 | `salons` | create/update business, public `/salons/by-slug` | `salons.service.ts` (`toSalon`) |
 | `members` | team, roles, `findDesigner`, hours seeding on role change | `members.service.ts` |
-| `invitations` | invite links (hash-only) | |
+| `invitations` | invite links (hash-only), emailed to the invitee | |
 | `services` | business menu (`/menu`, managers change it) and each team member's offerings of it; bulk create; item fields copied onto every offering | `services.service.ts` (`changeItem`), `services.controller.ts` (`MenuController` too) |
 | `salon-hours` | business opening hours, `seedDefaults/seedMemberHours` | |
 | `availability` | personal hours/exceptions; **pure slot engine** | `slot-engine.ts`, `slots.service.ts` |
-| `appointments` | public + staff booking, "anyone", cancel, reschedule, `ownedBy()`, email confirmation + release sweep | `appointments.service.ts`, `booking-guard.service.ts` (all online-booking checks), `pending-bookings.scheduler.ts` |
+| `appointments` | public + staff booking, "anyone", cancel, reschedule, `ownedBy()`, email confirmation + release sweep | `appointments.service.ts`, `booking-guard.service.ts` (all online-booking checks), `pending-bookings.scheduler.ts`, `time-blocks.service.ts` (blocked-out time) |
 | `booking-invites` | personal (emailed) and share-link booking invitations | `booking-invites.service.ts` |
 | `customers` | CRM, contact visibility, block/unblock | `customers.service.ts` |
 | `messaging` | relay threads, SSE live events, 5-min email nudges | `messaging.service.ts`, `live-events.service.ts` |

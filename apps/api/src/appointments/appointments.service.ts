@@ -42,6 +42,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { SlotsService } from '../availability/slots.service.js';
 import type { Env } from '../config/env.js';
+import { TimeBlocksService } from './time-blocks.service.js';
 import { BookingGuard, type Admission } from './booking-guard.service.js';
 import { BillingService } from '../billing/billing.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -133,6 +134,7 @@ export class AppointmentsService {
     private readonly guard: BookingGuard,
     private readonly config: ConfigService<Env, true>,
     private readonly deposits: DepositsService,
+    private readonly blocks: TimeBlocksService,
   ) {}
 
   // ---------- Public ----------
@@ -747,6 +749,7 @@ export class AppointmentsService {
       data.startAt = startAt;
       data.endAt = new Date(startAt.getTime() + row.durationMinSnapshot * 60_000);
       data.blockEndAt = new Date(startAt.getTime() + (row.durationMinSnapshot + row.bufferMin) * 60_000);
+      await this.blocks.assertNotBlocked(row.designerId, startAt, data.blockEndAt as Date);
     }
     if (input.status) {
       data.status = input.status;
@@ -861,6 +864,10 @@ export class AppointmentsService {
     internalNotes?: string | null;
     createdByUserId: string | null;
   }): Promise<ApptRow> {
+    // Every path checks blocked time here. Online ones were already held to the
+    // engine, which counts blocks as busy; staff bookings meet it only here.
+    const blockEndAt = new Date(args.startAt.getTime() + (args.service.durationMin + args.service.bufferMin) * 60_000);
+    await this.blocks.assertNotBlocked(args.designerId, args.startAt, blockEndAt);
     try {
       const row = await this.prisma.appointment.create({
         data: {
@@ -870,7 +877,7 @@ export class AppointmentsService {
           serviceId: args.service.id,
           startAt: args.startAt,
           endAt: new Date(args.startAt.getTime() + args.service.durationMin * 60_000),
-          blockEndAt: new Date(args.startAt.getTime() + (args.service.durationMin + args.service.bufferMin) * 60_000),
+          blockEndAt,
           bufferMin: args.service.bufferMin,
           status: args.status ?? 'CONFIRMED',
           confirmTokenHash: args.confirm?.tokenHash ?? null,

@@ -400,8 +400,8 @@
     },
     "noDesigners": "Nobody takes appointments yet. Give someone the “Takes appointments” role under <link>Settings, Team</link>.",
     "hint": {
-      "withAppointments": "Select an appointment for details, or click an empty time to book.",
-      "empty": "Click an empty time to book.",
+      "withAppointments": "Select an appointment for details, click an empty time to book, or drag across one to block it out.",
+      "empty": "Click an empty time to book, or drag across one to block it out.",
       "editHours": "Edit business hours"
     },
     "tiles": {
@@ -435,7 +435,8 @@
     },
     "conflict": {
       "past": "{time} has already passed. Pick a time from now on.",
-      "clash": "{service} takes {duration} including cleanup, so it would run into the {time} appointment."
+      "clash": "{service} takes {duration} including cleanup, so it would run into the {time} appointment.",
+      "blocked": "That runs into time blocked out from {time}."
     },
     "legend": {
       "label": "Legend",
@@ -573,6 +574,30 @@
       "free": "{duration} free",
       "showCancelled": "Show {count} canceled",
       "cancelled": "{count} canceled"
+    },
+    "timeBlock": {
+      "switchLabel": "What to add",
+      "kindAppointment": "Appointment",
+      "kindBlock": "Block time",
+      "title": "Block out time",
+      "hint": "For stepping out within a working day. This time stops being offered online, and nothing can be booked into it until the block is removed.",
+      "from": "From",
+      "to": "To",
+      "endAfterStart": "The end has to be after the start.",
+      "length": "{duration} blocked",
+      "note": "Note",
+      "notePlaceholder": "Lunch, doctor, school pickup",
+      "noteHint": "Seen by the team member and managers, never by clients.",
+      "saving": "Saving…",
+      "save": "Block {from} – {to}",
+      "blocked": "Blocked",
+      "summary": "{who} · {date}, {from} – {to}",
+      "blockedHint": "Not offered online, and nothing can be booked into it.",
+      "remove": "Remove block",
+      "removing": "Removing…",
+      "close": "Close",
+      "overAppointment": "This runs over the appointment at {time}. Move or cancel it first.",
+      "gridLabel": "Blocked, {from} to {to}. {note}"
     }
   },
   "setup": {

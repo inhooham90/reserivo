@@ -13,6 +13,8 @@ import { AppointmentsService } from './appointments.service.js';
 import { ConnectWebhookController, PublicDepositsController, StaffDepositsController } from './deposits.controller.js';
 import { BookingGuard } from './booking-guard.service.js';
 import { PendingBookingsScheduler } from './pending-bookings.scheduler.js';
+import { TimeBlocksController } from './time-blocks.controller.js';
+import { TimeBlocksService } from './time-blocks.service.js';
 
 @Module({
   imports: [CustomersModule, BillingModule, DepositsModule],
@@ -24,8 +26,9 @@ import { PendingBookingsScheduler } from './pending-bookings.scheduler.js';
     PublicDepositsController,
     StaffDepositsController,
     ConnectWebhookController,
+    TimeBlocksController,
   ],
-  providers: [AppointmentsService, SlotsService, BookingGuard, PendingBookingsScheduler],
+  providers: [AppointmentsService, SlotsService, BookingGuard, PendingBookingsScheduler, TimeBlocksService],
   exports: [AppointmentsService],
 })
 export class AppointmentsModule {}

@@ -11,6 +11,7 @@ export * from './setup';
 export * from './availability';
 export * from './time';
 export * from './appointment';
+export * from './time-block';
 export * from './customer';
 export * from './campaign';
 export * from './message';

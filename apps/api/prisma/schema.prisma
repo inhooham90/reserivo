@@ -271,6 +271,7 @@ model SalonMembership {
   services               Service[]
   availabilityRules      AvailabilityRule[]
   availabilityExceptions AvailabilityException[]
+  timeBlocks             TimeBlock[]
   appointments           Appointment[]
   conversations          Conversation[]
   ratings                DesignerRating[]
@@ -602,6 +603,25 @@ model AvailabilityRule {
 enum ExceptionType {
   OFF
   CUSTOM
+}
+
+/// Time a team member steps out within a working day. Busy time to every
+/// booking path; see packages/shared/src/time-block.ts.
+model TimeBlock {
+  id              String   @id @default(uuid()) @db.Uuid
+  salonId         String   @db.Uuid
+  designerId      String   @db.Uuid
+  startAt         DateTime @db.Timestamptz(6)
+  endAt           DateTime @db.Timestamptz(6)
+  note            String?
+  createdByUserId String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  designer SalonMembership @relation(fields: [designerId], references: [id], onDelete: Cascade)
+
+  @@index([designerId, startAt])
+  @@index([salonId, startAt])
+  @@map("time_blocks")
 }
 
 /// Overrides the weekly rules for one local calendar date: a day off, or a

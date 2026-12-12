@@ -400,8 +400,8 @@
     },
     "noDesigners": "Nadie acepta citas todavía. Asigna a alguien el rol «Acepta citas» en <link>Ajustes, Equipo</link>.",
     "hint": {
-      "withAppointments": "Selecciona una cita para ver los detalles, o haz clic en un hueco libre para reservar.",
-      "empty": "Haz clic en un hueco libre para reservar.",
+      "withAppointments": "Selecciona una cita para ver los detalles, haz clic en un hueco libre para reservar o arrastra sobre él para bloquearlo.",
+      "empty": "Haz clic en un hueco libre para reservar o arrastra sobre él para bloquearlo.",
       "editHours": "Editar el horario del negocio"
     },
     "tiles": {
@@ -435,7 +435,8 @@
     },
     "conflict": {
       "past": "{time} ya ha pasado. Elige una hora a partir de ahora.",
-      "clash": "{service} dura {duration} con la limpieza, así que se solaparía con la cita de las {time}."
+      "clash": "{service} dura {duration} con la limpieza, así que se solaparía con la cita de las {time}.",
+      "blocked": "Choca con un tiempo bloqueado desde las {time}."
     },
     "legend": {
       "label": "Leyenda",
@@ -573,6 +574,30 @@
       "free": "Libre: {duration}",
       "showCancelled": "Mostrar {count, plural, one {# cancelada} other {# canceladas}}",
       "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}"
+    },
+    "timeBlock": {
+      "switchLabel": "Qué añadir",
+      "kindAppointment": "Cita",
+      "kindBlock": "Bloquear tiempo",
+      "title": "Bloquear tiempo",
+      "hint": "Para ausentarse durante una jornada de trabajo. Este tiempo deja de ofrecerse en línea y no se puede reservar nada en él hasta quitar el bloqueo.",
+      "from": "Desde",
+      "to": "Hasta",
+      "endAfterStart": "El final tiene que ser después del inicio.",
+      "length": "{duration} bloqueado",
+      "note": "Nota",
+      "notePlaceholder": "Almuerzo, médico, recoger a los niños",
+      "noteHint": "Lo ven el miembro del equipo y los administradores, nunca los clientes.",
+      "saving": "Guardando…",
+      "save": "Bloquear {from} – {to}",
+      "blocked": "Bloqueado",
+      "summary": "{who} · {date}, {from} – {to}",
+      "blockedHint": "No se ofrece en línea y no se puede reservar nada en él.",
+      "remove": "Quitar bloqueo",
+      "removing": "Quitando…",
+      "close": "Cerrar",
+      "overAppointment": "Coincide con la cita de las {time}. Muévela o cancélala primero.",
+      "gridLabel": "Bloqueado, de {from} a {to}. {note}"
     }
   },
   "setup": {

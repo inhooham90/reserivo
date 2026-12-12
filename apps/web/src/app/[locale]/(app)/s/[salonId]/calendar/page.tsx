@@ -16,15 +16,17 @@ import {
   type SalonHours,
   type Service,
   type StaffAppointment,
+  type TimeBlock,
 } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FieldError } from "@/components/field-error";
 import { NewAppointmentForm, resolveServiceId, type AppointmentDraft } from "@/components/staff/new-appointment-form";
+import { DraftKindSwitch, TimeBlockForm, TimeBlockPanel, type DraftKind } from "@/components/staff/time-block-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,6 +95,8 @@ const chooseView = (next: ScheduleView) => {
 
 const centsToInput =(cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
 const yFor = (minutes: number) => (minutes - DAY_START) * PX_PER_MIN;
+/** Blocked-out time: darker, denser stripes than the closed-hours hatch, so the two never read alike. */
+const BLOCK_STRIPES = "repeating-linear-gradient(135deg, color-mix(in oklch, var(--foreground) 10%, transparent) 0 6px, transparent 6px 12px)";
 
 /** An existing appointment reduced to the span it occupies on one designer's day. */
 interface Busy {
@@ -104,6 +108,8 @@ interface Busy {
   blockEnd: number;
   /** The service has waiting time in it, so something else may sit on top. */
   sharable: boolean;
+  /** Blocked-out time: the person is away, so nothing shares it, sharable or not. */
+  block?: boolean;
 }
 
 /**
@@ -196,6 +202,20 @@ export default function CalendarPage() {
   const [selected, setSelected] = useState<StaffAppointment | null>(null);
   const [draft, setDraft] = useState<AppointmentDraft | null>(null);
   const [hover, setHover] = useState<{ designerId: string; minutes: number } | null>(null);
+  /** What the new-item panel adds, and the end of the range when blocking time out. */
+  const [kind, setKind] = useState<DraftKind>("appointment");
+  const [blockEnd, setBlockEnd] = useState<number | null>(null);
+  const [blockNote, setBlockNote] = useState("");
+  const [selectedBlock, setSelectedBlock] = useState<TimeBlock | null>(null);
+  /**
+   * A range being dragged out on the grid with a mouse or pen. `anchor` is
+   * where the press landed; the range runs from it to wherever the pointer is,
+   * either way. Touch never drags: on a phone it would fight scrolling, and
+   * the panel sets a range by its From/To fields instead.
+   */
+  const [drag, setDrag] = useState<{ designerId: string; anchor: number; from: number; to: number } | null>(null);
+  /** Set once a press moves past one step, so the click that ends the drag places nothing. */
+  const dragged = useRef(false);
   const [showCancelled, setShowCancelled] = useState(false);
   /** One designer's column only, or null for everyone. */
   const [only, setOnly] = useState<string | null>(null);
@@ -239,11 +259,28 @@ export default function CalendarPage() {
     queryKey: salonKeys.hours(salon.id),
     queryFn: () => api<SalonHours>(`/salons/${salon.id}/hours`),
   });
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "appointments"] });
+  const blocks = useQuery({
+    queryKey: [...salonKeys.salon(salon.id), "time-blocks", date],
+    queryFn: () => api<TimeBlock[]>(`/salons/${salon.id}/time-blocks?from=${date}&to=${date}`),
+    refetchInterval: 60_000,
+  });
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "appointments"] }),
+      queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "time-blocks"] }),
+    ]);
 
   const shownIds = new Set(columns.map((m) => m.id));
   const dayAppts = (appts.data ?? []).filter((a) => shownIds.has(a.designerId));
   const visible = dayAppts.filter((a) => showCancelled || a.status !== "CANCELLED");
+  /** Blocked-out time in the shown columns, as local minutes (a block never crosses midnight). */
+  const dayBlocks = (blocks.data ?? [])
+    .filter((b) => shownIds.has(b.designerId))
+    .map((b) => {
+      const s = utcToLocal(new Date(b.startAt), salon.timezone);
+      const e = utcToLocal(new Date(b.endAt), salon.timezone);
+      return { block: b, start: s.date < date ? 0 : s.minutes, end: e.date > date ? 1440 : e.minutes };
+    });
   const hourMarks = Array.from({ length: (DAY_END - DAY_START) / 60 }, (_, i) => DAY_START + i * 60);
   const nowLocal = utcToLocal(now, salon.timezone);
   const showNowLine = nowLocal.date === date && nowLocal.minutes >= DAY_START && nowLocal.minutes <= DAY_END;
@@ -269,7 +306,8 @@ export default function CalendarPage() {
         blockEnd: start + a.durationMin + a.bufferMin,
         sharable: a.allowsDoubleBooking,
       };
-    });
+    })
+    .concat(dayBlocks.map((b) => ({ designerId: b.block.designerId, start: b.start, end: b.end, blockEnd: b.end, sharable: false, block: true })));
 
   /**
    * What the eye sees. Every rendered block captures its own click, so a ghost
@@ -284,7 +322,7 @@ export default function CalendarPage() {
       end: start + a.durationMin + (a.status === "CANCELLED" ? 0 : a.bufferMin),
       sharable: a.allowsDoubleBooking,
     };
-  });
+  }).concat(dayBlocks.map((b) => ({ designerId: b.block.designerId, start: b.start, end: b.end, sharable: false })));
 
   /** Lane geometry per appointment id, computed once per designer column. */
   const laneOf = new Map<string, { lane: number; lanes: number }>();
@@ -319,12 +357,16 @@ export default function CalendarPage() {
    *
    * This mirrors the database, which refuses an overlap only when neither side
    * can be shared: a sharable booking never clashes, and nothing ever clashes
-   * with a sharable appointment.
+   * with a sharable appointment. Blocked-out time clashes with everything.
    */
   const clashAt = (designerId: string, minutes: number, blockMin: number, sharable = false): Busy | undefined =>
-    sharable
-      ? undefined
-      : busy.find((b) => !b.sharable && b.designerId === designerId && minutes < b.blockEnd && minutes + blockMin > b.start);
+    busy.find(
+      (b) =>
+        b.designerId === designerId &&
+        minutes < b.blockEnd &&
+        minutes + blockMin > b.start &&
+        (b.block || (!sharable && !b.sharable)),
+    );
 
   /**
    * Only "free" cells are placeable, and only they get a hover preview.
@@ -353,12 +395,42 @@ export default function CalendarPage() {
 
   const openDraft = (designerId: string, minutes: number | null) => {
     setSelected(null);
+    setSelectedBlock(null);
+    // A tap books, as it always has; the panel switches to Block time.
+    setKind("appointment");
+    setBlockEnd(null);
     // Re-clicking while the form is open moves the time but keeps what was typed and the chosen service.
     setDraft((d) => ({ designerId, date, minutes, serviceId: d?.serviceId ?? null }));
   };
 
+  /** The service, of this person's, whose length is closest to a dragged range. */
+  const bestFit = (designerId: string, length: number): string | null => {
+    const mine = (services.data ?? []).filter((s) => s.designerId === designerId && s.active);
+    mine.sort((a, b) => Math.abs(a.durationMin + a.bufferMin - length) - Math.abs(b.durationMin + b.bufferMin - length));
+    return mine[0]?.id ?? null;
+  };
+
+  /** Where a block would start when none was placed: the next quarter hour today, else 9:00. */
+  const defaultStart = date === today ? Math.min(DAY_END - 60, Math.ceil(nowLocal.minutes / 15) * 15) : 9 * 60;
+  const blockStart = draft?.minutes ?? defaultStart;
+  const blockDraft = draft
+    ? { designerId: draft.designerId, date: draft.date, start: blockStart, end: blockEnd ?? Math.min(1440, blockStart + 60), note: blockNote }
+    : null;
+  /** The first open appointment a block over this range would run over. */
+  const blockOver =
+    blockDraft && blockDraft.date === date
+      ? busy.find((b) => !b.block && b.designerId === blockDraft.designerId && b.start < blockDraft.end && b.blockEnd > blockDraft.start)
+      : undefined;
+  const blockConflict = blockOver ? t("timeBlock.overAppointment", { time: f.minutes(blockOver.start) }) : undefined;
+  /** The range drawn while dragging, or the block being placed. */
+  const blockGhost = drag
+    ? drag
+    : kind === "block" && blockDraft && blockDraft.date === date && draft?.minutes !== null
+      ? { designerId: blockDraft.designerId, from: blockDraft.start, to: blockDraft.end }
+      : null;
+
   // The placed draft, plus why it cannot be booked (also handed to the form).
-  const ghost = draft && draft.date === date && draft.minutes !== null ? draft : null;
+  const ghost = kind === "appointment" && draft && draft.date === date && draft.minutes !== null ? draft : null;
   const ghostService = ghost ? serviceFor(ghost.designerId) : null;
   const ghostClash = ghost
     ? clashAt(ghost.designerId, ghost.minutes!, blockOf(ghostService), ghostService?.allowsDoubleBooking ?? false)
@@ -366,7 +438,9 @@ export default function CalendarPage() {
   const conflict =
     ghost && isPast(ghost.minutes!)
       ? t("conflict.past", { time: f.minutes(ghost.minutes!) })
-      : ghostClash && ghostService
+      : ghostClash?.block
+        ? t("conflict.blocked", { time: f.minutes(ghostClash.start) })
+        : ghostClash && ghostService
         ? t("conflict.clash", {
             service: ghostService.name,
             duration: f.duration(ghostService.durationMin + ghostService.bufferMin),
@@ -378,7 +452,12 @@ export default function CalendarPage() {
   const live = dayAppts.filter((a) => a.status !== "CANCELLED");
   const cancelled = dayAppts.filter((a) => a.status === "CANCELLED");
   const bookedMin = live.reduce((sum, a) => sum + a.durationMin, 0);
-  const openMin = open.reduce((sum, w) => sum + (w.endMinutes - w.startMinutes), 0) * columns.length;
+  // Open time is what the shown people could take: opening hours, less what they blocked out.
+  const blockedOpen = dayBlocks.reduce(
+    (sum, b) => sum + open.reduce((s2, w) => s2 + Math.max(0, Math.min(w.endMinutes, b.end) - Math.max(w.startMinutes, b.start)), 0),
+    0,
+  );
+  const openMin = open.reduce((sum, w) => sum + (w.endMinutes - w.startMinutes), 0) * columns.length - blockedOpen;
   const stillToCome = live.filter((a) => new Date(a.startAt) > now).length;
   const upNext = live
     .filter((a) => date !== today || new Date(a.endAt) > now)
@@ -387,14 +466,20 @@ export default function CalendarPage() {
   const nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? "";
   const select = (a: StaffAppointment) => {
     setDraft(null);
+    setSelectedBlock(null);
     setSelected(a);
+  };
+  const selectBlock = (b: TimeBlock) => {
+    setDraft(null);
+    setSelected(null);
+    setSelectedBlock(b);
   };
   const newAppointment = () => openDraft(columns[0]?.id ?? "", null);
   /** The phone list instead of the grid: one column, and the list not switched off. */
   const blockView = columns.length === 1 && view === "blocks";
   // Below lg the panel stacks under the schedule, where a tap on a card would
   // open it out of sight. Bring it up; from lg it sits beside the grid already.
-  const panelOpen = selected?.id ?? (draft ? "draft" : null);
+  const panelOpen = selected?.id ?? selectedBlock?.id ?? (draft ? "draft" : null);
   useEffect(() => {
     if (panelOpen && window.matchMedia("(max-width: 1023.98px)").matches) aside.current?.scrollIntoView({
         block: "start",
@@ -535,16 +620,18 @@ export default function CalendarPage() {
 
       {/* The side column exists only while something is open in it, so an idle
           schedule gets the full width instead of a strip holding a hint. */}
-      <div className={cn("grid gap-6", (draft || selected) && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
+      <div className={cn("grid gap-6", (draft || selected || selectedBlock) && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
         {columns.length > 0 && (
           <section aria-label={t("grid.label")} className="min-w-0 self-start">
             {blockView && (
               <BlockList
                 className="md:hidden"
                 rows={visible}
+                blocks={dayBlocks.map((b) => b.block)}
                 loaded={appts.isSuccess}
-                selectedId={selected?.id ?? null}
+                selectedId={selected?.id ?? selectedBlock?.id ?? null}
                 onSelect={select}
+                onSelectBlock={selectBlock}
                 timezone={salon.timezone}
                 nowAt={date === today ? now : null}
                 past={date < today}
@@ -592,7 +679,7 @@ export default function CalendarPage() {
                     <div
                       key={m.id}
                       aria-label={m.displayName}
-                      className={cn("relative border-l border-border", editable && "cursor-copy")}
+                      className={cn("relative border-l border-border", editable && "cursor-copy select-none")}
                       style={{
                         height: yFor(DAY_END),
                         backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR_PX - 1}px, var(--hour-rule) ${HOUR_PX - 1}px ${HOUR_PX}px)`,
@@ -601,14 +688,65 @@ export default function CalendarPage() {
                         editable
                           ? (e) => {
                               const minutes = minutesAt(e);
-                              setHover(cellState(m.id, minutes) === "free" ? { designerId: m.id, minutes } : null);
+                              setHover(!drag && cellState(m.id, minutes) === "free" ? { designerId: m.id, minutes } : null);
                             }
                           : undefined
                       }
                       onMouseLeave={editable ? () => setHover(null) : undefined}
+                      // Drag across free time to block it out, or to book from its top.
+                      onPointerDown={
+                        editable
+                          ? (e: PointerEvent<HTMLDivElement>) => {
+                              // Only presses on the column itself: blocks and cards are buttons of their own.
+                              if (e.pointerType === "touch" || e.button !== 0 || e.target !== e.currentTarget) return;
+                              const minutes = minutesAt(e);
+                              if (cellState(m.id, minutes) !== "free") return;
+                              dragged.current = false;
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              setDrag({ designerId: m.id, anchor: minutes, from: minutes, to: minutes + snap });
+                            }
+                          : undefined
+                      }
+                      onPointerMove={
+                        editable
+                          ? (e: PointerEvent<HTMLDivElement>) => {
+                              if (!drag || drag.designerId !== m.id) return;
+                              const at = minutesAt(e);
+                              const from = Math.min(drag.anchor, at);
+                              const to = Math.max(drag.anchor, at) + snap;
+                              if (to - from > snap) dragged.current = true;
+                              if (from !== drag.from || to !== drag.to) setDrag({ ...drag, from, to });
+                            }
+                          : undefined
+                      }
+                      onPointerUp={
+                        editable
+                          ? () => {
+                              if (!drag) return;
+                              setDrag(null);
+                              if (!dragged.current) return; // a plain click: onClick places an appointment as before
+                              setSelected(null);
+                              setSelectedBlock(null);
+                              setKind("block");
+                              setBlockEnd(drag.to);
+                              setDraft((d) => ({
+                                designerId: m.id,
+                                date,
+                                minutes: drag.from,
+                                serviceId: bestFit(m.id, drag.to - drag.from) ?? d?.serviceId ?? null,
+                              }));
+                            }
+                          : undefined
+                      }
+                      onPointerCancel={editable ? () => setDrag(null) : undefined}
                       onClick={
                         editable
                           ? (e) => {
+                              // The click that ends a drag has already opened the panel.
+                              if (dragged.current) {
+                                dragged.current = false;
+                                return;
+                              }
                               const minutes = minutesAt(e);
                               // Occupied cells and gaps too small for this service are not placeable.
                               if (cellState(m.id, minutes) === "free") openDraft(m.id, minutes);
@@ -643,7 +781,7 @@ export default function CalendarPage() {
                         </div>
                       )}
 
-                      {hover && hover.designerId === m.id && !(ghost && ghost.designerId === m.id && ghost.minutes === hover.minutes) && (
+                      {!drag && kind !== "block" && hover && hover.designerId === m.id && !(ghost && ghost.designerId === m.id && ghost.minutes === hover.minutes) && (
                         <div
                           className="pointer-events-none absolute inset-x-1.5 overflow-hidden rounded-sm px-1.5 text-xs leading-tight shadow-[inset_0_0_0_1.5px_var(--foreground)]"
                           style={{ top: yFor(hover.minutes), height: Math.max(18, blockOf(svc) * PX_PER_MIN - 2) }}
@@ -651,6 +789,52 @@ export default function CalendarPage() {
                           {f.minutes(hover.minutes)}
                         </div>
                       )}
+
+                      {blockGhost && blockGhost.designerId === m.id && (
+                        <div
+                          data-component="BlockGhost"
+                          className={cn(
+                            "pointer-events-none absolute inset-x-1.5 z-10 flex items-start gap-1 overflow-hidden rounded-sm px-1.5 py-1 text-xs font-medium leading-tight",
+                            !drag && blockConflict
+                              ? "border-[1.5px] border-dashed border-destructive bg-card text-destructive"
+                              : "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]",
+                          )}
+                          style={{
+                            top: yFor(blockGhost.from),
+                            height: Math.max(22, (blockGhost.to - blockGhost.from) * PX_PER_MIN - 2),
+                            ...(!drag && blockConflict ? {} : { backgroundImage: BLOCK_STRIPES }),
+                          }}
+                        >
+                          {!drag && blockConflict && <TriangleAlert aria-hidden className="size-3 shrink-0" />}
+                          {t("timeBlock.blocked")} · {f.minutes(blockGhost.from)} – {f.minutes(blockGhost.to)}
+                        </div>
+                      )}
+
+                      {dayBlocks
+                        .filter((b) => b.block.designerId === m.id)
+                        .map(({ block: b, start, end }) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            data-component="TimeBlockCard"
+                            aria-label={t("timeBlock.gridLabel", { from: f.minutes(start), to: f.minutes(end), note: b.note ?? "" })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectBlock(b);
+                            }}
+                            className={cn(
+                              "absolute inset-x-1.5 z-[15] flex cursor-pointer flex-col overflow-hidden rounded-sm px-2 py-1 text-left text-body transition-shadow outline-none shadow-[inset_0_0_0_1px_var(--input)] hover:shadow-[inset_0_0_0_1.5px_var(--foreground)] focus-visible:ring-3 focus-visible:ring-ring",
+                              selectedBlock?.id === b.id && "shadow-[inset_0_0_0_2px_var(--foreground)]",
+                            )}
+                            style={{ top: Math.max(0, yFor(start)), height: Math.max(22, (end - start) * PX_PER_MIN - 2), backgroundImage: BLOCK_STRIPES, backgroundColor: "var(--card)" }}
+                          >
+                            <span className="flex min-w-0 items-baseline gap-1.5">
+                              <span className="text-xs whitespace-nowrap tabular-nums">{f.minutes(start)}</span>
+                              <span className="truncate text-sm leading-tight font-medium text-foreground">{t("timeBlock.blocked")}</span>
+                            </span>
+                            {b.note && end - start > 30 && <span className="truncate text-xs leading-tight">{b.note}</span>}
+                          </button>
+                        ))}
 
                       {ghost && ghost.designerId === m.id && (
                         <div
@@ -721,7 +905,7 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              {appts.isSuccess && visible.length === 0 && (
+              {appts.isSuccess && visible.length === 0 && dayBlocks.length === 0 && (
                 <div className="pointer-events-none absolute inset-0 top-14 grid place-items-center p-4">
                   <div className="grid justify-items-center gap-4 rounded-2xl bg-card px-8 py-6 shadow-[inset_0_0_0_1px_var(--border)]">
                     <Image src="/images/mona-binoculars.png" alt="" width={538} height={720} className="h-auto w-[120px] md:w-[150px]" />
@@ -741,6 +925,9 @@ export default function CalendarPage() {
               <LegendItem className="bg-surface-muted">{f.status("COMPLETED")}</LegendItem>
               <LegendItem className="bg-destructive/10">{f.status("NO_SHOW")}</LegendItem>
               <LegendItem className="border border-dashed border-(--cancelled-edge) bg-card">{f.status("CANCELLED")}</LegendItem>
+              <LegendItem className="bg-card bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--foreground)_10%,transparent)_0_3px,transparent_3px_6px)] shadow-[inset_0_0_0_1px_var(--input)]">
+                {t("timeBlock.blocked")}
+              </LegendItem>
               <LegendItem
                 className="bg-[repeating-linear-gradient(135deg,var(--closed-hatch)_0_3px,transparent_3px_6px)] shadow-[inset_0_0_0_1px_var(--border)]"
                 itemClassName={cn(blockView && "max-md:hidden")}
@@ -751,10 +938,30 @@ export default function CalendarPage() {
           </section>
         )}
 
-        {(draft || selected) && (
+        {(draft || selected || selectedBlock) && (
           <aside ref={aside} className="scroll-mt-4 self-start lg:sticky lg:top-4">
-            {draft && (
+            {draft && kind === "block" && blockDraft && (
+              <TimeBlockForm
+                draft={blockDraft}
+                onDraftChange={(next) => {
+                  setDraft({ ...draft, designerId: next.designerId, date: next.date, minutes: next.start });
+                  setBlockEnd(next.end);
+                  setBlockNote(next.note);
+                  if (next.date !== date) setDate(next.date);
+                }}
+                conflict={blockConflict}
+                switcher={<DraftKindSwitch value={kind} onChange={setKind} />}
+                onCreated={() => {
+                  setDraft(null);
+                  setBlockNote("");
+                  void invalidate();
+                }}
+                onCancel={() => setDraft(null)}
+              />
+            )}
+            {draft && kind === "appointment" && (
               <NewAppointmentForm
+                switcher={<DraftKindSwitch value={kind} onChange={setKind} />}
                 draft={draft}
                 onDraftChange={(next) => {
                   setDraft(next);
@@ -783,6 +990,18 @@ export default function CalendarPage() {
                   void invalidate();
                 }}
                 onClose={() => setSelected(null)}
+              />
+            )}
+            {selectedBlock && !draft && !selected && (
+              <TimeBlockPanel
+                key={selectedBlock.id}
+                block={selectedBlock}
+                canEdit={isManager || selectedBlock.designerId === me?.id}
+                onRemoved={() => {
+                  setSelectedBlock(null);
+                  void invalidate();
+                }}
+                onClose={() => setSelectedBlock(null)}
               />
             )}
           </aside>
@@ -898,18 +1117,23 @@ function LegendItem({ className, itemClassName, children }: { className: string;
 function BlockList({
   className,
   rows,
+  blocks,
   loaded,
   selectedId,
   onSelect,
+  onSelectBlock,
   timezone,
   nowAt,
   past,
 }: {
   className?: string;
   rows: StaffAppointment[];
+  /** Blocked-out time, listed among the appointments in time order. */
+  blocks: TimeBlock[];
   loaded: boolean;
   selectedId: string | null;
   onSelect: (a: StaffAppointment) => void;
+  onSelectBlock: (b: TimeBlock) => void;
   timezone: string;
   /** The clock, on today only. */
   nowAt: Date | null;
@@ -917,8 +1141,11 @@ function BlockList({
 }) {
   const f = useFormat();
   const t = useTranslations("schedule");
-  const sorted = [...rows].sort((a, b) => a.startAt.localeCompare(b.startAt));
-  const nowIndex = nowAt ? sorted.findIndex((a) => new Date(a.startAt) >= nowAt) : -1;
+  const sorted: ({ kind: "appt"; a: StaffAppointment; startAt: string } | { kind: "block"; b: TimeBlock; startAt: string })[] = [
+    ...rows.map((a) => ({ kind: "appt" as const, a, startAt: a.startAt })),
+    ...blocks.map((b) => ({ kind: "block" as const, b, startAt: b.startAt })),
+  ].sort((x, y) => x.startAt.localeCompare(y.startAt));
+  const nowIndex = nowAt ? sorted.findIndex((x) => new Date(x.startAt) >= nowAt) : -1;
 
   if (loaded && sorted.length === 0) {
     return (
@@ -939,7 +1166,38 @@ function BlockList({
 
   return (
     <ol data-component="BlockList" aria-label={t("blocks.label")} className={cn("grid gap-2", className)}>
-      {sorted.map((a, i) => {
+      {sorted.map((item, i) => {
+        if (item.kind === "block") {
+          const b = item.b;
+          const from = utcToLocal(new Date(b.startAt), timezone).minutes;
+          const to = utcToLocal(new Date(b.endAt), timezone).minutes;
+          return [
+            i === nowIndex && nowRule,
+            <li key={b.id}>
+              <button
+                type="button"
+                data-component="TimeBlockRow"
+                aria-label={t("timeBlock.gridLabel", { from: f.minutes(from), to: f.minutes(to), note: b.note ?? "" })}
+                onClick={() => onSelectBlock(b)}
+                className={cn(
+                  "grid w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-lg bg-card p-3 text-left text-body transition-shadow outline-none shadow-[inset_0_0_0_1px_var(--input)] hover:shadow-[inset_0_0_0_1.5px_var(--foreground)] focus-visible:ring-3 focus-visible:ring-ring",
+                  selectedId === b.id && "shadow-[inset_0_0_0_2px_var(--foreground)]",
+                )}
+                style={{ backgroundImage: BLOCK_STRIPES }}
+              >
+                <span className="grid content-start gap-0.5 tabular-nums">
+                  <span className="text-sm font-semibold whitespace-nowrap text-foreground">{f.minutes(from)}</span>
+                  <span className="text-xs whitespace-nowrap">{f.minutes(to)}</span>
+                </span>
+                <span className="grid min-w-0 content-start gap-1">
+                  <span className="text-base leading-tight font-medium text-foreground">{t("timeBlock.blocked")}</span>
+                  {b.note && <span className="truncate text-sm leading-tight">{b.note}</span>}
+                </span>
+              </button>
+            </li>,
+          ];
+        }
+        const a = item.a;
         const start = utcToLocal(new Date(a.startAt), timezone).minutes;
         const end = start + a.durationMin;
         return [

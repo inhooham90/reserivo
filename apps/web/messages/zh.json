@@ -400,8 +400,8 @@
     },
     "noDesigners": "还没有人接受预约。请在<link>设置中的团队</link>里为某人分配“接受预约”角色。",
     "hint": {
-      "withAppointments": "选择预约查看详情，或点击空闲时间进行预约。",
-      "empty": "点击空闲时间进行预约。",
+      "withAppointments": "选择预约查看详情，点击空闲时间进行预约，或拖动选择一段时间将其屏蔽。",
+      "empty": "点击空闲时间进行预约，或拖动选择一段时间将其屏蔽。",
       "editHours": "编辑营业时间"
     },
     "tiles": {
@@ -435,7 +435,8 @@
     },
     "conflict": {
       "past": "{time} 已经过去。请选择现在之后的时间。",
-      "clash": "{service} 含清理时间需要 {duration}，会与 {time} 的预约冲突。"
+      "clash": "{service} 含清理时间需要 {duration}，会与 {time} 的预约冲突。",
+      "blocked": "与 {time} 起的已屏蔽时间冲突。"
     },
     "legend": {
       "label": "图例",
@@ -573,6 +574,30 @@
       "free": "空闲 {duration}",
       "showCancelled": "显示 {count} 个已取消",
       "cancelled": "已取消 {count} 个"
+    },
+    "timeBlock": {
+      "switchLabel": "要添加的内容",
+      "kindAppointment": "预约",
+      "kindBlock": "屏蔽时间",
+      "title": "屏蔽时间",
+      "hint": "用于工作日中途离开。这段时间不再在线开放，在取消屏蔽之前也无法预约。",
+      "from": "开始",
+      "to": "结束",
+      "endAfterStart": "结束时间必须晚于开始时间。",
+      "length": "已屏蔽 {duration}",
+      "note": "备注",
+      "notePlaceholder": "午餐、看医生、接孩子",
+      "noteHint": "仅本人和管理员可见，客户看不到。",
+      "saving": "正在保存…",
+      "save": "屏蔽 {from} – {to}",
+      "blocked": "已屏蔽",
+      "summary": "{who} · {date}，{from} – {to}",
+      "blockedHint": "不在线开放，也无法在此时间预约。",
+      "remove": "取消屏蔽",
+      "removing": "正在取消…",
+      "close": "关闭",
+      "overAppointment": "与 {time} 的预约重叠。请先改期或取消该预约。",
+      "gridLabel": "已屏蔽，{from} 至 {to}。{note}"
     }
   },
   "setup": {

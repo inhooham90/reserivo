@@ -12,7 +12,7 @@ import {
 } from "@reserivo/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,6 +57,7 @@ export function NewAppointmentForm({
   draft,
   onDraftChange,
   conflict,
+  switcher,
   onCreated,
   onCancel,
 }: {
@@ -64,6 +65,8 @@ export function NewAppointmentForm({
   onDraftChange: (next: AppointmentDraft) => void;
   /** Set by the calendar when the chosen time would overlap an existing appointment. */
   conflict?: string;
+  /** The Appointment / Block time switch, when the calendar offers it. */
+  switcher?: ReactNode;
   onCreated: () => void;
   onCancel: () => void;
 }) {
@@ -115,7 +118,8 @@ export function NewAppointmentForm({
 
   return (
     <Card className="rounded-2xl bg-card ring-border">
-      <CardHeader>
+      <CardHeader className={cn(switcher && "grid gap-3")}>
+        {switcher}
         <CardTitle className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("title")}</CardTitle>
         <CardDescription>{t("hint")}</CardDescription>
       </CardHeader>

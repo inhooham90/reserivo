@@ -58,7 +58,7 @@ export class SlotsService {
     });
     if (!member) throw new NotFoundException('That member does not take appointments');
 
-    const [salon, rules, exceptions, appointments] = await Promise.all([
+    const [salon, rules, exceptions, appointments, blocks] = await Promise.all([
       this.salonHours.forRange(req.salon.id, from, last),
       this.prisma.availabilityRule.findMany({ where: { designerId: req.designerId } }),
       this.prisma.availabilityException.findMany({
@@ -77,6 +77,10 @@ export class SlotsService {
         },
         select: { startAt: true, blockEndAt: true, allowsDoubleBooking: true },
       }),
+      this.prisma.timeBlock.findMany({
+        where: { designerId: req.designerId, startAt: { lt: rangeEnd }, endAt: { gt: rangeStart } },
+        select: { startAt: true, endAt: true },
+      }),
     ]);
 
     const busy: BusyInterval[] = appointments.map((a) => ({
@@ -84,6 +88,8 @@ export class SlotsService {
       endAt: a.blockEndAt,
       sharable: a.allowsDoubleBooking,
     }));
+    // Blocked-out time: the person is not there, so nothing shares it.
+    for (const b of blocks) busy.push({ startAt: b.startAt, endAt: b.endAt, sharable: false });
     const memberExceptions = exceptions.map((e) => ({
       date: e.date.toISOString().slice(0, 10),
       type: e.type,
