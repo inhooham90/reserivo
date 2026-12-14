@@ -45,8 +45,8 @@ put together and how to rebuild it.
 | Heroku origins | `reserivo-web-95d8b262c913`, `reserivo-api-e04c6a11001e` |
 
 Email is live: Resend is configured and sending as `noreply@reserivo.com`.
-Text reminders: the A2P 10DLC campaign was approved 2026-12-14; texts start once
-the three Twilio values below are set on `reserivo-api`.
+Text reminders are live since 2026-12-14 (A2P 10DLC campaign approved, Twilio
+values set). The Turnstile bot check on booking is live the same day.
 
 Everything below is idempotent. Re-running a step is never destructive except
 where it says otherwise.
