@@ -4,10 +4,10 @@ import { passwordSchema, type AuthResponse } from "@reserivo/shared";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { AuthCard, authLink, pillButton } from "@/components/auth/auth-card";
 import { PasswordInput } from "@/components/auth/password-input";
-import { FieldError } from "@/components/field-error";
+import { errorId, FieldError, invalidProps } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
@@ -30,12 +30,18 @@ function ResetPassword() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+
+  const fail = (message: string) => {
+    setError(message);
+    field.current?.focus();
+  };
 
   const submit = async () => {
     setError(null);
     const parsed = passwordSchema.safeParse(password);
     if (!parsed.success) {
-      setError(parsed.error.issues[0].message);
+      fail(parsed.error.issues[0].message);
       return;
     }
     setBusy(true);
@@ -45,7 +51,7 @@ function ResetPassword() {
       acceptSession(result);
       router.replace("/dashboard");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : common("somethingWrong"));
+      fail(err instanceof ApiError ? err.message : common("somethingWrong"));
       setBusy(false);
     }
   };
@@ -73,11 +79,13 @@ function ResetPassword() {
             <Label htmlFor="rp-password">{t("newPassword")}</Label>
             <PasswordInput
               id="rp-password"
+              ref={field}
+              {...invalidProps("rp-password", error)}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <FieldError message={error ?? undefined} />
+            <FieldError id={errorId("rp-password")} message={error ?? undefined} />
           </div>
           <Button type="submit" className={pillButton} disabled={busy}>
             {busy ? t("submitting") : t("submit")}

@@ -39,6 +39,7 @@ import { BillingNotice } from "@/components/billing-notice";
 import { MemberLinkButton } from "@/components/member-link-button";
 import { SetupGuide } from "@/components/setup/setup-guide";
 import { useFormat } from "@/lib/use-format";
+import { focusTarget } from "@/lib/use-focus-on-change";
 import { ghostPillSm, pillButtonSm, pillSelectSm, textLink } from "@/lib/v3";
 import { cn } from "cn";
 
@@ -254,6 +255,8 @@ export default function CalendarPage() {
    */
   const view = useSyncExternalStore(subscribeView, readView, () => "blocks" as const);
   const aside = useRef<HTMLElement>(null);
+  /** What had focus when the panel opened (usually the block clicked), so closing can hand it back. */
+  const opener = useRef<HTMLElement | null>(null);
   // The empty-day tip can be closed; it stays closed until the page is reloaded.
   const [emptyHintClosed, setEmptyHintClosed] = useState(false);
   // Ticks so the now-line and the shading over past time keep up without a reload.
@@ -507,10 +510,22 @@ export default function CalendarPage() {
   // open it out of sight. Bring it up; from lg it sits beside the grid already.
   const panelOpen = selected?.id ?? selectedBlock?.id ?? (draft ? "draft" : null);
   useEffect(() => {
-    if (panelOpen && window.matchMedia("(max-width: 1023.98px)").matches) aside.current?.scrollIntoView({
+    if (!panelOpen) {
+      // Closed: focus went with the panel, so give it back to whatever opened it,
+      // unless the person has already moved on to something else.
+      const back = opener.current;
+      opener.current = null;
+      if (back?.isConnected && (!document.activeElement || document.activeElement === document.body)) back.focus({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    if (!opener.current && active instanceof HTMLElement && active !== document.body && !aside.current?.contains(active)) opener.current = active;
+    if (window.matchMedia("(max-width: 1023.98px)").matches) aside.current?.scrollIntoView({
         block: "start",
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
+    // Opened, or switched to another appointment: start from its title (WCAG 2.4.3).
+    if (aside.current) focusTarget(aside.current).focus({ preventScroll: true });
   }, [panelOpen]);
 
   return (
@@ -1520,6 +1535,20 @@ function AppointmentPanel({
    * only buttons on screen are that step's own pair.
    */
   const confirming = confirmComplete || confirmNoShow || confirmCancel;
+  /** The open confirmation step, whose question takes focus, and the panel, which takes it back after Back. */
+  const confirmStep = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const step = confirmComplete ? "complete" : confirmNoShow ? "noShow" : confirmCancel ? "cancel" : null;
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    // The question, not the Yes button under it: a second Enter must not confirm a no-show or a cancellation.
+    const question = step ? confirmStep.current?.querySelector<HTMLElement>("p") : panel.current && focusTarget(panel.current);
+    if (!question) return;
+    if (!question.hasAttribute("tabindex")) question.setAttribute("tabindex", "-1");
+    question.focus();
+  }, [step]);
   /** Chosen in the confirm step; null means nobody recorded how they paid. */
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
   /**
@@ -1592,10 +1621,10 @@ function AppointmentPanel({
   const canComplete = now >= completeFrom;
 
   return (
-    <Card className="rounded-2xl bg-card ring-border">
+    <Card ref={panel} className="rounded-2xl bg-card ring-border">
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
-          <CardTitle className="flex flex-wrap items-center gap-2 font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">
+          <CardTitle role="heading" aria-level={2} className="flex flex-wrap items-center gap-2 font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">
             {appt.customer.name}
             <Badge variant={open ? "default" : "outline"}>{f.status(appt.status)}</Badge>
           </CardTitle>
@@ -1750,7 +1779,7 @@ function AppointmentPanel({
                     </div>
                   )}
                   {confirmComplete && (
-                    <div className="grid gap-3 rounded-lg bg-lavender p-3">
+                    <div ref={confirmStep} data-component="ConfirmComplete" className="grid gap-3 rounded-lg bg-lavender p-3">
                       <p className="text-xs">{t("confirmComplete", { client: appt.customer.name, service: appt.serviceName })}</p>
                       {appt.deposit?.status === "PAID" && (
                         <p className="text-xs font-medium">
@@ -1823,7 +1852,7 @@ function AppointmentPanel({
                     </div>
                   )}
                   {confirmNoShow && (
-                    <div className="grid gap-2 rounded-lg bg-destructive/10 p-3">
+                    <div ref={confirmStep} data-component="ConfirmNoShow" className="grid gap-2 rounded-lg bg-destructive/10 p-3">
                       <p className="text-xs">{t("confirmNoShow", { client: appt.customer.name })}</p>
                       <div className="flex gap-2">
                         <Button
@@ -1845,7 +1874,7 @@ function AppointmentPanel({
                     </div>
                   )}
                   {confirmCancel && (
-                    <div data-component="ConfirmCancel" className="grid gap-3 rounded-lg bg-destructive/10 p-3">
+                    <div ref={confirmStep} data-component="ConfirmCancel" className="grid gap-3 rounded-lg bg-destructive/10 p-3">
                       {/* The question names what happens to a paid deposit, so it follows the keep box below. */}
                       <p className="text-xs">
                         {appt.deposit?.status !== "PAID"

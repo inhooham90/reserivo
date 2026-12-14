@@ -203,7 +203,8 @@
       "checking": "예약 가능한 시간을 확인하는 중",
       "loadError": "예약 가능한 시간을 불러오지 못했습니다.",
       "nothingOpen": "이 날은 예약 가능한 시간이 없습니다.",
-      "jumpTo": "{date}(으)로 이동"
+      "jumpTo": "{date}(으)로 이동",
+      "announce": "{date}에 예약 가능한 시간 {count}개."
     },
     "details": {
       "title": "예약자 정보",

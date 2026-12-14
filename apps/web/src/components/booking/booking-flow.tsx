@@ -20,7 +20,8 @@ import { useSearchParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/i18n/routing";
-import { FieldError } from "@/components/field-error";
+import { errorId, FieldError, invalidProps } from "@/components/field-error";
+import { useFocusOnChange } from "@/lib/use-focus-on-change";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -143,6 +144,8 @@ export function BookingFlow({ salon, invite, memberId }: { salon: PublicSalon; i
     preselected ? { kind: "pick", who: preselected } : pickMember ? { kind: "member" } : { kind: "pick" },
   );
   const [bookedAs, setBookedAs] = useState("");
+  // Each step replaces the last, so focus follows to its heading.
+  const stepRef = useFocusOnChange(step.kind);
   const returned = useDepositReturn(salon.slug);
 
   // An invitation is read once, up front: a personal one pre-fills the form,
@@ -216,7 +219,7 @@ export function BookingFlow({ salon, invite, memberId }: { salon: PublicSalon; i
 
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-      <div className="grid content-start gap-8 lg:col-span-8">
+      <div ref={stepRef} className="grid content-start gap-8 lg:col-span-8">
         {returned.kind === "released" && (
           <p role="status" className="rounded-lg bg-butter p-4">
             {dep("cancelled")}
@@ -704,8 +707,18 @@ function TimePicker({
 
       <div className="grid gap-4">
         <h2 className="text-2xl">{t("time.pickTime")}</h2>
+        {/* One polite announcement for what the time list now shows, since picking a day changes it silently. */}
+        <p role="status" className="sr-only">
+          {availability.isPending
+            ? t("time.checking")
+            : selected
+              ? selected.slots.length
+                ? t("time.announce", { count: selected.slots.length, date: f.localDate(date) })
+                : t("time.nothingOpen")
+              : ""}
+        </p>
         {availability.isPending && (
-          <div role="status" aria-label={t("time.checking")} className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+          <div aria-hidden className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
             {Array.from({ length: 10 }, (_, i) => (
               <div key={i} className="h-12 animate-pulse rounded-full bg-muted" />
             ))}
@@ -796,9 +809,13 @@ function Details({
       if (appt.checkoutUrl) window.location.assign(appt.checkoutUrl);
       else onDone(appt, user?.email ?? email.trim());
     },
-    onError: () => {
+    onError: (error) => {
       setRobotToken(null);
       setRobotKey((k) => k + 1);
+      // Take the person to the first field the server refused.
+      const issues = error instanceof ApiError ? error.issues : [];
+      const bad = (["name", "email", "phone"] as const).find((k) => issues.some((i) => i.path === `customer.${k}` || i.path === k));
+      if (bad) document.getElementById(`bk-${bad}`)?.focus();
     },
   });
 
@@ -840,19 +857,21 @@ function Details({
             <Label htmlFor="bk-name">{t("details.name")}</Label>
             <Input
               id="bk-name"
+              {...invalidProps("bk-name", fieldError("name"))}
               className={pillInput}
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
               required
             />
-            <FieldError message={fieldError("name")} />
+            <FieldError id={errorId("bk-name")} message={fieldError("name")} />
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="bk-email">{t("details.email")}</Label>
               <Input
                 id="bk-email"
+                {...invalidProps("bk-email", fieldError("email"))}
                 className={pillInput}
                 type="email"
                 value={email}
@@ -861,19 +880,20 @@ function Details({
                 required
                 disabled={Boolean(user) || Boolean(invitedEmail)}
               />
-              <FieldError message={fieldError("email")} />
+              <FieldError id={errorId("bk-email")} message={fieldError("email")} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="bk-phone">{t("details.phone")}</Label>
               <Input
                 id="bk-phone"
+                {...invalidProps("bk-phone", fieldError("phone"))}
                 className={pillInput}
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 autoComplete="tel"
               />
-              <FieldError message={fieldError("phone")} />
+              <FieldError id={errorId("bk-phone")} message={fieldError("phone")} />
             </div>
           </div>
           {/* Off until A2P 10DLC approval; see SMS_PROGRAM_ENABLED. */}
@@ -916,10 +936,11 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
   const { user } = useAuth();
   const t = useTranslations("booking.done");
   const pending = useTranslations("booking.pending");
+  const ref = useFocusOnChange(appt.status, { onMount: true });
   // Held, not booked: the slot is the guest's for BOOKING_CONFIRM_MINUTES, until they click the emailed link.
   if (appt.status === "PENDING") {
     return (
-      <div data-component="BookingPending" className="grid max-w-2xl gap-6 rounded-lg bg-lavender px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:p-16">
+      <div ref={ref} data-component="BookingPending" className="grid max-w-2xl gap-6 rounded-lg bg-lavender px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:p-16">
         <span className="grid size-12 place-items-center rounded-full bg-foreground text-background">
           <Mail aria-hidden className="size-6" />
         </span>
@@ -942,7 +963,7 @@ function Confirmation({ appt, email }: { appt: CustomerAppointment; email: strin
     );
   }
   return (
-    <div className="grid items-center gap-6 rounded-lg bg-butter px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:grid-cols-[minmax(0,1fr)_auto] md:gap-12 md:p-16">
+    <div ref={ref} data-component="BookingConfirmed" className="grid items-center gap-6 rounded-lg bg-butter px-6 py-10 animate-in fade-in slide-in-from-bottom-3 duration-500 md:grid-cols-[minmax(0,1fr)_auto] md:gap-12 md:p-16">
       <div className="grid max-w-2xl gap-6">
         <span className="grid size-12 place-items-center rounded-full bg-foreground text-background">
           <Check aria-hidden className="size-6" />
@@ -1081,8 +1102,9 @@ function DepositTerms({ salon, amount }: { salon: PublicSalon; amount: string })
 function DepositRefunded({ appt }: { appt: CustomerAppointment }) {
   const f = useFormat();
   const t = useTranslations("booking.deposit");
+  const ref = useFocusOnChange(appt.id, { onMount: true });
   return (
-    <div data-component="DepositRefunded" className="grid max-w-2xl gap-4 rounded-lg bg-butter px-6 py-10 md:p-16">
+    <div ref={ref} data-component="DepositRefunded" className="grid max-w-2xl gap-4 rounded-lg bg-butter px-6 py-10 md:p-16">
       <h2 className="text-4xl leading-[1.2]">{t("refundedTitle")}</h2>
       <p className="text-lg text-body">{t("refundedBody", { amount: f.cents(appt.deposit?.cents ?? 0), service: appt.serviceName })}</p>
     </div>

@@ -7,3 +7,15 @@ export function FieldError({ message, id }: { message?: string; id?: string }) {
     </p>
   );
 }
+
+/** The id `FieldError` takes for the field with this id. */
+export const errorId = (fieldId: string) => `${fieldId}-error`;
+
+/**
+ * Spread onto an input so a screen reader announces it as invalid and reads
+ * its message with it (WCAG 1.3.1, 3.3.1). Pair with
+ * `<FieldError id={errorId(fieldId)} message={message} />`.
+ */
+export function invalidProps(fieldId: string, message?: string | null) {
+  return message ? { "aria-invalid": true as const, "aria-describedby": errorId(fieldId) } : {};
+}

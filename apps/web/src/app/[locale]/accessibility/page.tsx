@@ -65,7 +65,18 @@ export default function AccessibilityPage() {
         </li>
         <li>
           <strong>Languages.</strong> Some screens for signed-in clients (your appointments and messages) and for
-          business staff, the text-message consent wording, and our legal pages are in English only for now.
+          business staff, the text-message consent wording, and our legal pages are in English only for now. The legal
+          pages and the consent wording tell a screen reader they are English; the other English-only screens do not
+          yet, so a screen reader set to Korean, Chinese or Spanish may mispronounce them.
+        </li>
+        <li>
+          <strong>Rating a team member.</strong> Each star is its own stop for the Tab key, so the four questions take
+          twenty presses to get through, and empty stars are faint.
+        </li>
+        <li>
+          <strong>The business schedule.</strong> Some appointment states (booked online, booked by staff, completed)
+          are told apart by color alone, and some changes, such as saving a note or a tip, are shown on screen but not
+          announced to a screen reader.
         </li>
         <li>
           <strong>Light appearance only.</strong> Booking pages and the app use a light color scheme and do not

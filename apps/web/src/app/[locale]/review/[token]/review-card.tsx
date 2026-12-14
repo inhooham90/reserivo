@@ -8,6 +8,7 @@ import { useState } from "react";
 import { RatingForm } from "@/components/rating/rating-form";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
+import { useFocusOnChange } from "@/lib/use-focus-on-change";
 import { useFormat } from "@/lib/use-format";
 import { outlinePillSm } from "@/lib/v3";
 
@@ -17,6 +18,8 @@ export function ReviewCard({ token }: { token: string }) {
   const queryClient = useQueryClient();
   const key = ["public", "review", token] as const;
   const [editing, setEditing] = useState(true);
+  // Saving swaps the form for the thank-you, and Change swaps it back: focus follows.
+  const ref = useFocusOnChange(editing);
 
   const link = useQuery({ queryKey: key, queryFn: () => api<ReviewLink>(`/public/reviews/${token}`), retry: false });
   const save = useMutation({
@@ -28,7 +31,7 @@ export function ReviewCard({ token }: { token: string }) {
   });
 
   if (link.isPending) {
-    return <p className="rounded-lg bg-card p-8 text-body">{t("loading")}</p>;
+    return <p role="status" className="rounded-lg bg-card p-8 text-body">{t("loading")}</p>;
   }
   if (link.isError) {
     return (
@@ -42,7 +45,7 @@ export function ReviewCard({ token }: { token: string }) {
   const d = link.data;
   if (!editing) {
     return (
-      <div data-component="ReviewSaved" className="grid gap-5 rounded-lg bg-butter p-8">
+      <div ref={ref} data-component="ReviewSaved" className="grid gap-5 rounded-lg bg-butter p-8">
         <span className="grid size-12 place-items-center rounded-full bg-foreground text-background">
           <Check aria-hidden className="size-6" />
         </span>
@@ -56,7 +59,7 @@ export function ReviewCard({ token }: { token: string }) {
   }
 
   return (
-    <div data-component="ReviewCard" className="grid gap-5 rounded-lg bg-card p-8">
+    <div ref={ref} data-component="ReviewCard" className="grid gap-5 rounded-lg bg-card p-8">
       <div className="grid gap-2">
         <h1 className="text-4xl leading-[1.2]">{t("title", { designer: d.designerName })}</h1>
         <p className="text-lg text-body">

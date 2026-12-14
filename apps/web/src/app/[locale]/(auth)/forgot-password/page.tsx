@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { AuthCard, authLink, pillButton, pillInput } from "@/components/auth/auth-card";
-import { FieldError } from "@/components/field-error";
+import { errorId, FieldError, invalidProps } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,8 +46,8 @@ export default function ForgotPasswordPage() {
         <form method="post" onSubmit={onSubmit} className="grid gap-6" noValidate>
           <div className="grid gap-2">
             <Label htmlFor="fp-email">{t("email")}</Label>
-            <Input id="fp-email" type="email" autoComplete="email" className={pillInput} {...form.register("email")} />
-            <FieldError message={form.formState.errors.email?.message} />
+            <Input id="fp-email" type="email" autoComplete="email" className={pillInput} {...form.register("email")} {...invalidProps("fp-email", form.formState.errors.email?.message)} />
+            <FieldError id={errorId("fp-email")} message={form.formState.errors.email?.message} />
           </div>
           <FieldError message={serverError ?? undefined} />
           <Button type="submit" className={pillButton} disabled={form.formState.isSubmitting}>

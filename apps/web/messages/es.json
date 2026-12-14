@@ -203,7 +203,8 @@
       "checking": "Consultando el calendario",
       "loadError": "No se pudo cargar la disponibilidad.",
       "nothingOpen": "No hay horarios disponibles este día.",
-      "jumpTo": "Ir a {date}"
+      "jumpTo": "Ir a {date}",
+      "announce": "{count, plural, one {# horario disponible} other {# horarios disponibles}} el {date}."
     },
     "details": {
       "title": "Tus datos",

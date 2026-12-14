@@ -39,7 +39,7 @@ export default function AdminOverviewPage() {
         <Stat label={t("stats.booked7d")} value={stats.data?.bookedLast7Days} />
       </section>
 
-      <Input placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input aria-label={t("search")} placeholder={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

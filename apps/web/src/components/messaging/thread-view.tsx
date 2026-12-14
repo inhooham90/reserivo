@@ -73,6 +73,9 @@ export function ThreadView({
         // tabIndex so keyboard users can scroll the history; the label names the region for them.
         tabIndex={0}
         aria-label="Messages"
+        // A log: new messages are read out as they arrive, without moving focus (WCAG 4.1.3).
+        role="log"
+        aria-live="polite"
         className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring"
       >
         {messages.length === 0 && <li className="mt-auto text-sm text-muted-foreground">No messages yet.</li>}
@@ -106,6 +109,7 @@ export function ThreadView({
       >
         <Textarea
           rows={3}
+          aria-label="Message"
           placeholder="Write a message…"
           value={body}
           onChange={(e) => setBody(e.target.value)}

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLiveUpdates, useUnread } from "@/lib/live";
+import { pageLabel, pageTitle } from "@/lib/page-title";
 import { ghostPillSm, navGroup, navItem, outlinePillSm, textLink } from "@/lib/v3";
 import { cn } from "cn";
 
@@ -43,11 +44,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const personalUnread = unread?.personal ?? 0;
   const tabUnread = user?.isBusinessAccount ? staffUnread : personalUnread;
 
-  // "(2) Morrri" in the browser tab, for the front-desk computer with Morrri in a background tab.
+  // "(2) Customers · Morrri" in the browser tab: which page this is (WCAG 2.4.2), and the
+  // unread count for the front-desk computer with Morrri in a background tab.
+  const label = pageLabel(pathname);
+  const labelText = label ? t(label) : null;
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\)\s*/, "");
-    document.title = tabUnread > 0 ? `(${tabUnread}) ${base}` : base;
-  }, [tabUnread, pathname]);
+    document.title = pageTitle(labelText, tabUnread) ?? (tabUnread > 0 ? `(${tabUnread}) ${base}` : base);
+  }, [tabUnread, pathname, labelText]);
 
   if (status !== "authenticated" || !user) {
     return (
@@ -96,7 +100,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <span>{t("actingAs", { name: user.name })}</span>
             <button
               type="button"
-              className="underline underline-offset-2"
+              className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive-foreground"
               onClick={() => void stopImpersonating().then(() => router.replace("/admin"))}
             >
               {t("stop")}

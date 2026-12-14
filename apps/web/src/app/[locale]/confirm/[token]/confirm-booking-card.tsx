@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useFormat } from "@/lib/use-format";
+import { useFocusOnChange } from "@/lib/use-focus-on-change";
 import { pillButton, textLink } from "@/lib/v3";
 
 export function ConfirmBookingCard({ token }: { token: string }) {
@@ -20,10 +21,12 @@ export function ConfirmBookingCard({ token }: { token: string }) {
     mutationFn: () => api<CustomerAppointment>("/public/appointments/confirm", { method: "POST", json: { token } }),
   });
   const appt = confirm.data;
+  // The button and its card are replaced by the result: focus follows to its heading.
+  const ref = useFocusOnChange(Boolean(appt));
 
   if (appt) {
     return (
-      <div data-component="BookingConfirmed" className="grid gap-5 rounded-lg bg-butter p-8">
+      <div ref={ref} data-component="BookingConfirmed" className="grid gap-5 rounded-lg bg-butter p-8">
         <span className="grid size-12 place-items-center rounded-full bg-foreground text-background">
           <Check aria-hidden className="size-6" />
         </span>
@@ -46,7 +49,7 @@ export function ConfirmBookingCard({ token }: { token: string }) {
   }
 
   return (
-    <div data-component="ConfirmBooking" className="grid gap-5 rounded-lg bg-card p-8">
+    <div ref={ref} data-component="ConfirmBooking" className="grid gap-5 rounded-lg bg-card p-8">
       <h1 className="text-4xl leading-[1.2]">{t("title")}</h1>
       <p className="text-lg text-body">{t("body")}</p>
       <Button size="lg" className={pillButton} disabled={confirm.isPending} onClick={() => confirm.mutate()}>

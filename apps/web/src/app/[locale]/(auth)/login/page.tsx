@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { AuthCard, authLink, pillButton, pillInput } from "@/components/auth/auth-card";
 import { PasswordInput } from "@/components/auth/password-input";
-import { FieldError } from "@/components/field-error";
+import { errorId, FieldError, invalidProps } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,8 +54,8 @@ function LoginForm() {
       <form method="post" onSubmit={onSubmit} className="grid gap-6" noValidate>
         <div className="grid gap-2">
           <Label htmlFor="email">{t("email")}</Label>
-          <Input id="email" type="email" autoComplete="email" className={pillInput} {...form.register("email")} />
-          <FieldError message={form.formState.errors.email?.message} />
+          <Input id="email" type="email" autoComplete="email" className={pillInput} {...form.register("email")} {...invalidProps("email", form.formState.errors.email?.message)} />
+          <FieldError id={errorId("email")} message={form.formState.errors.email?.message} />
         </div>
         <div className="grid gap-2">
           <div className="flex items-baseline justify-between gap-4">
@@ -64,8 +64,8 @@ function LoginForm() {
               {t("login.forgot")}
             </Link>
           </div>
-          <PasswordInput id="password" autoComplete="current-password" {...form.register("password")} />
-          <FieldError message={form.formState.errors.password?.message} />
+          <PasswordInput id="password" autoComplete="current-password" {...form.register("password")} {...invalidProps("password", form.formState.errors.password?.message)} />
+          <FieldError id={errorId("password")} message={form.formState.errors.password?.message} />
         </div>
         <FieldError message={serverError ?? undefined} />
         <Button type="submit" className={pillButton} disabled={form.formState.isSubmitting}>

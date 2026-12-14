@@ -91,7 +91,7 @@ export function TimeBlockForm({
     <Card data-component="TimeBlockForm" className="rounded-2xl bg-card ring-border">
       <CardHeader className="grid gap-3">
         {switcher}
-        <CardTitle className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("title")}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("title")}</CardTitle>
         <CardDescription>{t("hint")}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -213,7 +213,7 @@ export function TimeBlockPanel({
   return (
     <Card data-component="TimeBlockPanel" className="rounded-2xl bg-card ring-border">
       <CardHeader>
-        <CardTitle className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("blocked")}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("blocked")}</CardTitle>
         <CardDescription>
           {t("summary", {
             who,

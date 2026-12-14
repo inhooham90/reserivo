@@ -9,7 +9,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n/routing";
 
 const ITEM_CLASS =
-  "flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-muted data-[highlighted]:text-foreground";
+  "flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-muted data-[highlighted]:text-foreground data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-ring";
 
 /**
  * Switches language while staying on the same page.
@@ -35,7 +35,7 @@ export function LocaleSwitcher({ className, globe = false }: { className?: strin
   return (
     <Menu.Root>
       <Menu.Trigger
-        render={<Button variant="ghost" size="sm" className={className} disabled={pending} aria-label={t("language")} />}
+        render={<Button variant="ghost" size="sm" className={className} disabled={pending} aria-label={`${t("language")}: ${LOCALE_NAMES[locale]}`} />}
       >
         {globe ? <Globe aria-hidden className="size-4" /> : null}
         {LOCALE_NAMES[locale]}
@@ -53,7 +53,8 @@ export function LocaleSwitcher({ className, globe = false }: { className?: strin
             >
               {LOCALES.map((option) => (
                 <Menu.RadioItem key={option} value={option} closeOnClick className={ITEM_CLASS}>
-                  {LOCALE_NAMES[option]}
+                  {/* Each name in its own language, so a screen reader pronounces it (WCAG 3.1.2). */}
+                  <span lang={option}>{LOCALE_NAMES[option]}</span>
                   <Menu.RadioItemIndicator aria-hidden className="text-primary">
                     ✓
                   </Menu.RadioItemIndicator>

@@ -73,8 +73,10 @@ export function LegalPage({ doc, title, children }: { doc: LegalDoc; title: stri
                 </Link>
               ))}
             </nav>
-            <h1 className="text-[40px] leading-[1.05] text-balance md:text-[56px]">{title}</h1>
-            <p className="mt-4 text-base text-muted-foreground">Last updated {LEGAL.lastUpdated}</p>
+            {/* The documents are English on every locale (an English-governs translation is not written yet), so a Korean or
+                Chinese screen reader is told to read them as English (WCAG 3.1.2). The document switcher above is translated. */}
+            <h1 lang="en" className="text-[40px] leading-[1.05] text-balance md:text-[56px]">{title}</h1>
+            <p lang="en" className="mt-4 text-base text-muted-foreground">Last updated {LEGAL.lastUpdated}</p>
           </div>
           {/* Decorative: the document is the content. One Mona per page. */}
           <Image
@@ -87,7 +89,7 @@ export function LegalPage({ doc, title, children }: { doc: LegalDoc; title: stri
           />
         </div>
 
-        <div className="grid gap-10 pt-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16 lg:pt-14">
+        <div lang="en" className="grid gap-10 pt-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16 lg:pt-14">
           {toc.length > 1 && (
             <aside className="min-w-0">
               {/* Collapsed on small screens so the document starts near the top. */}

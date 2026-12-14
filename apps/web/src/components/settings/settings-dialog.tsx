@@ -101,7 +101,7 @@ export function SettingsDialog({ intercepted = false, children }: { intercepted?
                   placeholder={t("dialog.search")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className={cn(pillInputSm, "w-full border border-input pl-10 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground")}
+                  className={cn(pillInputSm, "w-full border border-input pl-10 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring")}
                 />
               </div>
 

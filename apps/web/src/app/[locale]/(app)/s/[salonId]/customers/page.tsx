@@ -48,8 +48,8 @@ function Customers() {
             Email your clients
           </Button>
         )}
-        <Input placeholder={isManager ? "Search name, phone or email…" : "Search by name…"} value={q} onChange={(e) => setQ(e.target.value)} />
-        <Input placeholder="Filter by tag" value={tag} onChange={(e) => setTag(e.target.value.trim().toLowerCase())} />
+        <Input aria-label="Search clients" placeholder={isManager ? "Search name, phone or email…" : "Search by name…"} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input aria-label="Filter by tag" placeholder="Filter by tag" value={tag} onChange={(e) => setTag(e.target.value.trim().toLowerCase())} />
         {list.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
         {list.data?.length === 0 && <p className="text-sm text-muted-foreground">No customers match.</p>}
         <ul className="divide-y rounded-xl border bg-card">
@@ -128,7 +128,7 @@ function CustomerRecord({ id }: { id: string }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {isManager && threadOwners.length > 1 && (
-              <select className="h-8 rounded-md border border-input bg-transparent px-2 text-xs" value={chosenDesigner} onChange={(e) => setDesignerId(e.target.value)}>
+              <select aria-label="Write as" className="h-8 rounded-md border border-input bg-transparent px-2 text-xs" value={chosenDesigner} onChange={(e) => setDesignerId(e.target.value)}>
                 {threadOwners.map((d) => (
                   <option key={d.id} value={d.id}>
                     as {d.displayName}
@@ -317,9 +317,9 @@ function ContactForm({ customer, onSave, saving }: { customer: CustomerDetail; o
     <div className="grid gap-3 border-t pt-4">
       <p className="text-xs text-muted-foreground">Contact details — managers only.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
-        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
-        <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
+        <Input aria-label="Name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+        <Input aria-label="Email" autoComplete="off" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
+        <Input aria-label="Phone" autoComplete="off" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone" />
       </div>
       <Button
         size="sm"

@@ -203,7 +203,8 @@
       "checking": "Checking the calendar",
       "loadError": "Could not load availability.",
       "nothingOpen": "Nothing open on this day.",
-      "jumpTo": "Jump to {date}"
+      "jumpTo": "Jump to {date}",
+      "announce": "{count, plural, one {# time} other {# times}} open on {date}."
     },
     "details": {
       "title": "Your details",

@@ -32,7 +32,8 @@ export default function InvitePage() {
 
   return (
     <main id="main" tabIndex={-1} className="flex flex-1 items-center justify-center p-6 outline-none">
-      <Card className="w-full max-w-md">
+      {/* Not translated yet: English on every locale, so it says so (WCAG 3.1.2). */}
+      <Card lang="en" className="w-full max-w-md">
         {preview.isPending && <CardContent className="text-muted-foreground">Loading…</CardContent>}
         {preview.isError && (
           <CardHeader>

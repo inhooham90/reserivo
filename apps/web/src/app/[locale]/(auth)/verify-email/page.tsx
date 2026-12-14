@@ -46,6 +46,10 @@ function VerifyEmail() {
       description={verify.isSuccess ? t("confirmedBody") : failed ? t("failedBody") : t("oneMoment")}
     >
       <div className="grid gap-6 text-base">
+        {/* The card title changes in place once the link is checked; announce the outcome. */}
+        <p role="status" className="sr-only">
+          {verify.isSuccess ? t("confirmed") : failed ? t("failed") : ""}
+        </p>
         {verify.isError && (
           <p className="text-destructive">
             {verify.error instanceof ApiError ? verify.error.message : common("somethingWrong")}

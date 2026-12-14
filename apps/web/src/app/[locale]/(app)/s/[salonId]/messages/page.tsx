@@ -64,6 +64,7 @@ function StaffMessages() {
       <aside className={cn("min-h-0 flex-col gap-3", open ? "hidden lg:flex" : "flex")}>
         {isManager && designers.length > 1 && (
           <select
+            aria-label="Team member"
             className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
             value={designerFilter}
             onChange={(e) => setDesignerFilter(e.target.value)}

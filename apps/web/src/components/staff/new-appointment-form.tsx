@@ -120,7 +120,7 @@ export function NewAppointmentForm({
     <Card className="rounded-2xl bg-card ring-border">
       <CardHeader className={cn(switcher && "grid gap-3")}>
         {switcher}
-        <CardTitle className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("title")}</CardTitle>
+        <CardTitle role="heading" aria-level={2} className="font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">{t("title")}</CardTitle>
         <CardDescription>{t("hint")}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -277,10 +277,10 @@ export function NewAppointmentForm({
                 )}
                 <p className="text-xs text-muted-foreground">{t("orNew")}</p>
                 <div className="grid gap-2">
-                  <Input className={pillInputSm} placeholder={t("name")} value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
+                  <Input className={pillInputSm} aria-label={t("name")} placeholder={t("name")} value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
                   <div className="grid grid-cols-2 gap-2">
-                    <Input className={pillInputSm} placeholder={t("phone")} type="tel" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
-                    <Input className={pillInputSm} placeholder={t("email")} type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
+                    <Input className={pillInputSm} aria-label={t("phone")} placeholder={t("phone")} type="tel" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
+                    <Input className={pillInputSm} aria-label={t("email")} placeholder={t("email")} type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
                   </div>
                 </div>
               </>

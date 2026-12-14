@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { adminRequestsKey } from "@/lib/admin-queries";
 import { api } from "@/lib/api";
+import { pageTitle } from "@/lib/page-title";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     enabled: isAdmin,
   });
   const pendingCount = pending.data?.length ?? 0;
+  // "Admin · Morrri", not the shared site title (WCAG 2.4.2).
+  const adminLabel = nav("admin");
+  useEffect(() => {
+    document.title = pageTitle(adminLabel)!;
+  }, [pathname, adminLabel]);
 
   useEffect(() => {
     if (status === "anonymous") router.replace("/login?next=/admin");

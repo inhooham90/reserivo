@@ -60,7 +60,7 @@ export function UnsubscribeCard({ token }: { token: string }) {
   }
 
   if (!state) {
-    return <p className="text-center text-sm text-muted-foreground">{t("oneMoment")}</p>;
+    return <p role="status" className="text-center text-sm text-muted-foreground">{t("oneMoment")}</p>;
   }
 
   const vars = { salon: state.salonName, product: LEGAL.product };
@@ -70,6 +70,10 @@ export function UnsubscribeCard({ token }: { token: string }) {
     <Card>
       <CardHeader>
         <CardTitle role="heading" aria-level={1} className="font-heading text-2xl">{t(`title.${state.scope}`, vars)}</CardTitle>
+        {/* The title changes in place after a save; say so to a screen reader too. */}
+        <p role="status" className="sr-only">
+          {save.isSuccess ? t(`title.${state.scope}`, vars) : ""}
+        </p>
         <CardDescription>{t(`summary.${state.scope}`, vars)}</CardDescription>
       </CardHeader>
       <CardContent>

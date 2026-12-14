@@ -37,7 +37,7 @@ export function PayDepositCard({ token }: { token: string }) {
     onSuccess: (res) => window.location.assign(res.url),
   });
 
-  if (payment.isPending) return <p className="text-muted-foreground">{t("loading")}</p>;
+  if (payment.isPending) return <p role="status" className="text-muted-foreground">{t("loading")}</p>;
   if (!payment.data) {
     return (
       <div data-component="PayDepositInvalid" className="grid gap-3 rounded-lg bg-butter p-8">

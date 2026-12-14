@@ -203,7 +203,8 @@
       "checking": "正在查询可预约时间",
       "loadError": "无法加载可预约时间。",
       "nothingOpen": "这一天没有可预约的时间。",
-      "jumpTo": "跳到{date}"
+      "jumpTo": "跳到{date}",
+      "announce": "{date} 有 {count} 个可预约时间。"
     },
     "details": {
       "title": "你的信息",
