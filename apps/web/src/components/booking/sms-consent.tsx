@@ -17,21 +17,21 @@ export function SmsConsent({
   checked,
   onChange,
   hasPhone,
-  disabled,
 }: {
   checked: boolean;
   onChange?: (next: boolean) => void;
   hasPhone: boolean;
-  /** Set on the /sms illustration, where the box is shown but not operable. */
-  disabled?: boolean;
 }) {
+  // lang="en": the wording is filed with the carrier and is English on every
+  // locale until a translation is reviewed against that filing, so a Korean or
+  // Chinese screen reader has to be told to read it as English (WCAG 3.1.2).
   return (
-    <label className="flex items-start gap-2 text-sm">
+    <label lang="en" data-component="SmsConsent" className="flex items-start gap-2 text-sm">
       <input
         type="checkbox"
         className="mt-1"
         checked={checked}
-        disabled={disabled ?? !hasPhone}
+        disabled={!hasPhone}
         readOnly={!onChange}
         onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
       />
@@ -43,10 +43,12 @@ export function SmsConsent({
           may apply. Reply STOP to unsubscribe, HELP for help. See our{" "}
           <Link href="/terms" target="_blank" className="underline">
             Terms
+            <span className="sr-only"> (opens in a new tab)</span>
           </Link>{" "}
           and{" "}
           <Link href="/privacy" target="_blank" className="underline">
             Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
           </Link>
           .
         </span>

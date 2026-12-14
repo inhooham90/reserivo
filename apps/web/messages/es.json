@@ -760,7 +760,7 @@
       "unitDays": "días antes",
       "unitMinutes": "minutos",
       "reminders": "Recordatorios",
-      "remindersHint": "Cuándo recordar la cita al cliente. Siempre por correo; también por SMS cuando el cliente lo ha aceptado y los SMS están activados en la plataforma.",
+      "remindersHint": "Cuándo recordar la cita al cliente. Siempre por correo. Los clientes que aceptaron recibir SMS también reciben un SMS para los recordatorios de hasta un día antes, como máximo dos por cita.",
       "reminderHours": "{hours, plural, one {# hora antes} other {# horas antes}}",
       "reminderDays": "{days, plural, one {# día antes} other {# días antes}}",
       "noReminders": "No se enviarán recordatorios.",

@@ -760,7 +760,7 @@
       "unitDays": "days ahead",
       "unitMinutes": "minutes",
       "reminders": "Reminders",
-      "remindersHint": "When to remind a customer before their appointment. Always by email; also by text once that customer has agreed to one and SMS is switched on for the platform.",
+      "remindersHint": "When to remind a customer before their appointment. Always by email. Customers who agreed to texts also get a text for reminders up to a day ahead, at most two per appointment.",
       "reminderHours": "{hours, plural, one {# hour before} other {# hours before}}",
       "reminderDays": "{days, plural, one {# day before} other {# days before}}",
       "noReminders": "No reminders will be sent.",

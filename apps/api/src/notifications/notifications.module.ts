@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { LogTransport, NotificationsService, ResendTransport } from './notifications.service.js';
 import { NOTIFICATION_TRANSPORT } from './notifications.types.js';
-import { LogSmsTransport, SMS_TRANSPORT, SmsService, TwilioSmsTransport } from './sms.service.js';
+import { LogSmsTransport, SMS_TRANSPORT, SmsService, TwilioSmsTransport, twilioConfigured } from './sms.service.js';
 
 @Global()
 @Module({
@@ -27,7 +27,7 @@ import { LogSmsTransport, SMS_TRANSPORT, SmsService, TwilioSmsTransport } from '
       provide: SMS_TRANSPORT,
       inject: [ConfigService, LogSmsTransport],
       useFactory: (config: ConfigService<Env, true>, log: LogSmsTransport) => {
-        if (config.get('TWILIO_ACCOUNT_SID') && config.get('TWILIO_AUTH_TOKEN') && config.get('TWILIO_FROM_NUMBER')) {
+        if (twilioConfigured(config)) {
           Logger.log('SMS via Twilio', 'Sms');
           return new TwilioSmsTransport(config);
         }

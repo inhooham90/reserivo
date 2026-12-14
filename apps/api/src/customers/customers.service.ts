@@ -21,6 +21,39 @@ type CustomerRow = {
 
 const CONTACT_FIELDS = ['name', 'email', 'phone'] as const;
 
+/** Digits only, without a US leading 1, so "(201) 708-5556" and "+12017085556" are one number. */
+function phoneDigits(phone: string | null | undefined): string {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+}
+
+export function samePhone(a: string | null | undefined, b: string | null | undefined): boolean {
+  return phoneDigits(a) === phoneDigits(b);
+}
+
+/**
+ * Text consent is consent for one number: whoever ticked the box agreed to
+ * texts at the number they typed, not at whatever the record holds. So
+ * consent is recorded only when the typed number is the one the record ends
+ * up with, and any change of the stored number ends it until it is given
+ * again. Without this, a guest booking with a known client's email could
+ * switch texts on for that client's phone, and a manager correcting a number
+ * would carry the old owner's consent onto a stranger (TCPA).
+ *
+ * `undefined` leaves the stored consent as it is; `null` withdraws it.
+ */
+export function consentAfter(
+  asked: boolean | undefined,
+  typedPhone: string | undefined,
+  phoneBefore: string | null,
+  phoneAfter: string | null,
+): Date | null | undefined {
+  if (asked === false) return null;
+  const changed = !samePhone(phoneBefore, phoneAfter);
+  if (asked === true && typedPhone && phoneAfter && samePhone(typedPhone, phoneAfter)) return new Date();
+  return changed ? null : undefined;
+}
+
 /**
  * Which of a business's clients a person may see. Managers: all of them. A
  * team member who is not a manager: only clients who have booked with them
@@ -50,14 +83,31 @@ export class CustomersService {
     // takes effect immediately — the TCPA treats an opt-out as binding.
     // While the program is off nobody is shown the checkbox, so a `true` (only
     // possible through the raw API) is not consent to anything; a withdrawal still is.
-    const smsConsentAt =
-      details.smsConsent === undefined || (details.smsConsent && !SMS_PROGRAM_ENABLED) ? undefined : details.smsConsent ? new Date() : null;
+    const asked = details.smsConsent && !SMS_PROGRAM_ENABLED ? undefined : details.smsConsent;
+    const typed = details.phone;
 
     if (user) {
+      const current = await this.prisma.customer.findUnique({
+        where: { salonId_userId: { salonId, userId: user.id } },
+        select: { phone: true },
+      });
+      const phoneAfter = typed ?? current?.phone ?? null;
       return this.prisma.customer.upsert({
         where: { salonId_userId: { salonId, userId: user.id } },
-        update: { name: details.name, email: user.email, phone: details.phone ?? undefined, smsConsentAt },
-        create: { salonId, userId: user.id, name: details.name, email: user.email, phone: details.phone, smsConsentAt },
+        update: {
+          name: details.name,
+          email: user.email,
+          phone: typed ?? undefined,
+          smsConsentAt: consentAfter(asked, typed, current?.phone ?? null, phoneAfter),
+        },
+        create: {
+          salonId,
+          userId: user.id,
+          name: details.name,
+          email: user.email,
+          phone: typed,
+          smsConsentAt: consentAfter(asked, typed, phoneAfter, phoneAfter),
+        },
       });
     }
 
@@ -67,13 +117,20 @@ export class CustomersService {
       // waits for its confirmation link), so they may fill in what is missing
       // but not overwrite the name and phone the business already holds.
       // Otherwise anyone could rename a real client by booking with their email.
+      const phoneAfter = existing.phone ?? typed ?? null;
       return this.prisma.customer.update({
         where: { id: existing.id },
-        data: { name: existing.name || details.name, phone: existing.phone ?? details.phone ?? null, smsConsentAt },
+        data: {
+          name: existing.name || details.name,
+          phone: phoneAfter,
+          smsConsentAt: consentAfter(asked, typed, existing.phone, phoneAfter),
+        },
       });
     }
     const { smsConsent: _consent, ...fields } = details;
-    return this.prisma.customer.create({ data: { salonId, ...fields, smsConsentAt } });
+    return this.prisma.customer.create({
+      data: { salonId, ...fields, smsConsentAt: consentAfter(asked, typed, typed ?? null, typed ?? null) },
+    });
   }
 
   async search(tenant: TenantContext, query: CustomersQuery): Promise<Customer[]> {
@@ -183,11 +240,16 @@ export class CustomersService {
 
   /** Managers may change anything; designers only notes and tags. */
   async update(tenant: TenantContext, id: string, input: UpdateCustomerInput): Promise<Customer> {
-    await this.findVisible(tenant, id);
+    const before = await this.findVisible(tenant, id);
     if (!isManager(tenant) && CONTACT_FIELDS.some((f) => input[f] !== undefined)) {
       throw new ForbiddenException('Only managers can edit a customer’s name or contact details');
     }
-    const row = await this.prisma.customer.update({ where: { id }, data: input });
+    // A new number belongs to whoever owns it, who has agreed to nothing (see consentAfter).
+    const phoneChanged = input.phone !== undefined && !samePhone(before.phone, input.phone);
+    const row = await this.prisma.customer.update({
+      where: { id },
+      data: phoneChanged ? { ...input, smsConsentAt: null } : input,
+    });
     return this.toCustomer(row, isManager(tenant));
   }
 

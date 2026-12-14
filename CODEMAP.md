@@ -141,7 +141,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 | Business menu | **Deployed 2026-12-08** (API v31, web v26; migration `20261209120000_business_menu` deleted every production service on purpose, so every business started with an empty menu). Final price on completion (`20261209140000_final_price`) and the 2026-12-08 legal review fixes went out the same day (API v32, web v27). |
 | Written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |
 | Translations still hardcoded English | customers, campaigns, messages, `appointments` page, invite pages, `/sms`, consent text, legal prose, every API message and email. Zod messages are English. |
-| SMS | Off (`SMS_PROGRAM_ENABLED=false`) until A2P 10DLC re-filed. |
+| SMS | Program on since 2026-12-08; A2P 10DLC campaign approved 2026-12-14 (deploy/A2P-10DLC.md → Where it is registered). No text is sent until `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_MESSAGING_SERVICE_SID` are set on `reserivo-api`. |
 | Railway | Not needed for AI; move only for cost/tooling reasons (checklist given 2026-11-25: DB dump, env, domains incl. `api.reserivo.com`, Stripe webhook URL, web rebuild if API URL changes). |
 
 ## 10. Security and risk register

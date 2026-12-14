@@ -36,12 +36,14 @@ const envSchema = z.object({
   EMAIL_MARKETING_FROM: optionalString,
   /**
    * SMS delivery. All three must be set before a single text is sent; until
-   * then reminders are email-only. US numbers also need A2P 10DLC
-   * registration with the carrier or messages are filtered.
+   * then reminders are email-only. Texts go out through the Messaging Service
+   * (`MG…`) that holds the approved A2P 10DLC campaign, never from a bare
+   * number: Twilio picks the sender from that service's pool, and a number
+   * outside it is filtered by carriers (error 30034).
    */
   TWILIO_ACCOUNT_SID: optionalString,
   TWILIO_AUTH_TOKEN: optionalString,
-  TWILIO_FROM_NUMBER: optionalString,
+  TWILIO_MESSAGING_SERVICE_SID: optionalString,
   /**
    * Billing. Unset STRIPE_SECRET_KEY → billing is off: nothing is charged and
    * no business is paused (development and tests). Once set, the price and the

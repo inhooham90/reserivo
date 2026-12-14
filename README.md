@@ -90,8 +90,10 @@ Each salon picks its own schedule under Settings (2 days / 1 day / 2 hours befor
 **SMS** stays off until Twilio is configured:
 
 ```sh
-TWILIO_ACCOUNT_SID=... TWILIO_AUTH_TOKEN=... TWILIO_FROM_NUMBER=+1...
+TWILIO_ACCOUNT_SID=AC... TWILIO_AUTH_TOKEN=... TWILIO_MESSAGING_SERVICE_SID=MG...
 ```
+
+Texts are sent through the Messaging Service that holds the approved campaign, never from a bare number; Twilio picks the sender from that service's pool.
 
 Two things gate a text besides that: the customer must have ticked the reminder box when booking (US law requires express opt-in), and — for US numbers — **the sending number must be registered for A2P 10DLC**, or carriers will filter the messages. Registration is done in the Twilio console, costs a few dollars a month, and takes days to weeks. Reminders are email-only until it clears, with no code change either way.
 

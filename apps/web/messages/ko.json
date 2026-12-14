@@ -760,7 +760,7 @@
       "unitDays": "일 앞까지",
       "unitMinutes": "분",
       "reminders": "알림",
-      "remindersHint": "예약 전에 고객에게 알림을 보낼 시점입니다. 이메일로는 항상 보내고, 고객이 동의했고 플랫폼에서 문자가 켜져 있으면 문자로도 보냅니다.",
+      "remindersHint": "예약 전에 고객에게 알림을 보낼 시점입니다. 이메일로는 항상 보냅니다. 문자 수신에 동의한 고객에게는 하루 전 이내의 알림을 문자로도 보내며, 예약당 최대 두 번입니다.",
       "reminderHours": "{hours, plural, other {#시간 전}}",
       "reminderDays": "{days, plural, other {#일 전}}",
       "noReminders": "알림을 보내지 않습니다.",

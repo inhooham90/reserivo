@@ -37,12 +37,21 @@ export class LogSmsTransport implements SmsTransport {
   }
 }
 
+/** All three Twilio values are present. Decides the transport and `SmsService.enabled` alike. */
+export function twilioConfigured(config: ConfigService<Env, true>): boolean {
+  return Boolean(
+    config.get('TWILIO_ACCOUNT_SID') && config.get('TWILIO_AUTH_TOKEN') && config.get('TWILIO_MESSAGING_SERVICE_SID'),
+  );
+}
+
 /**
  * Twilio's REST API is a single form POST, so this calls it directly rather
  * than pulling in the SDK — one less dependency in the runtime image.
  *
- * US delivery also needs the sending number registered for A2P 10DLC, or
- * carriers filter the messages. That is account setup, not code.
+ * Sends name the Messaging Service, not a number. The approved A2P 10DLC
+ * campaign is attached to the service, so Twilio sends from a number in its
+ * pool and applies its STOP/HELP handling; a bare `From` would let a number
+ * outside the campaign slip through, and carriers filter those.
  */
 @Injectable()
 export class TwilioSmsTransport implements SmsTransport {
@@ -57,7 +66,11 @@ export class TwilioSmsTransport implements SmsTransport {
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
       method: 'POST',
       headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ To: to, From: this.config.get('TWILIO_FROM_NUMBER'), Body: body }),
+      body: new URLSearchParams({
+        To: to,
+        MessagingServiceSid: this.config.get('TWILIO_MESSAGING_SERVICE_SID'),
+        Body: body,
+      }),
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { code?: number; message?: string } | null;
@@ -86,7 +99,7 @@ export class SmsService {
    * SMS entirely. Setting the keys alone sends nothing.
    */
   get enabled(): boolean {
-    return SMS_PROGRAM_ENABLED && Boolean(this.config.get('TWILIO_ACCOUNT_SID') && this.config.get('TWILIO_FROM_NUMBER'));
+    return SMS_PROGRAM_ENABLED && twilioConfigured(this.config);
   }
 
   /** Throws on failure: the caller decides whether to retry, unlike fire-and-forget email. */

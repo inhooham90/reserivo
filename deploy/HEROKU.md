@@ -45,7 +45,8 @@ put together and how to rebuild it.
 | Heroku origins | `reserivo-web-95d8b262c913`, `reserivo-api-e04c6a11001e` |
 
 Email is live: Resend is configured and sending as `noreply@reserivo.com`.
-Text reminders are still off until Twilio is registered.
+Text reminders: the A2P 10DLC campaign was approved 2026-12-14; texts start once
+the three Twilio values below are set on `reserivo-api`.
 
 Everything below is idempotent. Re-running a step is never destructive except
 where it says otherwise.
@@ -142,8 +143,12 @@ Text reminders stay off until all three Twilio values are set, and the app is
 happy that way:
 
 ```powershell
-heroku config:set -a reserivo-api TWILIO_ACCOUNT_SID=... TWILIO_AUTH_TOKEN=... TWILIO_FROM_NUMBER=+1...
+heroku config:set -a reserivo-api TWILIO_ACCOUNT_SID=AC... TWILIO_AUTH_TOKEN=... TWILIO_MESSAGING_SERVICE_SID=MG...
 ```
+
+`TWILIO_MESSAGING_SERVICE_SID` is the service holding the approved A2P 10DLC
+campaign (deploy/A2P-10DLC.md → Where it is registered), not a phone number:
+Twilio sends from a number in that service's sender pool.
 
 ### Billing (Stripe)
 

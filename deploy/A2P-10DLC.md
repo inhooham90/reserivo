@@ -114,6 +114,9 @@ wrong.
 > Reply HELP for help, or email team@morrri.com.
 
 **Message frequency:** 1-2 messages per appointment booked. Not recurring.
+The code holds to this whatever a business configures: `smsLeads` in
+`RemindersService` texts only reminders at most 24 hours out, at most the two
+nearest the appointment, and drops a text more than an hour late.
 
 **Sample messages** (the exact format built in `RemindersService.smsBody`)
 
@@ -159,10 +162,20 @@ Reviewers text the number. Under the Messaging Service → Opt-Out Management
 A HELP reply without the brand, a contact, the frequency, rates and STOP fails
 on its own.
 
-## After approval
+## Where it is registered
 
-Approval routes nothing by itself. The numbers still have to be attached to the
-Messaging Service the campaign is linked to.
+**Approved 2026-12-14**, use case Account Notification.
+
+- Campaign: `CM83ae6f0890524a39f94ee1652eddf77c`
+- Messaging Service: **Morrri Reminders**, `MG3407d37a5f316bdd39f5e453d49e0fd0`. This is
+  `TWILIO_MESSAGING_SERVICE_SID`, and every send names it.
+- Sender pool: `+19083897882` (local 10DLC number).
+- `MG405104a7180f454292a4ea4d6273d197` is an older service with no campaign.
+  Don't send through it, and don't move numbers back into it.
+
+Approval routes nothing by itself: a number sends under the campaign only while
+it sits in that Messaging Service's sender pool. Error 30034 on a new number
+means its carrier registration has not finished; wait and retry.
 
 ## Before resubmitting
 

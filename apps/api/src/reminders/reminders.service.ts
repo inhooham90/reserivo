@@ -13,6 +13,31 @@ export interface SweepResult {
   failed: number;
 }
 
+/**
+ * What the A2P 10DLC campaign promises, and the consent checkbox, the terms
+ * and /sms repeat: "1-2 messages per appointment", worded "tomorrow" or
+ * "in 2h". A business may keep up to three reminder times (48h is offered),
+ * so texts go only with the ones at most a day out, and only the two nearest
+ * the appointment; the rest stay email-only. Change this and the filing with it.
+ */
+export const SMS_MAX_LEAD_HOURS = 24;
+export const SMS_MAX_PER_APPOINTMENT = 2;
+/**
+ * A text more than an hour past due is dropped, not sent late: "tomorrow" read
+ * forty minutes before the appointment is wrong, and a late send can land at
+ * night. It covers the backlog when texting is first switched on and retries
+ * after an outage. Email keeps no such limit; it prints the actual date.
+ */
+export const SMS_STALE_AFTER_MS = 3_600_000;
+
+/** The reminder times, out of a business's schedule, that also go by text. */
+export function smsLeads(reminderHoursBefore: number[]): number[] {
+  return reminderHoursBefore
+    .filter((h) => h <= SMS_MAX_LEAD_HOURS)
+    .sort((a, b) => a - b)
+    .slice(0, SMS_MAX_PER_APPOINTMENT);
+}
+
 @Injectable()
 export class RemindersService {
   private readonly logger = new Logger(RemindersService.name);
@@ -52,6 +77,7 @@ export class RemindersService {
     const result: SweepResult = { considered: appointments.length, sent: 0, failed: 0 };
 
     for (const appt of appointments) {
+      const texted = smsLeads(appt.salon.reminderHoursBefore);
       for (const hoursBefore of appt.salon.reminderHoursBefore) {
         const dueAt = new Date(appt.startAt.getTime() - hoursBefore * 3_600_000);
         if (dueAt > now) continue;
@@ -59,6 +85,7 @@ export class RemindersService {
         if (appt.createdAt >= dueAt) continue;
 
         for (const channel of ['EMAIL', 'SMS'] as const) {
+          if (channel === 'SMS' && (!texted.includes(hoursBefore) || now.getTime() - dueAt.getTime() > SMS_STALE_AFTER_MS)) continue;
           if (appt.reminders.some((r) => r.hoursBefore === hoursBefore && r.channel === channel)) continue;
           if (!this.canSend(channel, appt.customer)) continue;
 

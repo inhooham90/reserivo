@@ -1,7 +1,7 @@
 import { SMS_PROGRAM_ENABLED } from "@reserivo/shared";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
-import { SmsConsent } from "@/components/booking/sms-consent";
+import { SmsConsentDemo } from "@/components/booking/sms-consent-demo";
 import { LegalPage } from "@/components/legal/legal-page";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,8 +92,8 @@ export default function SmsPage() {
 
       <h3>The opt-in as the client sees it</h3>
       <p>
-        This is the live checkbox component from the booking form, reproduced here with a sample number filled in.
-        Nothing on this page submits anything.
+        This is the live checkbox component from the booking form, reproduced here with a sample number filled in. You
+        can tick it to see how it behaves; nothing on this page submits anything.
       </p>
       <div className="mt-6 grid gap-5 rounded-lg bg-butter p-6 md:p-8">
         <p className="text-base font-semibold text-foreground">Your details</p>
@@ -107,7 +107,7 @@ export default function SmsPage() {
             <Input id="demo-phone" className={pillInputSm} type="tel" defaultValue="+1 212 555 0148" readOnly />
           </div>
         </div>
-        <SmsConsent checked={false} hasPhone />
+        <SmsConsentDemo />
       </div>
 
       <h2>The consent language, in full</h2>

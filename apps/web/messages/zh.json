@@ -760,7 +760,7 @@
       "unitDays": "天",
       "unitMinutes": "分钟",
       "reminders": "提醒",
-      "remindersHint": "在预约前何时提醒客户。始终通过邮件发送；客户同意且平台开启短信后，也会发送短信。",
+      "remindersHint": "在预约前何时提醒客户。始终通过邮件发送。同意接收短信的客户，对于提前一天以内的提醒也会收到短信，每次预约最多两条。",
       "reminderHours": "{hours, plural, other {提前 # 小时}}",
       "reminderDays": "{days, plural, other {提前 # 天}}",
       "noReminders": "不会发送任何提醒。",
