@@ -215,7 +215,9 @@
       "notes": "Anything your team member should know? (optional)",
       "submit": "Confirm booking",
       "submitting": "Booking…",
-      "robotCheck": "Check that you’re not a robot"
+      "robotCheck": "Check that you’re not a robot",
+      "robotFailed": "The security check didn’t load, so the booking can’t be sent yet. Check your connection, or pause an ad or content blocker for this page, then try again.",
+      "robotRetry": "Try again"
     },
     "done": {
       "title": "You’re booked",

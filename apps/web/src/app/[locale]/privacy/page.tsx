@@ -69,6 +69,11 @@ export default function PrivacyPage() {
           IP address and browser details when you book, confirm or cancel, kept as a security and audit record
         </li>
         <li>
+          When you book online, a security check run by Cloudflare looks at your browser and connection to tell people
+          from automated bots. Cloudflare tells us only whether the check passed, and does not use what it sees for
+          advertising or to track you across websites
+        </li>
+        <li>
           If a business asks for a deposit: its amount, and whether it was paid, refunded or kept. You pay on Stripe’s
           page, to the business’s own Stripe account; we keep Stripe’s references to the payment, never your card
           details

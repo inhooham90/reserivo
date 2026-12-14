@@ -215,7 +215,9 @@
       "notes": "¿Algo que deba saber quien te atienda? (opcional)",
       "submit": "Confirmar reserva",
       "submitting": "Reservando…",
-      "robotCheck": "Comprueba que no eres un robot"
+      "robotCheck": "Comprueba que no eres un robot",
+      "robotFailed": "La verificación de seguridad no se cargó, así que todavía no se puede enviar la reserva. Revisa tu conexión o pausa el bloqueador de anuncios o contenido en esta página y vuelve a intentarlo.",
+      "robotRetry": "Reintentar"
     },
     "done": {
       "title": "¡Reserva confirmada!",
