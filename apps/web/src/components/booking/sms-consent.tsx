@@ -36,11 +36,11 @@ export function SmsConsent({
         onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
       />
       <span className={cn(!hasPhone && "text-muted-foreground")}>
-        Text me a reminder before my appointment.
+        Text me a booking confirmation and appointment reminders.
         <span className="block text-xs text-muted-foreground">
           {!hasPhone && "Add a mobile number above to turn this on. "}
-          Morrri appointment reminders only, never marketing. 1–2 messages per appointment. Message and data rates
-          may apply. Reply STOP to unsubscribe, HELP for help. See our{" "}
+          Morrri booking confirmations and reminders only, never marketing. Up to 3 messages per appointment.
+          Message and data rates may apply. Reply STOP to unsubscribe, HELP for help. See our{" "}
           <Link href="/terms" target="_blank" className="underline">
             Terms
             <span className="sr-only"> (opens in a new tab)</span>

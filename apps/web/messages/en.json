@@ -83,7 +83,7 @@
     },
     "reminders": {
       "title": "Appointment reminders",
-      "body": "Every booking gets a confirmation by email straight away, and a reminder before the appointment. A client who gives a mobile number while booking can also tick a box to get that reminder as a text message: appointment reminders only, never marketing, and never without asking. The whole program, including the exact wording of the opt-in, is set out at <link>morrri.com/sms</link>.",
+      "body": "Every booking gets a confirmation by email straight away, and a reminder before the appointment. A client who gives a mobile number while booking can also tick a box to get a booking confirmation and that reminder as text messages: booking confirmations and reminders only, never marketing, and never without asking. The whole program, including the exact wording of the opt-in, is set out at <link>morrri.com/sms</link>.",
       "bodyEmailOnly": "Every booking gets a confirmation by email straight away, and a reminder by email before the appointment.",
       "steps": {
         "listLabel": "What a client receives",
@@ -91,8 +91,8 @@
         "confirmBody": "Straight away, for every booking",
         "reminderTitle": "Reminder by email",
         "reminderBody": "Before the appointment",
-        "textTitle": "Reminder by text, if they opt in",
-        "textBody": "Appointment reminders only, never marketing"
+        "textTitle": "Confirmation and reminder by text, if they opt in",
+        "textBody": "Booking confirmations and reminders only, never marketing"
       }
     },
     "operator": {

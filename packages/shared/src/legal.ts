@@ -44,3 +44,16 @@ export const LEGAL = {
  * /sms and the live checkbox (see deploy/A2P-10DLC.md).
  */
 export const SMS_PROGRAM_ENABLED = true;
+
+/**
+ * The text sent the moment an online booking is confirmed (RemindersService.
+ * sendBookingText). Off until Twilio approves the amended A2P 10DLC campaign
+ * that lists it (deploy/A2P-10DLC.md → Amendment: the booking text): sending a
+ * message type the campaign does not describe risks the whole campaign.
+ *
+ * The public wording already describes it ("up to 3 messages per
+ * appointment", a confirmation and reminders), because the reviewer of the
+ * amendment checks the site, and describing more than is sent is safe where
+ * sending more than is described is not.
+ */
+export const SMS_BOOKING_TEXT_ENABLED = false;

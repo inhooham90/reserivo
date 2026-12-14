@@ -41,6 +41,16 @@ what a reviewer reads cannot drift from what a client sees.
 
 ## Campaign fields
 
+**Amended 2026-12-14 for the booking text.** A text now goes out once, when an
+online booking is confirmed (`RemindersService.sendBookingText`), so the
+campaign covers booking confirmations as well as reminders and the frequency
+becomes "up to 3 messages per appointment". The description, the checkbox
+quote, the opt-out, the frequency, the samples and the HELP/STOP/START replies
+below were changed together with the checkbox, `/sms`, the privacy policy and
+terms section 6. **The text itself stays off** (`SMS_BOOKING_TEXT_ENABLED` in
+`packages/shared/src/legal.ts`) until Twilio approves the amended campaign: the
+website may describe more than is sent, never less.
+
 **Wording updated 2026-09-26.** The product stopped saying "salon" and
 "stylist": it now serves small businesses that take appointments, and the
 person performing a service is a "team member". The campaign description,
@@ -61,11 +71,11 @@ wrong.
 
 > Morrri is an online appointment booking service for small businesses that take
 > appointments, such as salons, barbers, spas and studios. Businesses publish a
-> public booking page; their clients book appointments on it. Reminders are sent
+> public booking page; their clients book appointments on it. Messages are sent
 > by Morrri on behalf of the business the client booked with.
-> The only text messages sent are appointment reminders to a client who booked
-> an appointment and asked for a reminder. No marketing, promotional or sales
-> messages are sent.
+> The only text messages sent are a booking confirmation and appointment
+> reminders, to a client who booked an appointment and asked for texts. No
+> marketing, promotional or sales messages are sent.
 
 **Call-to-Action / Message Flow**
 
@@ -81,9 +91,9 @@ wrong.
 > (4) On the final step, "Your details", the client enters their name and email,
 > and optionally a mobile number. (5) Directly below those fields is a single
 > checkbox, never pre-ticked, which cannot be ticked until a mobile number has
-> been entered. It reads: "Text me a reminder before my appointment. Morrri
-> appointment reminders only, never marketing. 1-2 messages per appointment.
-> Message and data rates may apply. Reply STOP to unsubscribe, HELP for help.
+> been entered. It reads: "Text me a booking confirmation and appointment
+> reminders. Morrri booking confirmations and reminders only, never marketing.
+> Up to 3 messages per appointment. Message and data rates may apply. Reply STOP to unsubscribe, HELP for help.
 > See our Terms and Privacy Policy." — where Terms and Privacy Policy link to
 > https://morrri.com/terms and https://morrri.com/privacy. (6) The client
 > presses "Confirm booking". Consent is not a condition of booking: the
@@ -106,19 +116,22 @@ wrong.
 
 > Reply STOP to any message. Replying STOP ends messages immediately and clears
 > the stored consent on the client's record, so nothing further is queued
-> against it. A client can also untick the reminder box the next time they book,
+> against it. A client can also untick the text message box the next time they book,
 > or ask the business.
 
 **Help**
 
 > Reply HELP for help, or email team@morrri.com.
 
-**Message frequency:** 1-2 messages per appointment booked. Not recurring.
-The code holds to this whatever a business configures: `smsLeads` in
+**Message frequency:** up to 3 messages per appointment booked. Not recurring.
+The code holds to this whatever a business configures: one confirmation when the
+booking is confirmed (claimed once, so it cannot repeat), and `smsLeads` in
 `RemindersService` texts only reminders at most 24 hours out, at most the two
 nearest the appointment, and drops a text more than an hour late.
 
 **Sample messages** (the exact format built in `RemindersService.smsBody`)
+
+> Glow Salon (via Morrri): Women's Cut with Mia is booked for Thu, Dec 17, 2:30 PM. Up to 3 msgs/appt. Msg&data rates may apply. HELP for help, STOP to opt out.
 
 > Glow Salon (via Morrri): reminder, your Women's Cut with Mia is tomorrow (Thu 2:30 PM). Reply STOP to opt out.
 
@@ -139,6 +152,8 @@ member name (the fixed text plus the longest lead and time is 88 characters,
 leaving 72 for the three names together); this makes it likelier without
 introducing it. If it starts costing real money, truncate in `smsBody` rather than dropping the brand.
 
+The booking confirmation carries the frequency, rates, HELP and STOP as well, as the first message after opt-in should, so its fixed text is 134 characters: names over 26 characters together make it two segments. That is one text per booking, so it was accepted.
+
 ## Brand, not just campaign
 
 The campaign sits under a brand, and a campaign cannot outrun a brand's
@@ -155,9 +170,9 @@ problems:
 Reviewers text the number. Under the Messaging Service → Opt-Out Management
 (Advanced Opt-Out), set each reply so it names the brand:
 
-- **STOP:** `Morrri: you're unsubscribed from appointment reminders and won't get any more texts. Reply START to resubscribe.`
-- **HELP:** `Morrri appointment reminders for businesses you book with. 1-2 msgs per appointment. Msg & data rates may apply. Help: team@morrri.com. Reply STOP to opt out.`
-- **START:** `Morrri: you're resubscribed to appointment reminders. Reply STOP to opt out.`
+- **STOP:** `Morrri: you're unsubscribed from booking confirmations and reminders and won't get any more texts. Reply START to resubscribe.`
+- **HELP:** `Morrri booking confirmations and reminders for businesses you book with. Up to 3 msgs per appointment. Msg & data rates may apply. Help: team@morrri.com. Reply STOP to opt out.`
+- **START:** `Morrri: you're resubscribed to booking confirmations and reminders. Reply STOP to opt out.`
 
 A HELP reply without the brand, a contact, the frequency, rates and STOP fails
 on its own.

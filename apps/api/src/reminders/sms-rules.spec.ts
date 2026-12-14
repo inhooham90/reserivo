@@ -1,5 +1,5 @@
 import { consentAfter, samePhone } from '../customers/customers.service.js';
-import { smsLeads } from './reminders.service.js';
+import { gsmSafe, smsLeads } from './reminders.service.js';
 
 /**
  * The text-message rules the A2P 10DLC filing and the consent wording promise:
@@ -56,5 +56,13 @@ describe('consentAfter', () => {
     expect(consentAfter(undefined, B, A, B)).toBeNull();
     expect(consentAfter(true, B, A, B)).toBeInstanceOf(Date);
     expect(consentAfter(undefined, undefined, A, A)).toBeUndefined();
+  });
+});
+
+describe('gsmSafe', () => {
+  it('turns typed punctuation into the GSM alphabet, so a name cannot triple the segments', () => {
+    expect(gsmSafe('Mia’s Studio — “Cut”…')).toBe('Mia\'s Studio - "Cut"...');
+    expect(gsmSafe('2:30 PM')).toBe('2:30 PM');
+    expect(gsmSafe('Plain text, untouched.')).toBe('Plain text, untouched.');
   });
 });

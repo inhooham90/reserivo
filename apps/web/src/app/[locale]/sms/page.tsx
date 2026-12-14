@@ -17,7 +17,7 @@ const bubble =
 
 export const metadata: Metadata = {
   title: `Text message program · ${LEGAL.product}`,
-  description: `How ${LEGAL.product} text reminders work: who opts in, how, what we send, and how to stop them.`,
+  description: `How ${LEGAL.product} text confirmations and reminders work: who opts in, how, what we send, and how to stop them.`,
 };
 
 /**
@@ -53,7 +53,8 @@ export default function SmsPage() {
       <p>
         {LEGAL.product} is an online booking service for small businesses that take appointments, operated by{" "}
         {LEGAL.legalName}. Businesses use it to publish a booking page; their clients use that page to book
-        appointments. Text messages are used for one thing only: reminding a client about an appointment they booked.
+        appointments. Text messages are used for one thing only: confirming and reminding a client about an appointment
+        they booked.
       </p>
       <p>
         <strong>We never send marketing, promotional or sales text messages.</strong>
@@ -62,7 +63,7 @@ export default function SmsPage() {
       <h2>Who receives messages</h2>
       <p>
         Only a client who booked an appointment with a business on {LEGAL.product}, gave a mobile number while booking,
-        and ticked the reminder box described below. There is no other way onto the list: we do not buy, rent or import
+        and ticked the text message box described below. There is no other way onto the list: we do not buy, rent or import
         numbers, and a business cannot add a number on a client’s behalf.
       </p>
 
@@ -81,7 +82,7 @@ export default function SmsPage() {
           is optional.
         </li>
         <li className={step}>
-          Below those fields is the reminder checkbox shown here. It is <strong>never pre-ticked</strong>, and it
+          Below those fields is the text message checkbox shown here. It is <strong>never pre-ticked</strong>, and it
           cannot be ticked at all until a mobile number has been entered.
         </li>
         <li className={step}>
@@ -112,8 +113,8 @@ export default function SmsPage() {
 
       <h2>The consent language, in full</h2>
       <blockquote className="mt-6 rounded-lg bg-lavender px-6 py-5 text-lg leading-[1.6] text-foreground md:px-8 md:py-6">
-        “Text me a reminder before my appointment. {LEGAL.product} appointment reminders only, never marketing. 1–2
-        messages per appointment. Message and data rates may apply. Reply STOP to unsubscribe, HELP for help. See our
+        “Text me a booking confirmation and appointment reminders. {LEGAL.product} booking confirmations and
+        reminders only, never marketing. Up to 3 messages per appointment. Message and data rates may apply. Reply STOP to unsubscribe, HELP for help. See our
         Terms and Privacy Policy.”
       </blockquote>
       <p>
@@ -130,14 +131,18 @@ export default function SmsPage() {
 
       <h2>What we send</h2>
       <p>
-        Appointment reminders only, sent by the business the client booked with. One to two messages per appointment,
-        typically one the day before and, if the business has chosen it, one a couple of hours ahead. Messages are only
-        ever sent in connection with an appointment the recipient booked themselves; there is no recurring or ongoing
-        campaign.
+        Booking confirmations and appointment reminders only, sent by the business the client booked with. Up to three
+        messages per appointment: one confirming the booking once it is confirmed, then reminders, typically one the
+        day before and, if the business has chosen it, one a couple of hours ahead. Messages are only ever sent in
+        connection with an appointment the recipient booked themselves; there is no recurring or ongoing campaign.
       </p>
       <p>Sample messages, exactly as sent:</p>
       <div className="mt-4 rounded-lg bg-muted p-5 md:p-6">
         <ul className="grid gap-3">
+        <li className={bubble}>
+          Glow Salon (via Morrri): Women’s Cut with Mia is booked for Thu, Dec 17, 2:30 PM. Up to 3 msgs/appt. Msg&amp;data
+          rates may apply. HELP for help, STOP to opt out.
+        </li>
         <li className={bubble}>
           Glow Salon (via Morrri): reminder, your Women’s Cut with Mia is tomorrow (Thu 2:30 PM). Reply STOP to opt out.
         </li>
@@ -149,7 +154,7 @@ export default function SmsPage() {
 
       <h2>Frequency, rates, and how to stop</h2>
       <ul>
-        <li>Message frequency: 1–2 messages per appointment booked.</li>
+        <li>Message frequency: up to 3 messages per appointment booked.</li>
         <li>Message and data rates may apply.</li>
         <li>
           Reply <strong>STOP</strong> to any message to end them immediately. Replying STOP also clears the stored
@@ -162,7 +167,7 @@ export default function SmsPage() {
           </a>
           .
         </li>
-        <li>A client can also untick the reminder box the next time they book, or ask the business directly.</li>
+        <li>A client can also untick the text message box the next time they book, or ask the business directly.</li>
       </ul>
 
       <h2>How the number is handled</h2>
@@ -171,7 +176,7 @@ export default function SmsPage() {
           No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent are excluded from every kind of sharing this policy describes, and will not be shared with any third party.
         </strong>{" "}
         We do not sell or rent mobile numbers. A number is passed to our messaging provider for the sole purpose of
-        delivering the reminders the client asked for. The date and time of consent are recorded against the client’s record at that business. The full detail
+        delivering the confirmation and reminders the client asked for. The date and time of consent are recorded against the client’s record at that business. The full detail
         is in the{" "}
         <Link href="/privacy" className="underline">
           Privacy Policy

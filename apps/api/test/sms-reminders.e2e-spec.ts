@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { addDays, localToUtc, todayIn } from '@reserivo/shared';
 import cookieParser from 'cookie-parser';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { CustomersService } from '../src/customers/customers.service.js';
@@ -167,5 +168,74 @@ describe('SMS reminders (e2e)', () => {
 
     await api().patch(`/salons/${salonId}/customers/${row.id}`).set(auth(ownToken)).send({ phone: '(201) 555-0222' }).expect(200);
     expect(await consentOf()).toBeNull();
+  });
+
+  /**
+   * The text sent the moment an online booking is confirmed. Switched on here
+   * only; in the product it waits for the amended campaign
+   * (SMS_BOOKING_TEXT_ENABLED).
+   */
+  describe('booking text', () => {
+    let enabled: { mockRestore: () => void };
+    beforeAll(() => {
+      enabled = vi.spyOn(reminders, 'bookingTextEnabled', 'get').mockReturnValue(true);
+    });
+    afterAll(() => enabled.mockRestore());
+
+    /** Confirms a guest hold the way the emailed link does. */
+    const confirm = async (id: string) => {
+      const token = `sms-confirm-${id}`;
+      await prisma.appointment.update({
+        where: { id },
+        data: { confirmTokenHash: createHash('sha256').update(token).digest('hex') },
+      });
+      await api().post('/public/appointments/confirm').send({ token }).expect(200);
+    };
+    /** The text is sent after the response, so wait for it rather than race it. */
+    const settle = () => new Promise((r) => setTimeout(r, 500));
+
+    it('texts once when the guest confirms, never for the unconfirmed hold', async () => {
+      const id = await book(11);
+      await settle();
+      expect(textsTo(phoneFor(11))).toEqual([]);
+
+      await confirm(id);
+      await vi.waitFor(() => expect(textsTo(phoneFor(11))).toHaveLength(1));
+      expect(textsTo(phoneFor(11))[0]).toMatch(
+        /^Text Studio \(via Morrri\): Trim with .+ is booked for \w{3}, \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M\. Up to 3 msgs\/appt\. Msg&data rates may apply\. HELP for help, STOP to opt out\.$/,
+      );
+
+      // A second click on the link, or a direct call, sends nothing more.
+      await api().post('/public/appointments/confirm').send({ token: `sms-confirm-${id}` }).expect(200);
+      await reminders.sendBookingText(id);
+      await settle();
+      expect(textsTo(phoneFor(11))).toHaveLength(1);
+      expect(await rows(id)).toContainEqual({ hoursBefore: 0, channel: 'SMS' });
+    });
+
+    it('sends nothing without consent', async () => {
+      const startAt = localToUtc(addDays(todayIn(LA), day++), 600, LA);
+      const id = (
+        await api()
+          .post(`/public/salons/${slug}/appointments`)
+          .send({
+            designerId: memberId,
+            serviceId,
+            startAt: startAt.toISOString(),
+            customer: { name: 'No Texts', email: `sms-none-${stamp}@test.local`, phone: phoneFor(12) },
+          })
+          .expect(201)
+      ).body.id as string;
+      await confirm(id);
+      await settle();
+      expect(textsTo(phoneFor(12))).toEqual([]);
+    });
+
+    it('never texts a booking staff made', async () => {
+      const id = await book(13);
+      await prisma.appointment.update({ where: { id }, data: { source: 'STAFF', status: 'CONFIRMED' } });
+      await reminders.sendBookingText(id);
+      expect(textsTo(phoneFor(13))).toEqual([]);
+    });
   });
 });
