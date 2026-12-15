@@ -61,8 +61,8 @@ describe('consentAfter', () => {
 
 describe('gsmSafe', () => {
   it('turns typed punctuation into the GSM alphabet, so a name cannot triple the segments', () => {
-    expect(gsmSafe('Mia’s Studio — “Cut”…')).toBe('Mia\'s Studio - "Cut"...');
-    expect(gsmSafe('2:30 PM')).toBe('2:30 PM');
+    expect(gsmSafe('Mia\u2019s Studio \u2014 \u201CCut\u201D\u2026')).toBe('Mia\'s Studio - "Cut"...');
+    expect(gsmSafe('2:30 PM')).toBe('2:30 PM');
     expect(gsmSafe('Plain text, untouched.')).toBe('Plain text, untouched.');
   });
 });

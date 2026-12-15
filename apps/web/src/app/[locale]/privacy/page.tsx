@@ -102,14 +102,13 @@ export default function PrivacyPage() {
       <h2>Text messages</h2>
       <h3>How you opt in</h3>
       <p>
-        Text messages are optional and off unless you ask for them. When you book on a business’s booking page, the
+        Text reminders are optional and off unless you ask for them. When you book on a business’s booking page, the
         last step asks for your name, email and — optionally — a mobile number. If you give a mobile number, you may
         tick a box that is never pre-ticked, reading:
       </p>
       <p>
-        “Text me a booking confirmation and appointment reminders. {LEGAL.product} booking confirmations and reminders
-        only, never marketing. Up to 3 messages per appointment. Message and data rates may apply. Reply STOP to
-        unsubscribe, HELP for help. See our
+        “Text me a reminder before my appointment. {LEGAL.product} appointment reminders only, never marketing. 1–2
+        messages per appointment. Message and data rates may apply. Reply STOP to unsubscribe, HELP for help. See our
         Terms and Privacy Policy.”
       </p>
       <p>
@@ -119,15 +118,14 @@ export default function PrivacyPage() {
 
       <h3>What we send</h3>
       <p>
-        A confirmation once your booking is confirmed, then appointment reminders — typically one the day before and
-        one a couple of hours ahead, depending on what the business has chosen. Up to three messages per appointment.
-        We never send marketing by text.
+        Appointment reminders only — typically one the day before and one a couple of hours ahead, depending on what
+        the business has chosen. One to two messages per appointment. We never send marketing by text.
       </p>
 
       <h3>How you stop them</h3>
       <p>
         Reply <strong>STOP</strong> to any message and they end immediately; reply <strong>HELP</strong> for help. You
-        can also untick the text message box next time you book, or ask the business. When you reply STOP we clear the
+        can also untick the reminder box next time you book, or ask the business. When you reply STOP we clear the
         consent on your record as well, so nothing is queued against it.
       </p>
 
@@ -137,7 +135,7 @@ export default function PrivacyPage() {
           No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent are excluded from every kind of sharing this policy describes, and will not be shared with any third party.
         </strong>{" "}
         We do not sell or rent mobile numbers. Your number is passed to our messaging provider for the sole purpose of
-        delivering the confirmation and reminders you asked for, and it may not use it for anything else. Within a business, contact details are visible to its managers only.
+        delivering the reminders you asked for, and it may not use it for anything else. Within a business, contact details are visible to its managers only.
       </p>
 
       <h2>Email from the business</h2>

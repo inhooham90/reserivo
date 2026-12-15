@@ -87,22 +87,21 @@ export default function TermsPage() {
       */}
       <h2>6. Text messages</h2>
       <p>
-        {LEGAL.product} sends booking confirmations and appointment reminders by text. The program is operated by {LEGAL.legalName} on behalf of
+        {LEGAL.product} sends appointment reminders by text. The program is operated by {LEGAL.legalName} on behalf of
         the business you booked with, and messages identify both.
       </p>
       <p>
-        <strong>Opting in.</strong> Texts are sent only to clients who gave a mobile number while booking and
-        ticked the text message box on the booking page, which is never pre-ticked. Consent is not a condition of booking
+        <strong>Opting in.</strong> Reminders are sent only to clients who gave a mobile number while booking and
+        ticked the reminder box on the booking page, which is never pre-ticked. Consent is not a condition of booking
         or of any service: your appointment is made whether or not you tick it.
       </p>
       <p>
-        <strong>What is sent, and how often.</strong> Booking confirmations and appointment reminders only — never
-        marketing, promotions or sales. Up to three messages per appointment you book. This is not a recurring
-        subscription; messages stop when
+        <strong>What is sent, and how often.</strong> Appointment reminders only — never marketing, promotions or
+        sales. One to two messages per appointment you book. This is not a recurring subscription; messages stop when
         your appointments do.
       </p>
       <p>
-        <strong>Cost.</strong> Message and data rates may apply. {LEGAL.product} does not charge for these messages, but
+        <strong>Cost.</strong> Message and data rates may apply. {LEGAL.product} does not charge for reminders, but
         your mobile carrier may charge you to receive them, according to your plan.
       </p>
       <p>
@@ -111,7 +110,7 @@ export default function TermsPage() {
         <a href={`mailto:${LEGAL.supportEmail}`} className="underline">
           {LEGAL.supportEmail}
         </a>
-        . You can also untick the text message box the next time you book, or ask the business.
+        . You can also untick the reminder box the next time you book, or ask the business.
       </p>
       <p>
         <strong>Delivery.</strong> Carriers do not guarantee delivery, and neither do we. {LEGAL.legalName} is not

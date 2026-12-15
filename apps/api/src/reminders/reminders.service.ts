@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ADDRESS_COLUMNS, BLOCKING_STATUSES, SMS_BOOKING_TEXT_ENABLED, formatAddress, storedAddress } from '@reserivo/shared';
+import { ADDRESS_COLUMNS, BLOCKING_STATUSES, formatAddress, storedAddress } from '@reserivo/shared';
 import type { Env } from '../config/env.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SMS_UNSUBSCRIBED, SmsPermanentError, SmsService } from '../notifications/sms.service.js';
@@ -14,12 +14,11 @@ export interface SweepResult {
 }
 
 /**
- * What the A2P 10DLC filing, the consent checkbox, the terms and /sms promise:
- * "up to 3 messages per appointment", which is the booking text plus at most
- * two reminders worded "tomorrow" or "in 2h". A business may keep up to three
- * reminder times (48h is offered), so texts go only with the ones at most a
- * day out, and only the two nearest the appointment; the rest stay email-only.
- * Change this and the filing with it.
+ * What the A2P 10DLC campaign promises, and the consent checkbox, the terms
+ * and /sms repeat: "1-2 messages per appointment", worded "tomorrow" or
+ * "in 2h". A business may keep up to three reminder times (48h is offered),
+ * so texts go only with the ones at most a day out, and only the two nearest
+ * the appointment; the rest stay email-only. Change this and the filing with it.
  */
 export const SMS_MAX_LEAD_HOURS = 24;
 export const SMS_MAX_PER_APPOINTMENT = 2;
@@ -30,12 +29,6 @@ export const SMS_MAX_PER_APPOINTMENT = 2;
  * after an outage. Email keeps no such limit; it prints the actual date.
  */
 export const SMS_STALE_AFTER_MS = 3_600_000;
-/**
- * The booking text is claimed in `appointment_reminders` like a reminder,
- * under hoursBefore 0, which no reminder schedule can hold (the minimum is 1),
- * so the unique index makes it once per appointment and the sweep never sees it.
- */
-export const BOOKING_TEXT_SLOT = 0;
 
 /** The reminder times, out of a business's schedule, that also go by text. */
 export function smsLeads(reminderHoursBefore: number[]): number[] {
@@ -107,11 +100,6 @@ export class RemindersService {
       this.logger.log(`reminders: ${result.sent} sent, ${result.failed} failed, ${result.considered} considered`);
     }
     return result;
-  }
-
-  /** SMS_BOOKING_TEXT_ENABLED, behind a getter so a spec can switch it on. */
-  get bookingTextEnabled(): boolean {
-    return SMS_BOOKING_TEXT_ENABLED;
   }
 
   private canSend(
@@ -212,21 +200,6 @@ export class RemindersService {
     appt: { startAt: Date; serviceNameSnapshot: string; salon: { name: string; timezone: string }; designer: { displayName: string } },
     hoursBefore: number,
   ): string {
-    const what = `${appt.serviceNameSnapshot} with ${appt.designer.displayName}`;
-    if (hoursBefore === BOOKING_TEXT_SLOT) {
-      // The booking may be weeks out, so the date is spelled out.
-      const when = new Intl.DateTimeFormat('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: appt.salon.timezone,
-      }).format(appt.startAt);
-      return gsmSafe(
-        `${appt.salon.name} (via Morrri): ${what} is booked for ${when}. Up to 3 msgs/appt. Msg&data rates may apply. HELP for help, STOP to opt out.`,
-      );
-    }
     const at = new Intl.DateTimeFormat('en-US', {
       weekday: 'short',
       hour: 'numeric',
@@ -234,38 +207,9 @@ export class RemindersService {
       timeZone: appt.salon.timezone,
     }).format(appt.startAt);
     const lead = hoursBefore >= 24 ? 'tomorrow' : `in ${hoursBefore}h`;
-    return gsmSafe(`${appt.salon.name} (via Morrri): reminder, your ${what} is ${lead} (${at}). Reply STOP to opt out.`);
-  }
-
-  /**
-   * The booking text: one per online booking, sent the moment it is confirmed
-   * (the emailed link clicked, the deposit paid, or straight away for an
-   * account or invitation that needs no link). A guest's unconfirmed hold is
-   * never texted, so a made-up booking cannot be used to text someone else's
-   * phone. It doubles as the opt-in confirmation carriers expect, which is why
-   * it states the frequency, rates, HELP and STOP.
-   *
-   * Off until SMS_BOOKING_TEXT_ENABLED, which waits for the amended A2P 10DLC
-   * campaign (deploy/A2P-10DLC.md). Never throws: a booking must not fail
-   * because a text did not go out.
-   */
-  async sendBookingText(appointmentId: string): Promise<void> {
-    if (!this.bookingTextEnabled) return;
-    try {
-      const appt = await this.prisma.appointment.findUnique({
-        where: { id: appointmentId },
-        include: {
-          salon: { select: { id: true, name: true, slug: true, timezone: true, phone: true, ...ADDRESS_COLUMNS } },
-          designer: { select: { displayName: true } },
-          customer: { select: { name: true, email: true, phone: true, smsConsentAt: true } },
-        },
-      });
-      if (!appt || appt.source !== 'ONLINE' || appt.status !== 'CONFIRMED' || appt.startAt <= new Date()) return;
-      if (!this.canSend('SMS', appt.customer)) return;
-      await this.deliver('SMS', BOOKING_TEXT_SLOT, appt);
-    } catch (err) {
-      this.logger.error(`booking text for ${appointmentId} failed`, err instanceof Error ? err.message : String(err));
-    }
+    return gsmSafe(
+      `${appt.salon.name} (via Morrri): reminder, your ${appt.serviceNameSnapshot} with ${appt.designer.displayName} is ${lead} (${at}). Reply STOP to opt out.`,
+    );
   }
 }
 
@@ -277,9 +221,9 @@ export class RemindersService {
  */
 export function gsmSafe(text: string): string {
   return text
-    .replace(/[‘’‚′]/g, "'")
-    .replace(/[“”„″]/g, '"')
-    .replace(/[–—−]/g, '-')
-    .replace(/…/g, '...')
-    .replace(/[   ]/g, ' ');
+    .replace(/[\u2018\u2019\u201A\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/[\u2013\u2014\u2212]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/[\u00A0\u2009\u202F]/g, ' ');
 }

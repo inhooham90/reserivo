@@ -3,7 +3,6 @@ import { SlotsService } from '../availability/slots.service.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { DepositsModule } from '../deposits/deposits.module.js';
-import { RemindersModule } from '../reminders/reminders.module.js';
 import {
   BookingConfirmController,
   MyAppointmentsController,
@@ -18,7 +17,7 @@ import { TimeBlocksController } from './time-blocks.controller.js';
 import { TimeBlocksService } from './time-blocks.service.js';
 
 @Module({
-  imports: [CustomersModule, BillingModule, DepositsModule, RemindersModule],
+  imports: [CustomersModule, BillingModule, DepositsModule],
   controllers: [
     PublicBookingController,
     BookingConfirmController,

@@ -42,7 +42,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { SlotsService } from '../availability/slots.service.js';
 import type { Env } from '../config/env.js';
-import { RemindersService } from '../reminders/reminders.service.js';
 import { TimeBlocksService } from './time-blocks.service.js';
 import { BookingGuard, type Admission } from './booking-guard.service.js';
 import { BillingService } from '../billing/billing.service.js';
@@ -136,7 +135,6 @@ export class AppointmentsService {
     private readonly config: ConfigService<Env, true>,
     private readonly deposits: DepositsService,
     private readonly blocks: TimeBlocksService,
-    private readonly reminders: RemindersService,
   ) {}
 
   // ---------- Public ----------
@@ -997,11 +995,6 @@ export class AppointmentsService {
       to: { email: row.customer.email, name: row.customer.name },
       data: { ...this.notifyData(row), deposit: deposit && { cents: deposit.cents, status: deposit.status } },
     });
-    // Every path that confirms a booking ends here, so the booking text rides
-    // on the booked email. Online only: a staff booking is not the client
-    // booking, and their consent was to texts about bookings they make.
-    // Fire and forget, like email; it never throws.
-    if (type === 'appointment.booked' && row.source === 'ONLINE') void this.reminders.sendBookingText(row.id);
   }
 
   private notifyData(row: ApptRow) {

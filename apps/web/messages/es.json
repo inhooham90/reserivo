@@ -83,7 +83,7 @@
     },
     "reminders": {
       "title": "Recordatorios de citas",
-      "body": "Cada reserva recibe al instante una confirmación por correo electrónico y un recordatorio antes de la cita. Quien deja un número de móvil al reservar también puede marcar una casilla para recibir por mensaje de texto una confirmación de la reserva y ese recordatorio: solo confirmaciones y recordatorios de citas, nunca publicidad y nunca sin pedir permiso. Todo el programa, incluido el texto exacto del consentimiento, se explica en <link>morrri.com/sms</link>.",
+      "body": "Cada reserva recibe al instante una confirmación por correo electrónico y un recordatorio antes de la cita. Quien deja un número de móvil al reservar también puede marcar una casilla para recibir ese recordatorio por mensaje de texto: solo recordatorios de citas, nunca publicidad y nunca sin pedir permiso. Todo el programa, incluido el texto exacto del consentimiento, se explica en <link>morrri.com/sms</link>.",
       "bodyEmailOnly": "Cada reserva recibe al instante una confirmación por correo electrónico y un recordatorio por correo antes de la cita.",
       "steps": {
         "listLabel": "Lo que recibe un cliente",
@@ -91,8 +91,8 @@
         "confirmBody": "Al momento, para cada reserva",
         "reminderTitle": "Recordatorio por correo",
         "reminderBody": "Antes de la cita",
-        "textTitle": "Confirmación y recordatorio por SMS, si lo acepta",
-        "textBody": "Solo confirmaciones y recordatorios de citas, nunca publicidad"
+        "textTitle": "Recordatorio por SMS, si lo acepta",
+        "textBody": "Solo recordatorios de citas, nunca publicidad"
       }
     },
     "operator": {

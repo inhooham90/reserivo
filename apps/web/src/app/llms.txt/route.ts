@@ -27,7 +27,7 @@ function body(): string {
     ? `\nLaunch offer: every plan is ${usd(INTRO_PRICE_CENTS)}/month for the first ${INTRO_MONTHS} months, then the plan's regular price. It is applied automatically at checkout. A promo code replaces it rather than stacking with it.\n`
     : "";
   const reminders = SMS_PROGRAM_ENABLED
-    ? "Every booking gets a confirmation email straight away and a reminder before the appointment. Clients who give a mobile number and tick the opt-in box can get a booking confirmation and the reminder by text message (booking confirmations and reminders only, never marketing)."
+    ? "Every booking gets a confirmation email straight away and a reminder before the appointment. Clients who give a mobile number and tick the opt-in box can get the reminder by text message (appointment reminders only, never marketing)."
     : "Every booking gets a confirmation email straight away and a reminder email before the appointment.";
 
   return `# ${p}
