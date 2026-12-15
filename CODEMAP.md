@@ -10,7 +10,7 @@ Last updated 2026-11-25. Check a path before relying on it; update this file in 
 
 ```
 apps/api            NestJS 11, ESM (.js import suffixes), Prisma 7 + pg adapter
-  prisma/           schema.prisma, migrations/ (25, hand-written when destructive)
+  prisma/           schema.prisma, migrations/ (hand-written when destructive)
   src/<module>/     one folder per domain, see §2
   src/generated/    Prisma client (regenerate, never edit)
   test/             e2e specs, *.e2e-spec.ts; helper business.ts (approveBusiness)
@@ -80,7 +80,7 @@ Biggest files (read with offset/limit or grep first):
 - `components/settings/booking-settings.tsx`: Online booking (mode, cap, share links, personal invites)
 - `components/calendar/`: `add-to-calendar.tsx`, `calendar-feed.tsx` (`CalendarFeedPanel`)
 - `components/salon/`: `create-salon-card.tsx` (prefill from request), `business-request-card.tsx`
-- `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx`
+- `components/address-fields.tsx` (4-part address, controlled) · `business-contact.tsx` · `field-error.tsx` · `setup/` · `staff/new-appointment-form.tsx` · `staff/appointment-money.tsx` (price and discount, complete step, tip and split, recorded refund: the money half of the schedule's `AppointmentPanel`)
 - `components/assistant/mona-chat.tsx`: Mona launcher and panel, mounted in the salon layout; `proposal-card.tsx` renders a proposed change with Confirm/Cancel; `lib/assistant.ts` reads her stream
 - `lib/api.ts` (fetch wrapper, `ApiError`) · `auth.tsx` · `format.ts` + `use-format.ts` (all Intl) · `live.ts` (SSE) · `salon-context.tsx` (`useSalon`, `salonKeys`) · `v3.ts` (pill classes) · `legal.ts` · `admin-queries.ts` · `service-templates.ts`
 - `lib/analytics.ts` (PostHog loader, `before_send` URL cleaning) · `components/analytics.tsx` (identify, replay on/off per page; mounted in `providers.tsx`) · `src/instrumentation.ts` (Next server render errors)
@@ -137,6 +137,7 @@ node -e "const f=o=>Object.entries(o).flatMap(([k,v])=>typeof v==='object'?f(v).
 | Admin email on new business request | Not built: only the console badge. Offered. |
 | Booking abuse, layer 3 | "Account required to book" toggle. Not built; layers 1–2 are, and deposits are built (not deployed). |
 | "Invite to book" from a customer record | Not built: invitations are sent from Settings → Online booking. Natural next step. |
+| Front desk requests (client feedback, 2026-12-15) | **Built on branch `client-feedback`, not deployed.** Required phone online, Call button, quiet staff booking, discounts, prepaid package, tip split, recorded refunds, moving a booking to a colleague (managers), first visits. Migration `20261215120000_discounts_tips_refunds_first_visits`. Spec: `client-feedback.e2e-spec.ts`. The A2P message-flow text changed (phone now required, texts still opt-in): compare it with what is registered at Twilio. **Agreed not to build yet:** waitlist, counting package visits, inventory, sales reports. |
 | Deposits | **Deployed 2026-12-08** (API v30, web v25; migrations `20261208120000_deposits`, `20261208130000_stripe_needs_info`), **off in production** until live Stripe Connect is set up and `STRIPE_CONNECT_WEBHOOK_SECRET` is set (deploy/HEROKU.md → Deposits). Tested end to end in test mode locally. Terms §20 and the Privacy additions published the same day, at the owner's choice, before a lawyer read them; still worth a review. |
 | Business menu | **Deployed 2026-12-08** (API v31, web v26; migration `20261209120000_business_menu` deleted every production service on purpose, so every business started with an empty menu). Final price on completion (`20261209140000_final_price`) and the 2026-12-08 legal review fixes went out the same day (API v32, web v27). |
 | Written reviews, salon suspend | Discussed earlier, not built (CLAUDE.md Roadmap). |

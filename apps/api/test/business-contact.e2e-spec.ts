@@ -89,7 +89,7 @@ describe('Business contact details (e2e)', () => {
     const booked = await api()
       .post(`/public/salons/${slug}/appointments`)
       .set(auth(clientToken))
-      .send({ serviceId, designerId: ownerMemberId, startAt: localToUtc(day, 600, LA).toISOString(), customer: { name: client.name, email: client.email } })
+      .send({ serviceId, designerId: ownerMemberId, startAt: localToUtc(day, 600, LA).toISOString(), customer: { name: client.name, email: client.email, phone: '212-555-0100' } })
       .expect(201);
     expect(booked.body.salon).toMatchObject({ phone: '(555) 010-2030', address: '12 Main St, Springfield, IL 62701' });
 

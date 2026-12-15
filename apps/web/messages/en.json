@@ -29,6 +29,7 @@
       "CASH": "Cash",
       "GIFT_CARD": "Gift card",
       "MOBILE_PAY": "Mobile pay",
+      "PACKAGE": "Prepaid package",
       "OTHER": "Other"
     },
     "priceFrom": "{price}+"
@@ -209,16 +210,17 @@
     "details": {
       "title": "Your details",
       "bookingAs": "Booking as {email}.",
-      "noAccount": "No account needed. We only use this to confirm and remind you.",
+      "noAccount": "No account needed. We use this to confirm and remind you.",
       "name": "Name",
       "email": "Email",
-      "phone": "Phone (optional)",
+      "phone": "Phone",
       "notes": "Anything your team member should know? (optional)",
       "submit": "Confirm booking",
       "submitting": "Booking…",
       "robotCheck": "Check that you’re not a robot",
       "robotFailed": "The security check didn’t load, so the booking can’t be sent yet. Check your connection, or pause an ad or content blocker for this page, then try again.",
-      "robotRetry": "Try again"
+      "robotRetry": "Try again",
+      "phoneHint": "The business may call you about this booking."
     },
     "done": {
       "title": "You’re booked",
@@ -435,7 +437,8 @@
       "emptyPast": "Nothing was booked on this day.",
       "emptyFuture": "Click an empty time to book the first appointment.",
       "dismissHint": "Hide this tip",
-      "depositPaid": "· deposit paid"
+      "depositPaid": "· deposit paid",
+      "refunded": "· refunded"
     },
     "conflict": {
       "past": "{time} has already passed. Pick a time from now on.",
@@ -534,6 +537,53 @@
         "noteRequired": "Say what changed, so whoever takes payment knows.",
         "duringHint": "Listed at {price}. Added something, or took longer? Update it here for whoever takes payment.",
         "noteShown": "Price {price}:"
+      },
+      "call": "Call {phone}",
+      "firstVisit": "First visit customer",
+      "moveDesigner": "Team member",
+      "notFree": "{name} isn’t free at {time}. Choose another time below.",
+      "moveToName": "Move to {name}",
+      "moveKeepsPrice": "The client keeps the price they booked at and gets an email about the change.",
+      "discount": {
+        "add": "Add discount",
+        "label": "Discount",
+        "reason": "Reason for the discount",
+        "CASH": "Cash",
+        "PROMOTION": "Promotion",
+        "OTHER": "Other",
+        "remove": "Remove discount",
+        "final": "Final price: {price}",
+        "tooMuch": "The discount can’t be more than the price.",
+        "shown": "Discount {amount}"
+      },
+      "split": {
+        "paidBy": "How the tip was paid",
+        "add": "Split tip",
+        "another": "Add another person",
+        "name": "Name",
+        "amount": "Amount for {name}",
+        "remove": "Remove {name}",
+        "someone": "this person",
+        "rest": "{amount} stays with {designer}.",
+        "over": "The shares add up to more than the tip.",
+        "incomplete": "Give each person a name and an amount."
+      },
+      "refund": {
+        "badge": "Refunded",
+        "record": "Record a refund",
+        "amount": "Amount refunded",
+        "reason": "Reason",
+        "reasonPlaceholder": "e.g. the color came out uneven",
+        "hint": "This only records the refund. Give the money back yourself, on your card reader or in cash.",
+        "tooMuch": "Enter an amount up to {max}.",
+        "save": "Save refund",
+        "recorded": "{amount} refunded on {date}",
+        "recordedHidden": "Refunded on {date}",
+        "by": "Recorded by {name}",
+        "change": "Change",
+        "remove": "Remove",
+        "removeConfirm": "Remove this refund from the record?",
+        "yesRemove": "Yes, remove"
       }
     },
     "form": {
@@ -559,7 +609,13 @@
       "internalNotes": "Internal notes",
       "booking": "Booking…",
       "bookAt": "Book {service} at {time}",
-      "book": "Book"
+      "book": "Book",
+      "firstVisit": "First visit customer",
+      "firstVisitHint": "Ticked when Morrri has no earlier visit on record. Untick it for a regular.",
+      "quiet": "Don’t email the client",
+      "quietHint": "No booking confirmation is sent. Reminders still go out before the visit.",
+      "firstVisitCount": "{name} · {total, plural, one {# first visit} other {# first visits}}, {staff} by staff",
+      "firstVisitCountHint": "First visits in {month}. “By staff” leaves out clients who booked online and chose for themselves."
     },
     "view": {
       "label": "Schedule view",

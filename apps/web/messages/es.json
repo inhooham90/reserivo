@@ -29,6 +29,7 @@
       "CASH": "Efectivo",
       "GIFT_CARD": "Tarjeta regalo",
       "MOBILE_PAY": "Pago móvil",
+      "PACKAGE": "Paquete prepagado",
       "OTHER": "Otro"
     },
     "priceFrom": "{price}+"
@@ -209,16 +210,17 @@
     "details": {
       "title": "Tus datos",
       "bookingAs": "Reservando como {email}.",
-      "noAccount": "No necesitas cuenta. Solo usamos estos datos para confirmar tu cita y recordártela.",
+      "noAccount": "No necesitas cuenta. Usamos estos datos para confirmar tu cita y recordártela.",
       "name": "Nombre",
       "email": "Correo electrónico",
-      "phone": "Teléfono (opcional)",
+      "phone": "Teléfono",
       "notes": "¿Algo que deba saber quien te atienda? (opcional)",
       "submit": "Confirmar reserva",
       "submitting": "Reservando…",
       "robotCheck": "Comprueba que no eres un robot",
       "robotFailed": "La verificación de seguridad no se cargó, así que todavía no se puede enviar la reserva. Revisa tu conexión o pausa el bloqueador de anuncios o contenido en esta página y vuelve a intentarlo.",
-      "robotRetry": "Reintentar"
+      "robotRetry": "Reintentar",
+      "phoneHint": "El negocio puede llamarte por esta reserva."
     },
     "done": {
       "title": "¡Reserva confirmada!",
@@ -435,7 +437,8 @@
       "emptyPast": "No hubo citas este día.",
       "emptyFuture": "Haz clic en un hueco libre para reservar la primera cita.",
       "dismissHint": "Ocultar este consejo",
-      "depositPaid": "· depósito pagado"
+      "depositPaid": "· depósito pagado",
+      "refunded": "· reembolsada"
     },
     "conflict": {
       "past": "{time} ya ha pasado. Elige una hora a partir de ahora.",
@@ -534,6 +537,53 @@
         "noteRequired": "Indica qué cambió, para que lo sepa quien cobre.",
         "duringHint": "Precio de lista: {price}. ¿Añadiste algo o tardó más? Actualízalo aquí para quien cobre.",
         "noteShown": "Precio {price}:"
+      },
+      "call": "Llamar al {phone}",
+      "firstVisit": "Cliente en su primera visita",
+      "moveDesigner": "Miembro del equipo",
+      "notFree": "{name} no está libre a las {time}. Elige otra hora abajo.",
+      "moveToName": "Pasar a {name}",
+      "moveKeepsPrice": "El cliente conserva el precio de su reserva y recibe un correo con el cambio.",
+      "discount": {
+        "add": "Añadir descuento",
+        "label": "Descuento",
+        "reason": "Motivo del descuento",
+        "CASH": "Efectivo",
+        "PROMOTION": "Promoción",
+        "OTHER": "Otro",
+        "remove": "Quitar descuento",
+        "final": "Precio final: {price}",
+        "tooMuch": "El descuento no puede superar el precio.",
+        "shown": "Descuento de {amount}"
+      },
+      "split": {
+        "paidBy": "Cómo se pagó la propina",
+        "add": "Repartir propina",
+        "another": "Añadir otra persona",
+        "name": "Nombre",
+        "amount": "Importe para {name}",
+        "remove": "Quitar a {name}",
+        "someone": "esta persona",
+        "rest": "{amount} se queda con {designer}.",
+        "over": "Las partes suman más que la propina.",
+        "incomplete": "Indica un nombre y un importe para cada persona."
+      },
+      "refund": {
+        "badge": "Reembolsada",
+        "record": "Registrar un reembolso",
+        "amount": "Importe reembolsado",
+        "reason": "Motivo",
+        "reasonPlaceholder": "p. ej. el color quedó desigual",
+        "hint": "Esto solo registra el reembolso. Devuelve el dinero tú, con tu terminal de tarjetas o en efectivo.",
+        "tooMuch": "Introduce un importe de hasta {max}.",
+        "save": "Guardar reembolso",
+        "recorded": "{amount} reembolsados el {date}",
+        "recordedHidden": "Reembolsada el {date}",
+        "by": "Registrado por {name}",
+        "change": "Cambiar",
+        "remove": "Quitar",
+        "removeConfirm": "¿Quitar este reembolso del registro?",
+        "yesRemove": "Sí, quitar"
       }
     },
     "form": {
@@ -559,7 +609,13 @@
       "internalNotes": "Notas internas",
       "booking": "Reservando…",
       "bookAt": "Reservar {service} a las {time}",
-      "book": "Reservar"
+      "book": "Reservar",
+      "firstVisit": "Cliente en su primera visita",
+      "firstVisitHint": "Se marca cuando Morrri no tiene visitas anteriores. Desmárcala si es un cliente habitual.",
+      "quiet": "No enviar correo al cliente",
+      "quietHint": "No se envía la confirmación. Los recordatorios antes de la cita sí se envían.",
+      "firstVisitCount": "{name} · {total, plural, one {# primera visita} other {# primeras visitas}}, {staff} por el personal",
+      "firstVisitCountHint": "Primeras visitas en {month}. «Por el personal» no incluye a quienes reservaron en línea y eligieron por su cuenta."
     },
     "view": {
       "label": "Vista de la agenda",

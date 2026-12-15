@@ -77,8 +77,8 @@ export default function SmsPage() {
         <li className={step}>They choose a team member and a service from the business’s menu.</li>
         <li className={step}>They choose a date and time from the available slots.</li>
         <li className={step}>
-          They reach <strong>“Your details”</strong>, the final step, and enter their name and email. A mobile number
-          is optional.
+          They reach <strong>“Your details”</strong>, the final step, and enter their name, email and phone number. The
+          number lets the business call about the appointment; giving it does not sign anyone up for texts.
         </li>
         <li className={step}>
           Below those fields is the reminder checkbox shown here. It is <strong>never pre-ticked</strong>, and it
@@ -103,7 +103,7 @@ export default function SmsPage() {
             <Input id="demo-email" className={pillInputSm} defaultValue="jane@example.com" readOnly />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="demo-phone">Phone (optional)</Label>
+            <Label htmlFor="demo-phone">Phone</Label>
             <Input id="demo-phone" className={pillInputSm} type="tel" defaultValue="+1 212 555 0148" readOnly />
           </div>
         </div>

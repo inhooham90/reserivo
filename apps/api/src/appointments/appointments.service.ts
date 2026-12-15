@@ -24,6 +24,12 @@ import {
   type AvailabilityResponse,
   type BookAppointmentInput,
   type CustomerAppointment,
+  type DiscountReason,
+  type FirstVisitCount,
+  type RecordRefundInput,
+  type TipMethod,
+  type TipShare,
+  tipSharesSchema,
   type PublicBookingInvite,
   type StaffAppointment,
   type StaffAppointmentsQuery,
@@ -49,7 +55,8 @@ import { CustomersService } from '../customers/customers.service.js';
 import { DEPOSIT_UNPAID_REASON, DepositsService } from '../deposits/deposits.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { assertCanManageMember, isManager } from '../tenancy/access.js';
+import { assertCanManageMember, assertManager, isManager } from '../tenancy/access.js';
+import { Prisma } from '../generated/prisma/client.js';
 import type { TenantContext } from '../tenancy/tenant.types.js';
 import { track } from '../observability/posthog.js';
 
@@ -97,10 +104,19 @@ type ApptRow = {
   priceFrom: boolean;
   durationMinSnapshot: number;
   allowsDoubleBooking: boolean;
-  paymentMethod: 'CARD' | 'CASH' | 'GIFT_CARD' | 'MOBILE_PAY' | 'OTHER' | null;
+  paymentMethod: 'CARD' | 'CASH' | 'GIFT_CARD' | 'MOBILE_PAY' | 'PACKAGE' | 'OTHER' | null;
   tipCents: number | null;
   finalPriceCents: number | null;
   priceNote: string | null;
+  discountCents: number | null;
+  discountReason: DiscountReason | null;
+  tipMethod: TipMethod | null;
+  tipShares: unknown;
+  refundCents: number | null;
+  refundReason: string | null;
+  refundedAt: Date | null;
+  refundedBy: { name: string } | null;
+  firstVisit: boolean;
   notes: string | null;
   internalNotes: string | null;
   cancelReason: string | null;
@@ -118,6 +134,7 @@ type ApptRow = {
 const APPT_INCLUDE = {
   customer: { select: { id: true, name: true, email: true, phone: true, userId: true } },
   designer: { select: { displayName: true } },
+  refundedBy: { select: { name: true } },
   salon: { select: { id: true, name: true, slug: true, timezone: true, cancelWindowHours: true, phone: true, ...ADDRESS_COLUMNS } },
 } as const;
 
@@ -656,8 +673,10 @@ export class AppointmentsService {
       source: 'STAFF',
       internalNotes: input.internalNotes ?? null,
       createdByUserId: user.id,
+      firstVisit: input.firstVisit,
     });
-    this.notify('appointment.booked', row);
+    // Copying an old appointment book over should not email everyone in it.
+    if (input.notifyClient !== false) this.notify('appointment.booked', row);
     return this.toStaffView(row, tenant);
   }
 
@@ -676,7 +695,12 @@ export class AppointmentsService {
     // wrong, so it is the one final state that can be walked back. Reverting is
     // status-only; reschedule it afterwards if the time also needs to move.
     const undoingNoShow = row.status === 'NO_SHOW' && input.status === 'CONFIRMED' && !input.startAt;
-    if ((input.status || input.startAt) && !isOpen && !undoingNoShow) {
+    const reassigning = input.designerId !== undefined && input.designerId !== row.designerId;
+    if (reassigning) {
+      assertManager(tenant);
+      if (input.status) throw new BadRequestException('Change the team member and the status separately');
+    }
+    if ((input.status || input.startAt || reassigning) && !isOpen && !undoingNoShow) {
       throw new ConflictException(`A ${row.status.toLowerCase().replace('_', '-')} appointment cannot be changed`);
     }
     if (input.status === 'CONFIRMED' && !undoingNoShow) {
@@ -718,7 +742,8 @@ export class AppointmentsService {
     // How they paid and what they tipped are notes on a finished appointment,
     // so they only make sense once it is one. Null clears a mistaken entry.
     const completed = input.status === 'COMPLETED' || (!input.status && row.status === 'COMPLETED');
-    if ((input.paymentMethod !== undefined || input.tipCents !== undefined) && !completed) {
+    const tipTouched = input.tipCents !== undefined || input.tipMethod !== undefined || input.tipShares !== undefined;
+    if ((input.paymentMethod !== undefined || tipTouched) && !completed) {
       const what = input.paymentMethod !== undefined ? 'A payment method' : 'A tip';
       throw new ConflictException(`${what} can only be recorded on a completed appointment`);
     }
@@ -726,7 +751,7 @@ export class AppointmentsService {
     // longer hair), from the start time on, so the person doing it can write it
     // down for whoever takes the money. Not before it starts, and not on a
     // canceled or no-show appointment.
-    if ((input.finalPriceCents !== undefined || input.priceNote !== undefined) && !completed) {
+    if ((input.finalPriceCents !== undefined || input.priceNote !== undefined || input.discountReason !== undefined) && !completed) {
       const underway = !input.status && isOpen && new Date() >= completableFrom(row.startAt);
       if (!underway) throw new ConflictException('The price can only be changed once the appointment has started');
     }
@@ -734,22 +759,61 @@ export class AppointmentsService {
     const data: Record<string, unknown> = {};
     if (input.internalNotes !== undefined) data.internalNotes = input.internalNotes;
     if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
-    if (input.tipCents !== undefined) data.tipCents = input.tipCents;
+    if (input.firstVisit !== undefined) data.firstVisit = input.firstVisit;
+    if (tipTouched) {
+      const tip = input.tipCents !== undefined ? input.tipCents : row.tipCents;
+      data.tipCents = tip;
+      if (!tip) {
+        // No tip, so nothing to say about how it was paid or shared.
+        if (input.tipMethod || input.tipShares?.length) throw new BadRequestException('Enter the tip first');
+        data.tipMethod = null;
+        data.tipShares = Prisma.DbNull;
+      } else {
+        const shares = input.tipShares !== undefined ? (input.tipShares ?? []) : tipSharesOf(row.tipShares);
+        if (shares.reduce((sum, s) => sum + s.cents, 0) > tip) throw new BadRequestException('The shares add up to more than the tip');
+        if (input.tipMethod !== undefined) data.tipMethod = input.tipMethod;
+        if (input.tipShares !== undefined) data.tipShares = shares.length ? shares : Prisma.DbNull;
+      }
+    }
     if (input.priceNote !== undefined) data.priceNote = input.priceNote || null;
     if (input.finalPriceCents !== undefined) {
-      // The listed price is "nothing different was charged", stored as null, and
-      // a note saying why it changed no longer applies to anything: clear it, or
-      // a note left from an earlier change would sit beside the listed price.
-      const back = input.finalPriceCents === null || input.finalPriceCents === row.priceCentsSnapshot;
-      data.finalPriceCents = back ? null : input.finalPriceCents;
-      if (back) data.priceNote = null;
+      const listed = row.priceCentsSnapshot;
+      const charged = input.finalPriceCents ?? listed;
+      if (row.refundCents !== null && charged < row.refundCents) {
+        throw new ConflictException('The final price cannot be less than what was refunded. Change the refund first.');
+      }
+      // A caller that says nothing about the discount keeps it, except that
+      // "the listed price was charged" means there was none.
+      const discount = (input.discountCents !== undefined ? input.discountCents : charged === listed ? null : row.discountCents) || null;
+      data.finalPriceCents = charged === listed ? null : charged;
+      data.discountCents = discount;
+      data.discountReason = discount ? (input.discountReason !== undefined ? input.discountReason : row.discountReason) : null;
+      // When the price before any discount is the listed one, nothing about the
+      // work changed, and a note saying why it did no longer applies: clear it,
+      // or a note left from an earlier change would sit beside the listed price.
+      if (charged + (discount ?? 0) === listed) data.priceNote = null;
+    } else if (input.discountReason !== undefined && row.discountCents) {
+      data.discountReason = input.discountReason;
     }
-    if (input.startAt) {
-      const startAt = new Date(input.startAt);
+    if (input.startAt || reassigning) {
+      let length = { durationMin: row.durationMinSnapshot, bufferMin: row.bufferMin };
+      if (reassigning) {
+        // Their own offering of the same menu item: it takes them their own
+        // time, but the client keeps the price they booked at.
+        const theirs = await this.offeringOf(tenant.salonId, row.serviceId, input.designerId!);
+        length = theirs;
+        data.designerId = input.designerId;
+        data.serviceId = theirs.id;
+        data.durationMinSnapshot = theirs.durationMin;
+        data.bufferMin = theirs.bufferMin;
+        data.allowsDoubleBooking = theirs.allowsDoubleBooking;
+      }
+      const startAt = input.startAt ? new Date(input.startAt) : row.startAt;
+      const blockEndAt = new Date(startAt.getTime() + (length.durationMin + length.bufferMin) * 60_000);
       data.startAt = startAt;
-      data.endAt = new Date(startAt.getTime() + row.durationMinSnapshot * 60_000);
-      data.blockEndAt = new Date(startAt.getTime() + (row.durationMinSnapshot + row.bufferMin) * 60_000);
-      await this.blocks.assertNotBlocked(row.designerId, startAt, data.blockEndAt as Date);
+      data.endAt = new Date(startAt.getTime() + length.durationMin * 60_000);
+      data.blockEndAt = blockEndAt;
+      await this.blocks.assertNotBlocked(reassigning ? input.designerId! : row.designerId, startAt, blockEndAt);
     }
     if (input.status) {
       data.status = input.status;
@@ -775,7 +839,12 @@ export class AppointmentsService {
       }
       if (!input.keepDeposit) updated = await this.refundAfterCancel(updated);
       this.notify('appointment.cancelled', updated);
-    } else if (input.startAt) this.notify('appointment.rescheduled', updated);
+    } else if (input.startAt || reassigning) {
+      this.notify('appointment.rescheduled', updated, {
+        timeChanged: updated.startAt.getTime() !== row.startAt.getTime(),
+        designerChanged: reassigning,
+      });
+    }
     return this.toStaffView(updated, tenant);
   }
 
@@ -837,6 +906,67 @@ export class AppointmentsService {
     return this.toStaffView(updated, tenant);
   }
 
+  /**
+   * Writes down money the business gave back for a finished visit, or corrects
+   * what was written. It moves nothing: unlike refundDeposit, which goes
+   * through Stripe, this happens on the business's own terminal or till.
+   * Managers only (the controller says so).
+   */
+  async recordRefund(tenant: TenantContext, id: string, input: RecordRefundInput, user: AuthenticatedUser): Promise<StaffAppointment> {
+    const row = await this.prisma.appointment.findFirst({ where: { id, salonId: tenant.salonId } });
+    if (!row) throw new NotFoundException('Appointment not found');
+    if (row.status !== 'COMPLETED') throw new ConflictException('A refund can only be recorded on a completed appointment');
+    const charged = row.finalPriceCents ?? row.priceCentsSnapshot;
+    if (input.amountCents > charged) throw new BadRequestException('A refund cannot be more than what was charged');
+    const updated = await this.prisma.appointment.update({
+      where: { id },
+      data: { refundCents: input.amountCents, refundReason: input.reason, refundedAt: row.refundedAt ?? new Date(), refundedByUserId: user.id },
+      include: APPT_INCLUDE,
+    });
+    return this.toStaffView(updated, tenant);
+  }
+
+  /** Takes back a refund recorded by mistake. */
+  async removeRefund(tenant: TenantContext, id: string): Promise<StaffAppointment> {
+    const row = await this.prisma.appointment.findFirst({ where: { id, salonId: tenant.salonId }, select: { id: true } });
+    if (!row) throw new NotFoundException('Appointment not found');
+    const updated = await this.prisma.appointment.update({
+      where: { id },
+      data: { refundCents: null, refundReason: null, refundedAt: null, refundedByUserId: null },
+      include: APPT_INCLUDE,
+    });
+    return this.toStaffView(updated, tenant);
+  }
+
+  /**
+   * First visits per team member in one calendar month, so whoever seats
+   * walk-ins can share new clients out. Canceled and missed ones never became
+   * a visit. Managers only (the controller says so): it compares people.
+   */
+  async firstVisits(tenant: TenantContext, month: string): Promise<FirstVisitCount[]> {
+    const { timezone } = await this.salonById(tenant.salonId);
+    const [year, m] = month.split('-').map(Number);
+    const next = m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
+    const rows = await this.prisma.appointment.groupBy({
+      by: ['designerId', 'source'],
+      where: {
+        salonId: tenant.salonId,
+        firstVisit: true,
+        status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] },
+        startAt: { gte: localToUtc(`${month}-01`, 0, timezone), lt: localToUtc(`${next}-01`, 0, timezone) },
+      },
+      _count: { _all: true },
+    });
+    const counts = new Map<string, FirstVisitCount>();
+    for (const r of rows) {
+      const c = counts.get(r.designerId) ?? { designerId: r.designerId, total: 0, byStaff: 0 };
+      c.total += r._count._all;
+      if (r.source === 'STAFF') c.byStaff += r._count._all;
+      counts.set(r.designerId, c);
+    }
+    return [...counts.values()];
+  }
+
   // ---------- Internals ----------
 
   private async insert(args: {
@@ -863,11 +993,19 @@ export class AppointmentsService {
     notes?: string | null;
     internalNotes?: string | null;
     createdByUserId: string | null;
+    /** Staff said so; otherwise worked out from the client's record. */
+    firstVisit?: boolean;
   }): Promise<ApptRow> {
     // Every path checks blocked time here. Online ones were already held to the
     // engine, which counts blocks as busy; staff bookings meet it only here.
     const blockEndAt = new Date(args.startAt.getTime() + (args.service.durationMin + args.service.bufferMin) * 60_000);
     await this.blocks.assertNotBlocked(args.designerId, args.startAt, blockEndAt);
+    // A canceled or missed booking was never a visit, so the next one still is the first.
+    const firstVisit =
+      args.firstVisit ??
+      (await this.prisma.appointment.count({
+        where: { customerId: args.customerId, status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] } },
+      })) === 0;
     try {
       const row = await this.prisma.appointment.create({
         data: {
@@ -896,6 +1034,7 @@ export class AppointmentsService {
           notes: args.notes ?? null,
           internalNotes: args.internalNotes ?? null,
           createdByUserId: args.createdByUserId,
+          firstVisit,
         },
         include: APPT_INCLUDE,
       });
@@ -962,6 +1101,17 @@ export class AppointmentsService {
     return service;
   }
 
+  /** Another bookable member's copy of the menu item this service is a copy of. */
+  private async offeringOf(salonId: string, serviceId: string | null, designerId: string) {
+    const current = serviceId ? await this.prisma.service.findFirst({ where: { id: serviceId, salonId }, select: { menuItemId: true } }) : null;
+    if (!current) throw new ConflictException('This service was removed, so the appointment cannot go to someone else. Cancel it and book again.');
+    const theirs = await this.prisma.service.findFirst({
+      where: { salonId, designerId, menuItemId: current.menuItemId, designer: { status: 'ACTIVE', roles: { has: 'DESIGNER' } } },
+    });
+    if (!theirs) throw new ConflictException('That team member does not offer this service');
+    return theirs;
+  }
+
   /** The last moment a client may cancel online. */
   private cancelWindowStart(row: ApptRow): Date {
     return new Date(row.startAt.getTime() - row.salon.cancelWindowHours * 3_600_000);
@@ -988,12 +1138,16 @@ export class AppointmentsService {
     return new Date(row.startAt.getTime() - row.salon.cancelWindowHours * 3_600_000);
   }
 
-  private notify(type: 'appointment.booked' | 'appointment.cancelled' | 'appointment.rescheduled', row: ApptRow) {
+  private notify(
+    type: 'appointment.booked' | 'appointment.cancelled' | 'appointment.rescheduled',
+    row: ApptRow,
+    changes: { timeChanged?: boolean; designerChanged?: boolean } = {},
+  ) {
     const deposit = depositView(row);
     this.notifications.emit({
       type,
       to: { email: row.customer.email, name: row.customer.name },
-      data: { ...this.notifyData(row), deposit: deposit && { cents: deposit.cents, status: deposit.status } },
+      data: { ...this.notifyData(row), ...changes, deposit: deposit && { cents: deposit.cents, status: deposit.status } },
     });
   }
 
@@ -1060,6 +1214,17 @@ export class AppointmentsService {
       tipCents: amountsShown ? r.tipCents : null,
       finalPriceCents: amountsShown ? r.finalPriceCents : null,
       priceNote: amountsShown ? r.priceNote : null,
+      discountCents: amountsShown ? r.discountCents : null,
+      discountReason: amountsShown ? r.discountReason : null,
+      tipMethod: amountsShown ? r.tipMethod : null,
+      tipShares: amountsShown && r.tipShares ? tipSharesOf(r.tipShares) : null,
+      refund: r.refundedAt && {
+        at: r.refundedAt.toISOString(),
+        amountCents: amountsShown ? r.refundCents : null,
+        reason: amountsShown ? r.refundReason : null,
+        by: amountsShown ? (r.refundedBy?.name ?? null) : null,
+      },
+      firstVisit: r.firstVisit,
       deposit: depositView(r),
       cancelWindowStartsAt: this.cancelWindowStart(r).toISOString(),
       customer: {
@@ -1073,6 +1238,11 @@ export class AppointmentsService {
       createdAt: r.createdAt.toISOString(),
     };
   }
+}
+
+/** A JSON column, so it is parsed rather than trusted; anything unreadable counts as no split. */
+function tipSharesOf(stored: unknown): TipShare[] {
+  return tipSharesSchema.safeParse(stored).data ?? [];
 }
 
 type DepositPlan = { cents: number; account: string; slug: string; locale: Locale | undefined };

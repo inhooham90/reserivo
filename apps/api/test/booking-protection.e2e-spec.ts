@@ -44,7 +44,7 @@ describe('Booking protection (e2e)', () => {
   const book = (customer: { name: string; email: string; phone?: string }, extra: object = {}, token?: string) => {
     const req = api().post(`/public/salons/${slug}/appointments`);
     if (token) req.set(auth(token));
-    return req.send({ designerId, serviceId, startAt: nextSlot(), customer, ...extra });
+    return req.send({ designerId, serviceId, startAt: nextSlot(), customer: { phone: '212-555-0100', ...customer }, ...extra });
   };
   const guest = (label: string, phone?: string) => ({ name: label, email: `bp-${label}-${stamp}@test.local`, ...(phone ? { phone } : {}) });
   /** The link a guest was emailed, read off the notification the API emitted. */

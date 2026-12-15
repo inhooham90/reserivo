@@ -240,6 +240,11 @@ export class AssistantTools {
         cancelReason: a.cancelReason,
         paymentMethod: a.paymentMethod,
         tipUsd: usd(a.tipCents),
+        discountUsd: usd(a.discountCents),
+        // Recorded by a manager; a colleague's amount is hidden from non-managers.
+        refunded: a.refund !== null,
+        refundUsd: usd(a.refund?.amountCents ?? null),
+        firstVisit: a.firstVisit,
       };
     });
     const blockedTime = blocks
@@ -311,6 +316,7 @@ export class AssistantTools {
         priceIsStartingAt: h.priceFrom,
         finalPriceUsd: usd(h.finalPriceCents),
         tipUsd: usd(h.tipCents),
+        refundUsd: usd(h.refundCents),
         teamMember: h.designerName,
       })),
     };

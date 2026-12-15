@@ -60,6 +60,8 @@ export class ReviewRequestsService {
           lte: new Date(now.getTime() - REVIEW_REQUEST_DELAY_MIN * 60_000),
         },
         reviewRequest: null,
+        // Someone who got their money back is not asked for a favor.
+        refundedAt: null,
         salon: { reviewRequestsFrom: { not: null } },
         customer: { email: { not: null }, emailOptOutAt: null, blockedAt: null },
         designer: { status: 'ACTIVE', roles: { has: 'DESIGNER' } },

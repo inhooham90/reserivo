@@ -842,7 +842,7 @@ function Details({
               customer: {
                 name: name.trim(),
                 email: email.trim(),
-                phone: phone.trim() || undefined,
+                phone: phone.trim(),
                 smsConsent: SMS_PROGRAM_ENABLED && phone.trim() ? smsConsent : undefined,
               },
               notes: notes.trim() || undefined,
@@ -886,13 +886,18 @@ function Details({
               <Label htmlFor="bk-phone">{t("details.phone")}</Label>
               <Input
                 id="bk-phone"
+                aria-describedby="bk-phone-hint"
                 {...invalidProps("bk-phone", fieldError("phone"))}
                 className={pillInput}
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 autoComplete="tel"
+                required
               />
+              <p id="bk-phone-hint" className="text-sm text-muted-foreground">
+                {t("details.phoneHint")}
+              </p>
               <FieldError id={errorId("bk-phone")} message={fieldError("phone")} />
             </div>
           </div>

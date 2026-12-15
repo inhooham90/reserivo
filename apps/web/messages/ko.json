@@ -29,6 +29,7 @@
       "CASH": "현금",
       "GIFT_CARD": "상품권",
       "MOBILE_PAY": "간편결제",
+      "PACKAGE": "선불 패키지",
       "OTHER": "기타"
     },
     "priceFrom": "{price}~"
@@ -209,16 +210,17 @@
     "details": {
       "title": "예약자 정보",
       "bookingAs": "{email} 계정으로 예약합니다.",
-      "noAccount": "계정이 없어도 됩니다. 입력하신 정보는 예약 확인과 알림에만 사용합니다.",
+      "noAccount": "계정이 없어도 됩니다. 입력하신 정보는 예약 확인과 알림에 사용합니다.",
       "name": "이름",
       "email": "이메일",
-      "phone": "전화번호 (선택)",
+      "phone": "전화번호",
       "notes": "담당 팀원에게 전할 말이 있나요? (선택)",
       "submit": "예약 확정",
       "submitting": "예약 중…",
       "robotCheck": "로봇이 아닌지 확인",
       "robotFailed": "보안 확인을 불러오지 못해 아직 예약을 보낼 수 없습니다. 인터넷 연결을 확인하거나 이 페이지에서 광고·콘텐츠 차단 기능을 잠시 끈 뒤 다시 시도해 주세요.",
-      "robotRetry": "다시 시도"
+      "robotRetry": "다시 시도",
+      "phoneHint": "이 예약과 관련해 매장에서 전화드릴 수 있습니다."
     },
     "done": {
       "title": "예약이 완료되었습니다",
@@ -435,7 +437,8 @@
       "emptyPast": "이날은 예약이 없었습니다.",
       "emptyFuture": "빈 시간을 클릭해 첫 예약을 잡으세요.",
       "dismissHint": "이 안내 닫기",
-      "depositPaid": "· 예약금 결제됨"
+      "depositPaid": "· 예약금 결제됨",
+      "refunded": "· 환불됨"
     },
     "conflict": {
       "past": "{time}은(는) 이미 지났습니다. 지금 이후의 시간을 선택하세요.",
@@ -534,6 +537,53 @@
         "noteRequired": "결제를 받는 사람이 알 수 있도록 무엇이 바뀌었는지 적어 주세요.",
         "duringHint": "표시 가격은 {price}이에요. 서비스를 추가했거나 더 오래 걸렸다면 결제 담당자를 위해 여기서 바꿔 주세요.",
         "noteShown": "가격 {price}:"
+      },
+      "call": "{phone} 전화하기",
+      "firstVisit": "첫 방문 고객",
+      "moveDesigner": "팀원",
+      "notFree": "{name}님은 {time}에 시간이 없습니다. 아래에서 다른 시간을 선택하세요.",
+      "moveToName": "{name}님에게 옮기기",
+      "moveKeepsPrice": "고객은 예약할 때의 가격을 그대로 유지하며, 변경 내용을 이메일로 받습니다.",
+      "discount": {
+        "add": "할인 추가",
+        "label": "할인 금액",
+        "reason": "할인 사유",
+        "CASH": "현금",
+        "PROMOTION": "프로모션",
+        "OTHER": "기타",
+        "remove": "할인 삭제",
+        "final": "최종 가격: {price}",
+        "tooMuch": "할인 금액은 가격보다 클 수 없습니다.",
+        "shown": "할인 {amount}"
+      },
+      "split": {
+        "paidBy": "팁 결제 방법",
+        "add": "팁 나누기",
+        "another": "한 명 더 추가",
+        "name": "이름",
+        "amount": "{name} 금액",
+        "remove": "{name} 삭제",
+        "someone": "이 사람",
+        "rest": "{amount}은(는) {designer}님의 몫입니다.",
+        "over": "나눈 금액의 합계가 팁보다 큽니다.",
+        "incomplete": "사람마다 이름과 금액을 입력하세요."
+      },
+      "refund": {
+        "badge": "환불됨",
+        "record": "환불 기록하기",
+        "amount": "환불 금액",
+        "reason": "사유",
+        "reasonPlaceholder": "예: 염색이 고르지 않음",
+        "hint": "이 화면은 환불 내역만 기록합니다. 실제 환불은 카드 단말기나 현금으로 직접 해 주세요.",
+        "tooMuch": "{max} 이하의 금액을 입력하세요.",
+        "save": "환불 저장",
+        "recorded": "{date}에 {amount} 환불됨",
+        "recordedHidden": "{date}에 환불됨",
+        "by": "{name}님이 기록함",
+        "change": "수정",
+        "remove": "삭제",
+        "removeConfirm": "이 환불 기록을 삭제할까요?",
+        "yesRemove": "네, 삭제합니다"
       }
     },
     "form": {
@@ -559,7 +609,13 @@
       "internalNotes": "내부 메모",
       "booking": "예약 중…",
       "bookAt": "{time}에 {service} 예약",
-      "book": "예약"
+      "book": "예약",
+      "firstVisit": "첫 방문 고객",
+      "firstVisitHint": "Morrri에 이전 방문 기록이 없으면 자동으로 선택됩니다. 단골 고객이라면 선택을 해제하세요.",
+      "quiet": "고객에게 이메일 보내지 않기",
+      "quietHint": "예약 확인 이메일을 보내지 않습니다. 방문 전 알림은 그대로 발송됩니다.",
+      "firstVisitCount": "{name} · 첫 방문 {total}명, 직원 예약 {staff}명",
+      "firstVisitCountHint": "{month} 첫 방문 고객 수입니다. ‘직원 예약’에는 온라인으로 직접 예약한 고객이 포함되지 않습니다."
     },
     "view": {
       "label": "일정 보기 방식",

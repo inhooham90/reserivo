@@ -6,6 +6,8 @@ import {
   minutesToHHMM,
   type AvailabilityResponse,
   type Customer,
+  type CustomerDetail,
+  type FirstVisitCount,
   type Service,
   type StaffAppointment,
   type StaffBookAppointmentInput,
@@ -82,6 +84,10 @@ export function NewAppointmentForm({
   const [q, setQ] = useState("");
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", email: "" });
   const [notes, setNotes] = useState("");
+  /** Skip the confirmation email: for copying bookings over from an old appointment book. */
+  const [quiet, setQuiet] = useState(false);
+  /** Staff's own answer about the first visit; null leaves it to the client's record. */
+  const [firstVisit, setFirstVisit] = useState<boolean | null>(null);
 
   const services = useQuery({
     queryKey: salonKeys.services(salon.id),
@@ -106,6 +112,31 @@ export function NewAppointmentForm({
     queryFn: () => api<Customer[]>(`/salons/${salon.id}/customers?q=${encodeURIComponent(q)}&limit=8`),
     enabled: q.trim().length >= 2,
   });
+
+  const chosenClient = useQuery({
+    queryKey: [...salonKeys.salon(salon.id), "customer", customerId],
+    queryFn: () => api<CustomerDetail>(`/salons/${salon.id}/customers/${customerId}`),
+    enabled: customerId !== null,
+  });
+  /** What the API will decide if nobody touches the box: no visit behind them and none booked. */
+  const looksFirst = customerId === null || (chosenClient.data !== undefined && chosenClient.data.stats.visits + chosenClient.data.stats.upcoming === 0);
+  const pickCustomer = (id: string | null) => {
+    setCustomerId(id);
+    setFirstVisit(null);
+  };
+
+  // New clients per person this month, so whoever seats walk-ins can share them out. Managers only, like the API.
+  const month = date.slice(0, 7);
+  const firstVisits = useQuery({
+    queryKey: [...salonKeys.salon(salon.id), "first-visits", month],
+    queryFn: () => api<FirstVisitCount[]>(`/salons/${salon.id}/first-visits?month=${month}`),
+    enabled: isManager && choosable.length > 1,
+  });
+  const designerLabel = (id: string, name: string) => {
+    if (!firstVisits.data) return name;
+    const c = firstVisits.data.find((x) => x.designerId === id);
+    return t("firstVisitCount", { name, total: c?.total ?? 0, staff: c?.byStaff ?? 0 });
+  };
 
   const book = useMutation({
     mutationFn: (input: StaffBookAppointmentInput) =>
@@ -143,6 +174,8 @@ export function NewAppointmentForm({
                     },
                   }),
               internalNotes: notes.trim() || undefined,
+              notifyClient: quiet ? false : undefined,
+              firstVisit: firstVisit ?? undefined,
             });
           }}
         >
@@ -157,10 +190,11 @@ export function NewAppointmentForm({
               >
                 {choosable.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.displayName}
+                    {designerLabel(m.id, m.displayName)}
                   </option>
                 ))}
               </select>
+              {firstVisits.data && <p className="text-xs text-muted-foreground">{t("firstVisitCountHint", { month: f.localDate(`${month}-01`, "monthYear") })}</p>}
             </div>
           )}
 
@@ -252,7 +286,7 @@ export function NewAppointmentForm({
             {customerId ? (
               <div className="flex items-center justify-between rounded-full px-4 py-1.5 text-sm shadow-[inset_0_0_0_1px_var(--input)]">
                 <span>{customers.data?.find((c) => c.id === customerId)?.name ?? t("selectedCustomer")}</span>
-                <Button size="xs" variant="ghost" onClick={() => setCustomerId(null)}>
+                <Button size="xs" variant="ghost" onClick={() => pickCustomer(null)}>
                   {t("change")}
                 </Button>
               </div>
@@ -266,7 +300,7 @@ export function NewAppointmentForm({
                         <button
                           type="button"
                           className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent"
-                          onClick={() => setCustomerId(c.id)}
+                          onClick={() => pickCustomer(c.id)}
                         >
                           <span>{c.name}</span>
                           <span className="text-xs text-muted-foreground">{[c.phone, c.email].filter(Boolean).join(" · ")}</span>
@@ -285,6 +319,23 @@ export function NewAppointmentForm({
                 </div>
               </>
             )}
+          </div>
+
+          <div className="grid gap-3">
+            <label className="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-0.5 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4" checked={firstVisit ?? looksFirst} onChange={(e) => setFirstVisit(e.target.checked)} aria-describedby="na-first-hint" />
+              <span>{t("firstVisit")}</span>
+              <span id="na-first-hint" className="col-start-2 text-xs text-muted-foreground">
+                {t("firstVisitHint")}
+              </span>
+            </label>
+            <label className="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-0.5 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} aria-describedby="na-quiet-hint" />
+              <span>{t("quiet")}</span>
+              <span id="na-quiet-hint" className="col-start-2 text-xs text-muted-foreground">
+                {t("quietHint")}
+              </span>
+            </label>
           </div>
 
           <div className="grid gap-1.5">

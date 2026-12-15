@@ -7,24 +7,24 @@ import {
   noShowMarkableFrom,
   NO_SHOW_GRACE_MIN,
   PAYMENT_METHODS,
-  PRICE_NOTE_MAX,
+  telHref,
   todayIn,
   utcToLocal,
   windowsForDate,
   type AvailabilityResponse,
-  type PaymentMethod,
   type SalonHours,
   type Service,
   type StaffAppointment,
   type TimeBlock,
 } from "@reserivo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Plus, TriangleAlert, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Info, MousePointerClick, Phone, Plus, TriangleAlert, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FieldError } from "@/components/field-error";
+import { chargedCents, CompleteForm, PriceEditor, RefundSection, TipEditor } from "@/components/staff/appointment-money";
 import { NewAppointmentForm, resolveServiceId, type AppointmentDraft } from "@/components/staff/new-appointment-form";
 import { DraftKindSwitch, TimeBlockForm, TimeBlockPanel, type DraftKind } from "@/components/staff/time-block-form";
 import { Badge } from "@/components/ui/badge";
@@ -58,23 +58,6 @@ const RESCHEDULE_MINUTES = [0, 15, 30, 45];
 const HOURS_OF_DAY = Array.from({ length: 24 }, (_, hour) => hour);
 const isQuarter = (minutes: number) => RESCHEDULE_MINUTES.includes(minutes % 60);
 
-/** Shortcuts on the tip field. Manual entry always wins. */
-const TIP_PERCENTS = [15, 18, 20, 25];
-
-/**
- * Reads a dollar field (tip, final price). Empty is null (nobody recorded one),
- * which is not the same as a recorded zero, so the two must stay
- * distinguishable all the way down to the column. Undefined means the text is
- * not a usable amount.
- */
-function parseDollars(input: string): number | null | undefined {
-  const trimmed = input.trim();
-  if (trimmed === "") return null;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0 || value > 10_000) return undefined;
-  return Math.round(value * 100);
-}
-
 type ScheduleView = "blocks" | "calendar";
 /** Remembered per browser: a phone that switched to the grid keeps it. */
 const VIEW_KEY = "reserivo:schedule-view";
@@ -98,7 +81,6 @@ const chooseView = (next: ScheduleView) => {
   viewListeners.forEach((fn) => fn());
 };
 
-const centsToInput =(cents: number | null) => (cents === null ? "" : (cents / 100).toFixed(2));
 const yFor = (minutes: number) => (minutes - DAY_START) * PX_PER_MIN;
 /** Blocked-out time: darker, denser stripes than the closed-hours hatch, so the two never read alike. */
 const BLOCK_STRIPES = "repeating-linear-gradient(135deg, color-mix(in oklch, var(--foreground) 10%, transparent) 0 6px, transparent 6px 12px)";
@@ -180,9 +162,11 @@ function initials(name: string): string {
  * distinction staff read at a glance (lavender: the client online; butter:
  * staff, which is where walk-ins land). Final states override: completed
  * greys out, a no-show is red, a cancellation is a dashed outline (DESIGN.md
- * "Calendar blocks").
+ * "Calendar blocks"). A refunded visit is the no-show's light red with a solid
+ * red edge and always says "Refunded", so the two never read as each other.
  */
 function blockTone(a: StaffAppointment): string {
+  if (a.refund) return "border-l-4 border-destructive bg-destructive/10 text-foreground";
   switch (a.status) {
     case "COMPLETED":
       return "bg-surface-muted text-body";
@@ -297,6 +281,7 @@ export default function CalendarPage() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "appointments"] }),
       queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "time-blocks"] }),
+      queryClient.invalidateQueries({ queryKey: [...salonKeys.salon(salon.id), "first-visits"] }),
     ]);
 
   const shownIds = new Set(columns.map((m) => m.id));
@@ -951,7 +936,7 @@ export default function CalendarPage() {
                                   start: f.minutes(start),
                                   end: f.minutes(start + a.durationMin),
                                   source: a.source === "ONLINE" ? t("grid.sourceOnline") : t("grid.sourceStaff"),
-                                })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}`}
+                                })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}${a.refund ? ` ${t("grid.refunded")}` : ""}`}
                                 onClick={(e) => {
                                   e.stopPropagation(); // don't also place a draft under the block
                                   select(a);
@@ -968,8 +953,9 @@ export default function CalendarPage() {
                                   <span className="text-xs whitespace-nowrap text-body tabular-nums">{f.minutes(start)}</span>
                                   <span className="who truncate text-sm leading-tight font-medium">{a.customer.name}</span>
                                   {a.deposit?.status === "PAID" && <CircleDollarSign aria-hidden className="size-3 shrink-0 self-center" />}
+                                  {short && a.refund && <span className="truncate text-xs leading-tight">{t("panel.refund.badge")}</span>}
                                 </span>
-                                {!short && <span className="what truncate text-xs leading-tight text-body">{a.serviceName}</span>}
+                                {!short && <span className="what truncate text-xs leading-tight text-body">{a.refund ? `${t("panel.refund.badge")} · ${a.serviceName}` : a.serviceName}</span>}
                               </button>
                             </div>
                           );
@@ -1007,6 +993,7 @@ export default function CalendarPage() {
               {/* The final states read the same words as the status pills and the panel badge. */}
               <LegendItem className="bg-surface-muted">{f.status("COMPLETED")}</LegendItem>
               <LegendItem className="bg-destructive/10">{f.status("NO_SHOW")}</LegendItem>
+              <LegendItem className="border-l-4 border-destructive bg-destructive/10">{t("panel.refund.badge")}</LegendItem>
               <LegendItem className="border border-dashed border-(--cancelled-edge) bg-card">{f.status("CANCELLED")}</LegendItem>
               <LegendItem className="bg-card bg-[repeating-linear-gradient(135deg,color-mix(in_oklch,var(--foreground)_10%,transparent)_0_3px,transparent_3px_6px)] shadow-[inset_0_0_0_1px_var(--input)]">
                 {t("timeBlock.blocked")}
@@ -1295,7 +1282,7 @@ function BlockList({
                 start: f.minutes(start),
                 end: f.minutes(end),
                 source: a.source === "ONLINE" ? t("grid.sourceOnline") : t("grid.sourceStaff"),
-              })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}`}
+              })}${a.deposit?.status === "PAID" ? ` ${t("grid.depositPaid")}` : ""}${a.refund ? ` ${t("grid.refunded")}` : ""}`}
               onClick={() => onSelect(a)}
               className={cn(
                 "grid w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-lg p-3 text-left transition-shadow outline-none hover:shadow-[inset_0_0_0_1.5px_var(--foreground)] focus-visible:ring-3 focus-visible:ring-ring",
@@ -1319,7 +1306,7 @@ function BlockList({
                     {a.bufferMin > 0 && a.status !== "CANCELLED" ? ` ${t("panel.buffer", { duration: f.duration(a.bufferMin) })}` : ""}
                   </span>
                   <span className="inline-flex h-5 items-center rounded-full bg-card/70 px-2 font-medium shadow-[inset_0_0_0_1px_var(--border)]">
-                    {f.status(a.status)}
+                    {a.refund ? t("panel.refund.badge") : f.status(a.status)}
                   </span>
                 </span>
               </span>
@@ -1347,6 +1334,7 @@ function UpNextTable({
 }) {
   const f = useFormat();
   const t = useTranslations("schedule.upNext");
+  const refunded = useTranslations("schedule.panel.refund")("badge");
   const th = "px-3 pb-3 text-left text-sm font-medium whitespace-nowrap text-muted-foreground";
   const td = "border-t border-border px-3 py-3 align-middle";
   return (
@@ -1377,10 +1365,10 @@ function UpNextTable({
               <span
                 className={cn(
                   "inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap",
-                  a.status === "COMPLETED" ? "bg-surface-muted" : a.source === "ONLINE" ? "bg-lavender" : "bg-butter shadow-[inset_0_0_0_1px_var(--border)]",
+                  a.refund ? "bg-destructive/10 text-destructive" : a.status === "COMPLETED" ? "bg-surface-muted" : a.source === "ONLINE" ? "bg-lavender" : "bg-butter shadow-[inset_0_0_0_1px_var(--border)]",
                 )}
               >
-                {f.status(a.status)}
+                {a.refund ? refunded : f.status(a.status)}
               </span>
             </td>
           </tr>
@@ -1390,118 +1378,14 @@ function UpNextTable({
   );
 }
 
-/**
- * The price of one appointment and why it changed. Used while the service is
- * under way (from its start time), so whoever does the work can write down an
- * upsell or a longer service for whoever takes the money, and afterwards to
- * correct the record. Empty, or the listed price, stores null: "the listed
- * price". A different price needs a note saying what changed.
- */
-function PriceEditor({
-  appt,
-  saving,
-  during,
-  onSave,
-}: {
-  appt: StaffAppointment;
-  saving: boolean;
-  /** The service is under way rather than completed: says so in the hint. */
-  during: boolean;
-  onSave: (cents: number | null, note: string | null) => void;
-}) {
+/** Tap to call. The number is the label, so on a desk computer it can still be read and dialed. */
+function CallClient({ phone }: { phone: string }) {
   const t = useTranslations("schedule.panel");
-  const f = useFormat();
-  const [value, setValue] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
-  const [note, setNote] = useState(appt.priceNote ?? "");
-  const parsed = parseDollars(value);
-  const next = parsed === appt.priceCents ? null : parsed;
-  // Back at the listed price there is nothing to explain, so no note is sent
-  // (the API clears it too).
-  const noteText = next === null ? null : note.trim() || null;
-  const needsNote = next !== null && next !== undefined && noteText === null;
-  const unchanged = next === appt.finalPriceCents && noteText === appt.priceNote;
-
   return (
-    <div data-component="PriceEditor" className="grid gap-1.5">
-      <Label htmlFor="appt-price">{during ? t("price.label") : t("finalPrice")}</Label>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Input id="appt-price" className="h-10 w-24" inputMode="decimal" placeholder={centsToInput(appt.priceCents)} value={value} onChange={(e) => setValue(e.target.value)} />
-        <Input
-          aria-label={t("price.noteLabel")}
-          className="h-10 min-w-0 flex-1 basis-40"
-          maxLength={PRICE_NOTE_MAX}
-          placeholder={t("price.notePlaceholder")}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-        <Button size="sm" className="h-10 px-4" disabled={saving || parsed === undefined || needsNote || unchanged} onClick={() => next !== undefined && onSave(next, noteText)}>
-          {t("save")}
-        </Button>
-      </div>
-      <p className={cn("text-xs", parsed === undefined ? "text-destructive" : "text-muted-foreground")}>
-        {parsed === undefined
-          ? t("enterAmount")
-          : needsNote
-            ? t("price.noteRequired")
-            : during
-              ? t("price.duringHint", { price: f.servicePrice(appt.priceCents, appt.priceFrom) })
-              : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
-      </p>
-    </div>
-  );
-}
-
-/** Records or corrects the tip on an appointment that is already complete. */
-function TipEditor({
-  tipCents,
-  priceCents,
-  saving,
-  onSave,
-}: {
-  tipCents: number | null;
-  priceCents: number;
-  saving: boolean;
-  onSave: (cents: number | null) => void;
-}) {
-  const t = useTranslations("schedule.panel");
-  const [value, setValue] = useState(() => centsToInput(tipCents));
-  const parsed = parseDollars(value);
-  const pct = tipCents !== null && priceCents > 0 ? Math.round((tipCents / priceCents) * 1000) / 10 : null;
-
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor="appt-tip-saved">{t("tip")}</Label>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Input
-          id="appt-tip-saved"
-          className="h-8 w-24"
-          inputMode="decimal"
-          placeholder="$0.00"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        {TIP_PERCENTS.map((percent) => (
-          <Button
-            key={percent}
-            size="xs"
-            variant="outline"
-            onClick={() => setValue(centsToInput(Math.round((priceCents * percent) / 100)))}
-          >
-            {percent}%
-          </Button>
-        ))}
-        <Button
-          size="xs"
-          disabled={saving || parsed === undefined || parsed === tipCents}
-          onClick={() => parsed !== undefined && onSave(parsed)}
-        >
-          {t("save")}
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {parsed === undefined ? t("tipInvalid") : pct !== null ? t("tipPct", { pct }) : t("tipNotRecorded")}
-      </p>
-    </div>
+    <Button data-component="CallClient" variant="outline" size="sm" nativeButton={false} className="h-10 justify-self-start px-4" render={<a href={telHref(phone)} />}>
+      <Phone aria-hidden />
+      {t("call", { phone })}
+    </Button>
   );
 }
 
@@ -1549,15 +1433,8 @@ function AppointmentPanel({
     if (!question.hasAttribute("tabindex")) question.setAttribute("tabindex", "-1");
     question.focus();
   }, [step]);
-  /** Chosen in the confirm step; null means nobody recorded how they paid. */
-  const [payment, setPayment] = useState<PaymentMethod | null>(null);
-  /**
-   * What they were charged. Set when the complete step opens, from the price
-   * changed during the service if there was one, else the listed price.
-   */
-  const [finalPrice, setFinalPrice] = useState(() => centsToInput(appt.finalPriceCents ?? appt.priceCents));
-  /** Why the price differs from the listed one; required whenever it does. */
-  const [finalNote, setFinalNote] = useState(appt.priceNote ?? "");
+  /** Who the "Move to" controls point at: the current team member until a manager picks a colleague. */
+  const [moveTo, setMoveTo] = useState(appt.designerId);
   // A proposed new time, not a readout of the current one — the header already
   // shows that — so snapping an off-grid appointment to the nearest quarter is
   // honest rather than misleading.
@@ -1577,15 +1454,33 @@ function AppointmentPanel({
   const designer = members.find((m) => m.id === appt.designerId)?.displayName;
 
   /**
+   * Who could take it over: everyone bookable who offers the same menu item.
+   * Managers only, like the API. Each has their own copy of the service, and
+   * the open times below are worked out with the chosen person's.
+   */
+  const services = useQuery({
+    queryKey: salonKeys.services(salon.id),
+    queryFn: () => api<Service[]>(`/salons/${salon.id}/services`),
+    enabled: open && isManager,
+  });
+  const menuItemId = services.data?.find((s) => s.id === appt.serviceId)?.menuItemId;
+  const offeringOf = (memberId: string) => services.data?.find((s) => s.designerId === memberId && s.menuItemId === menuItemId);
+  const takers = menuItemId ? members.filter((m) => m.roles.includes("DESIGNER") && offeringOf(m.id)) : [];
+  const moving = moveTo !== appt.designerId && takers.some((m) => m.id === moveTo);
+  const moveName = members.find((m) => m.id === moveTo)?.displayName ?? "";
+  const moveServiceId = moving ? offeringOf(moveTo)!.id : appt.serviceId;
+  const moveDesignerId = moving ? moveTo : appt.designerId;
+
+  /**
    * Where this appointment could actually go on the shown day. Staff mode, so
    * no lead time — but still no past, no closed hours and no clashes. It
    * excludes itself, or it would always be its own obstacle.
    */
   const reschedule = useQuery({
-    queryKey: [...salonKeys.salon(salon.id), "reschedule", appt.id, date],
+    queryKey: [...salonKeys.salon(salon.id), "reschedule", appt.id, date, moveDesignerId],
     queryFn: () =>
       api<AvailabilityResponse>(
-        `/salons/${salon.id}/availability?designerId=${appt.designerId}&serviceId=${appt.serviceId}&from=${date}&days=1&excludeAppointmentId=${appt.id}`,
+        `/salons/${salon.id}/availability?designerId=${moveDesignerId}&serviceId=${moveServiceId}&from=${date}&days=1&excludeAppointmentId=${appt.id}`,
       ),
     enabled: open && canEdit && Boolean(appt.serviceId),
   });
@@ -1604,15 +1499,13 @@ function AppointmentPanel({
    * The stored choice only counts while it is still on offer — slots move as
    * the day fills up and the clock passes. Deriving it beats syncing state.
    */
-  const chosen = !timesChecked || openStarts.includes(moveMinutes) ? moveMinutes : (openStarts[0] ?? null);
+  const firstOpen = openStarts[0] ?? null;
+  // Going to a colleague who is busy then: the free time closest to the one the client has, not the first of the day.
+  const nearest = () => openStarts.reduce((a, b) => (Math.abs(b - moveMinutes) < Math.abs(a - moveMinutes) ? b : a), openStarts[0]);
+  const chosen = !timesChecked || openStarts.includes(moveMinutes) ? moveMinutes : moving && firstOpen !== null ? nearest() : firstOpen;
   const nothingOpen = timesChecked && reschedule.isSuccess && openStarts.length === 0;
-  /** null or undefined (not an amount) fall back to the listed price wherever a number is needed. */
-  const finalCents = parseDollars(finalPrice);
-  const chargedCents = finalCents ?? appt.priceCents;
-  /** null: the listed price (or an emptied field), which needs no note. */
-  const chargedDiffers = finalCents !== undefined && finalCents !== null && finalCents !== appt.priceCents;
-  const finalNoteText = chargedDiffers ? finalNote.trim() || null : null;
-  const finalNeedsNote = chargedDiffers && finalNoteText === null;
+  /** The time asked for is not free with the colleague, so the selects have moved on to one that is. */
+  const timeTaken = moving && chosen !== null && chosen !== moveMinutes;
   // Someone ten minutes late is late, not absent. The API enforces the same gate.
   const markableFrom = noShowMarkableFrom(appt.startAt);
   const canNoShow = now >= markableFrom;
@@ -1626,7 +1519,7 @@ function AppointmentPanel({
         <div>
           <CardTitle role="heading" aria-level={2} className="flex flex-wrap items-center gap-2 font-display text-[22px] leading-tight font-medium tracking-[-0.01em]">
             {appt.customer.name}
-            <Badge variant={open ? "default" : "outline"}>{f.status(appt.status)}</Badge>
+            {appt.refund ? <Badge variant="destructive">{t("refund.badge")}</Badge> : <Badge variant={open ? "default" : "outline"}>{f.status(appt.status)}</Badge>}
           </CardTitle>
           <CardDescription>
             {t("summary", { service: appt.serviceName, price: appt.finalPriceCents !== null ? f.cents(appt.finalPriceCents) : f.servicePrice(appt.priceCents, appt.priceFrom), designer: designer ?? "" })}
@@ -1640,8 +1533,12 @@ function AppointmentPanel({
         </Button>
       </CardHeader>
       <CardContent className="grid gap-4 text-sm">
+        {/* Contact details reach managers only; the API leaves them out for anyone else. */}
         {(appt.customer.email || appt.customer.phone) && (
-          <p className="text-muted-foreground">{[appt.customer.email, appt.customer.phone].filter(Boolean).join(" · ")}</p>
+          <div className="grid justify-items-start gap-2">
+            {appt.customer.email && <p className="text-muted-foreground">{appt.customer.email}</p>}
+            {appt.customer.phone && appt.status !== "NO_SHOW" && <CallClient phone={appt.customer.phone} />}
+          </div>
         )}
         {appt.notes && (
           <p>
@@ -1650,12 +1547,21 @@ function AppointmentPanel({
         )}
         {appt.priceNote && (
           <p data-component="PriceNote">
-            <span className="text-muted-foreground">{t("price.noteShown", { price: f.cents(appt.finalPriceCents ?? appt.priceCents) })}</span> {appt.priceNote}
+            {/* The note is about the price before any discount. */}
+            <span className="text-muted-foreground">{t("price.noteShown", { price: f.cents(chargedCents(appt) + (appt.discountCents ?? 0)) })}</span> {appt.priceNote}
+          </p>
+        )}
+        {appt.discountCents !== null && (
+          <p data-component="DiscountNote">
+            {t("discount.shown", { amount: f.cents(appt.discountCents) })}
+            {appt.discountReason && ` · ${t(`discount.${appt.discountReason}`)}`}
           </p>
         )}
         {appt.cancelReason && <p className="text-muted-foreground">{t("cancelledReason", { reason: appt.cancelReason })}</p>}
         <p className="text-xs text-muted-foreground">{appt.source === "ONLINE" ? t("bookedOnline") : t("bookedStaff")}</p>
         <DepositSection appt={appt} now={now} canEdit={canEdit} isManager={isManager} onChanged={onChanged} />
+        {/* Remounts on a saved refund, so its fields start from what is stored. */}
+        {!confirming && <RefundSection key={`${appt.refund?.amountCents}-${appt.refund?.reason}-${chargedCents(appt)}`} appt={appt} onChanged={onChanged} />}
 
         {canEdit && (
           <>
@@ -1672,16 +1578,39 @@ function AppointmentPanel({
                 {t("saveNotes")}
               </Button>
             </div>
+            {!confirming && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4" checked={appt.firstVisit} disabled={update.isPending} onChange={(e) => update.mutate({ firstVisit: e.target.checked })} />
+                {t("firstVisit")}
+              </label>
+            )}
 
             {open && (
               <>
                 <div className={cn("grid gap-1.5 border-t pt-4", confirming && "hidden")}>
+                  {takers.length > 1 && (
+                    <>
+                      <Label htmlFor="appt-move-designer">{t("moveDesigner")}</Label>
+                      <select id="appt-move-designer" className={cn(pillSelectSm, "mb-2 justify-self-start")} value={moveDesignerId} onChange={(e) => setMoveTo(e.target.value)}>
+                        {takers.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.displayName}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                   <Label htmlFor="appt-move-hour">{t("moveTo")}</Label>
                   {reschedule.isPending && timesChecked && (
                     <p className="text-xs text-muted-foreground">{t("findingTimes")}</p>
                   )}
                   {nothingOpen && (
                     <p className="text-xs text-muted-foreground">{t("nothingFits", { service: appt.serviceName })}</p>
+                  )}
+                  {timeTaken && !reschedule.isPending && (
+                    <p role="status" className="text-xs font-medium">
+                      {t("notFree", { name: moveName, time: f.minutes(moveMinutes) })}
+                    </p>
                   )}
                   {chosen !== null && !nothingOpen && !(reschedule.isPending && timesChecked) && (
                     <>
@@ -1721,14 +1650,17 @@ function AppointmentPanel({
                           className="h-10 px-4"
                           disabled={update.isPending}
                           onClick={() =>
-                            update.mutate({ startAt: localToUtc(date, chosen, salon.timezone).toISOString() })
+                            update.mutate({
+                              startAt: localToUtc(date, chosen, salon.timezone).toISOString(),
+                              ...(moving ? { designerId: moveTo } : {}),
+                            })
                           }
                         >
-                          {t("reschedule")}
+                          {moving ? t("moveToName", { name: moveName }) : t("reschedule")}
                         </Button>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {timesChecked ? t("onlyOpen") : t("serviceRemoved")}
+                        {moving && appt.customer.email ? t("moveKeepsPrice") : timesChecked ? t("onlyOpen") : t("serviceRemoved")}
                       </p>
                     </>
                   )}
@@ -1738,11 +1670,11 @@ function AppointmentPanel({
                 {canComplete && !confirming && (
                   <div className="border-t pt-4">
                     <PriceEditor
-                      key={`during-${appt.finalPriceCents}-${appt.priceNote}`}
+                      key={`during-${appt.finalPriceCents}-${appt.priceNote}-${appt.discountCents}-${appt.discountReason}`}
                       appt={appt}
                       during
                       saving={update.isPending}
-                      onSave={(cents, note) => update.mutate({ finalPriceCents: cents, priceNote: note })}
+                      onSave={(json) => update.mutate(json)}
                     />
                   </div>
                 )}
@@ -1752,11 +1684,7 @@ function AppointmentPanel({
                   {!confirming && (
                     <div data-component="AppointmentActions" className="grid gap-2">
                       <Button size="sm" className="h-10 w-full" disabled={!canComplete || update.isPending}
-                        onClick={() => {
-                          setFinalPrice(centsToInput(appt.finalPriceCents ?? appt.priceCents));
-                          setFinalNote(appt.priceNote ?? "");
-                          setConfirmComplete(true);
-                        }}
+                        onClick={() => setConfirmComplete(true)}
                       >
                         {t("complete")}
                       </Button>
@@ -1780,75 +1708,15 @@ function AppointmentPanel({
                   )}
                   {confirmComplete && (
                     <div ref={confirmStep} data-component="ConfirmComplete" className="grid gap-3 rounded-lg bg-lavender p-3">
-                      <p className="text-xs">{t("confirmComplete", { client: appt.customer.name, service: appt.serviceName })}</p>
-                      {appt.deposit?.status === "PAID" && (
-                        <p className="text-xs font-medium">
-                          {t("deposit.toCollect", { deposit: f.cents(appt.deposit.cents), rest: f.cents(Math.max(0, chargedCents - appt.deposit.cents)) })}
-                        </p>
-                      )}
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="appt-final" className="text-xs font-normal text-muted-foreground">
-                          {t("finalPrice")}
-                        </Label>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Input id="appt-final" className="h-8 w-24 bg-card" inputMode="decimal" value={finalPrice} onChange={(e) => setFinalPrice(e.target.value)} />
-                          {chargedDiffers && (
-                            <Input
-                              aria-label={t("price.noteLabel")}
-                              className="h-8 min-w-0 flex-1 basis-40 bg-card"
-                              maxLength={PRICE_NOTE_MAX}
-                              placeholder={t("price.notePlaceholder")}
-                              value={finalNote}
-                              onChange={(e) => setFinalNote(e.target.value)}
-                            />
-                          )}
-                        </div>
-                        <p className={cn("text-xs", finalCents === undefined ? "text-destructive" : "text-muted-foreground")}>
-                          {finalCents === undefined
-                            ? t("enterAmount")
-                            : finalNeedsNote
-                              ? t("price.noteRequired")
-                              : t(appt.priceFrom ? "finalPriceListedFrom" : "finalPriceListed", { price: f.cents(appt.priceCents) })}
-                        </p>
-                      </div>
-                      <div className="grid gap-1.5">
-                        <p className="text-xs text-muted-foreground">{t("howPaid")}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {PAYMENT_METHODS.map((method) => (
-                            <Button
-                              key={method}
-                              size="xs"
-                              variant={payment === method ? "default" : "outline"}
-                              aria-pressed={payment === method}
-                              onClick={() => setPayment(payment === method ? null : method)}
-                            >
-                              {f.payment(method)}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                      {/* No tip here: whoever does the work is usually not who takes the
-                          money, and asking them about their own tip is awkward. It is
-                          recorded once the appointment is complete (TipEditor). */}
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="h-10 px-4"
-                          disabled={update.isPending || finalCents === undefined || finalNeedsNote}
-                          onClick={() => {
-                            setConfirmComplete(false);
-                            // The listed price, or an emptied field, is "nothing different was charged",
-                            // and then a note from an earlier change no longer applies.
-                            const charged = chargedDiffers ? finalCents : null;
-                            update.mutate({ status: "COMPLETED", paymentMethod: payment, finalPriceCents: charged, priceNote: finalNoteText });
-                          }}
-                        >
-                          {t("yesComplete")}
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-10 px-4" onClick={() => setConfirmComplete(false)}>
-                          {t("notYet")}
-                        </Button>
-                      </div>
+                      <CompleteForm
+                        appt={appt}
+                        saving={update.isPending}
+                        onComplete={(json) => {
+                          setConfirmComplete(false);
+                          update.mutate(json);
+                        }}
+                        onBack={() => setConfirmComplete(false)}
+                      />
                     </div>
                   )}
                   {confirmNoShow && (
@@ -1942,24 +1810,26 @@ function AppointmentPanel({
                 </div>
                 <PriceEditor
                   // Remount on the saved values so the fields show what was stored.
-                  key={`final-${appt.finalPriceCents}-${appt.priceNote}`}
+                  key={`final-${appt.finalPriceCents}-${appt.priceNote}-${appt.discountCents}-${appt.discountReason}`}
                   appt={appt}
                   during={false}
                   saving={update.isPending}
-                  onSave={(cents, note) => update.mutate({ finalPriceCents: cents, priceNote: note })}
+                  onSave={(json) => update.mutate(json)}
                 />
                 <TipEditor
                   // Remount on the saved value so the field shows what was stored.
-                  key={String(appt.tipCents)}
-                  tipCents={appt.tipCents}
-                  priceCents={appt.finalPriceCents ?? appt.priceCents}
+                  key={`${appt.tipCents}-${appt.tipMethod}-${JSON.stringify(appt.tipShares)}`}
+                  appt={appt}
+                  designer={designer ?? ""}
                   saving={update.isPending}
-                  onSave={(cents) => update.mutate({ tipCents: cents })}
+                  onSave={(json) => update.mutate(json)}
                 />
               </div>
             )}
             {appt.status === "NO_SHOW" && (
               <div className="grid gap-1.5 border-t pt-4">
+                {/* Calling them is the next thing a manager does about a no-show, so it moves down here. */}
+                {appt.customer.phone && <CallClient phone={appt.customer.phone} />}
                 <Button
                   size="sm"
                   variant="outline"

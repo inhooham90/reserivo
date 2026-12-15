@@ -29,6 +29,7 @@
       "CASH": "现金",
       "GIFT_CARD": "礼品卡",
       "MOBILE_PAY": "移动支付",
+      "PACKAGE": "预付套餐",
       "OTHER": "其他"
     },
     "priceFrom": "{price}起"
@@ -209,16 +210,17 @@
     "details": {
       "title": "你的信息",
       "bookingAs": "以 {email} 预约。",
-      "noAccount": "无需注册账号。你的信息仅用于确认预约和发送提醒。",
+      "noAccount": "无需注册账号。你的信息用于确认预约和发送提醒。",
       "name": "姓名",
       "email": "电子邮件",
-      "phone": "电话（选填）",
+      "phone": "电话",
       "notes": "有什么想告诉团队成员的吗？（选填）",
       "submit": "确认预约",
       "submitting": "正在预约…",
       "robotCheck": "确认您不是机器人",
       "robotFailed": "安全验证未能加载，暂时无法提交预约。请检查网络连接，或在此页面暂停广告或内容拦截插件，然后重试。",
-      "robotRetry": "重试"
+      "robotRetry": "重试",
+      "phoneHint": "商家可能会就此预约致电给你。"
     },
     "done": {
       "title": "预约成功",
@@ -435,7 +437,8 @@
       "emptyPast": "这一天没有预约。",
       "emptyFuture": "点击空闲时间，添加第一个预约。",
       "dismissHint": "关闭此提示",
-      "depositPaid": "· 已付定金"
+      "depositPaid": "· 已付定金",
+      "refunded": "· 已退款"
     },
     "conflict": {
       "past": "{time} 已经过去。请选择现在之后的时间。",
@@ -534,6 +537,53 @@
         "noteRequired": "请写明变更了什么，方便收款的人知道。",
         "duringHint": "标价为 {price}。如果加了项目或耗时更长，请在这里为收款的人更新价格。",
         "noteShown": "价格 {price}："
+      },
+      "call": "致电 {phone}",
+      "firstVisit": "首次到店客户",
+      "moveDesigner": "团队成员",
+      "notFree": "{name} 在 {time} 没有空。请在下方选择其他时间。",
+      "moveToName": "改由 {name} 接待",
+      "moveKeepsPrice": "客户保留预约时的价格，并会收到变更通知邮件。",
+      "discount": {
+        "add": "添加折扣",
+        "label": "折扣金额",
+        "reason": "折扣原因",
+        "CASH": "现金",
+        "PROMOTION": "促销",
+        "OTHER": "其他",
+        "remove": "移除折扣",
+        "final": "最终价格：{price}",
+        "tooMuch": "折扣不能超过价格。",
+        "shown": "折扣 {amount}"
+      },
+      "split": {
+        "paidBy": "小费支付方式",
+        "add": "分配小费",
+        "another": "再添加一人",
+        "name": "姓名",
+        "amount": "{name} 的金额",
+        "remove": "移除 {name}",
+        "someone": "此人",
+        "rest": "剩余 {amount} 归 {designer}。",
+        "over": "分配的总额超过了小费。",
+        "incomplete": "请为每个人填写姓名和金额。"
+      },
+      "refund": {
+        "badge": "已退款",
+        "record": "记录退款",
+        "amount": "退款金额",
+        "reason": "原因",
+        "reasonPlaceholder": "例如染色不均匀",
+        "hint": "此处仅记录退款。请自行通过刷卡机或现金把钱退给客户。",
+        "tooMuch": "请输入不超过 {max} 的金额。",
+        "save": "保存退款",
+        "recorded": "{date} 已退款 {amount}",
+        "recordedHidden": "{date} 已退款",
+        "by": "由 {name} 记录",
+        "change": "修改",
+        "remove": "移除",
+        "removeConfirm": "要删除这条退款记录吗？",
+        "yesRemove": "是，删除"
       }
     },
     "form": {
@@ -559,7 +609,13 @@
       "internalNotes": "内部备注",
       "booking": "预约中…",
       "bookAt": "预约 {time} 的 {service}",
-      "book": "预约"
+      "book": "预约",
+      "firstVisit": "首次到店客户",
+      "firstVisitHint": "Morrri 中没有到店记录时会自动勾选。如果是老客户，请取消勾选。",
+      "quiet": "不给客户发邮件",
+      "quietHint": "不会发送预约确认。到店前的提醒仍会发送。",
+      "firstVisitCount": "{name} · 首次到店 {total} 位，其中员工预约 {staff} 位",
+      "firstVisitCountHint": "{month} 的首次到店客户数。“员工预约”不包括自行在线预约的客户。"
     },
     "view": {
       "label": "日程视图",

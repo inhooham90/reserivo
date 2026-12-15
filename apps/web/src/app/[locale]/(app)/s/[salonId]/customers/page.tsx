@@ -196,6 +196,7 @@ function CustomerRecord({ id }: { id: string }) {
                     {/* No amounts on a colleague's visit: the API sends none (priceCents null). */}
                     {h.priceCents !== null && <> · {h.finalPriceCents !== null ? f.cents(h.finalPriceCents) : f.servicePrice(h.priceCents, h.priceFrom)}</>}
                     {h.tipCents !== null && ` + ${f.cents(h.tipCents)} tip`}
+                    {h.refundCents !== null && ` · ${f.cents(h.refundCents)} refunded`}
                   </span>
                 </span>
                 <Badge variant={h.status === "CONFIRMED" ? "default" : "outline"}>{f.status(h.status)}</Badge>

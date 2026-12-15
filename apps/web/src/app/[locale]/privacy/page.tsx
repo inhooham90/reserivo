@@ -56,14 +56,15 @@ export default function PrivacyPage() {
       </ul>
       <h3>From business clients</h3>
       <ul>
-        <li>Name, email address, and an optional mobile number, given when booking</li>
+        <li>Name, email address and phone number, given when booking, so the business can reach you about it</li>
         <li>
           If you create an account: a password, stored only as a cryptographic hash, and whether you have confirmed
           your email address
         </li>
         <li>
           Your appointments — times, services and prices, and what the business notes during and after a visit: the
-          final price and, when it changed, a short note saying why; how you paid; and any tip
+          final price and, when it changed, a short note saying why; any discount; how you paid; any tip, how it was
+          paid and how it was shared; whether it was your first visit; and any refund, with the reason
         </li>
         <li>
           IP address and browser details when you book, confirm or cancel, kept as a security and audit record
@@ -103,8 +104,8 @@ export default function PrivacyPage() {
       <h3>How you opt in</h3>
       <p>
         Text reminders are optional and off unless you ask for them. When you book on a business’s booking page, the
-        last step asks for your name, email and — optionally — a mobile number. If you give a mobile number, you may
-        tick a box that is never pre-ticked, reading:
+        last step asks for your name, email and phone number. Giving the number does not sign you up for texts: for
+        those you may tick a separate box that is never pre-ticked, reading:
       </p>
       <p>
         “Text me a reminder before my appointment. {LEGAL.product} appointment reminders only, never marketing. 1–2
@@ -112,7 +113,7 @@ export default function PrivacyPage() {
         Terms and Privacy Policy.”
       </p>
       <p>
-        You can finish booking without giving a number or ticking the box, and nothing about the appointment changes
+        You can finish booking without ticking the box, and nothing about the appointment changes
         either way. Consent is recorded against your record at that business, with the date and time.
       </p>
 

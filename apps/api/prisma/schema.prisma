@@ -46,6 +46,7 @@ model User {
   auditSubject  AuditLog[]        @relation("AuditImpersonated")
   emailCampaigns EmailCampaign[]
   calendarFeeds  CalendarFeed[]
+  refundsRecorded Appointment[]
   businessRequests        BusinessRequest[] @relation("BusinessRequester")
   businessRequestsDecided BusinessRequest[] @relation("BusinessRequestDecider")
   bookingInvitesCreated   BookingInvite[]
@@ -468,6 +469,17 @@ enum DepositType {
   PERCENT
 }
 
+enum DiscountReason {
+  CASH
+  PROMOTION
+  OTHER
+}
+
+enum TipMethod {
+  CARD
+  CASH
+}
+
 enum DepositStatus {
   AWAITING
   REQUESTED
@@ -497,6 +509,8 @@ enum PaymentMethod {
   CASH
   GIFT_CARD
   MOBILE_PAY
+  /// Paid ahead of time (ten haircuts). Nothing counts the visits left.
+  PACKAGE
   OTHER
 }
 
@@ -542,6 +556,21 @@ model Appointment {
   finalPriceCents     Int?
   /// Why the price changed, written by whoever did the work. Staff only: never in a client view, email or calendar feed.
   priceNote           String?
+  /// Taken off the price. finalPriceCents is what was charged, so it already
+  /// has this subtracted; the price before it is the two added together.
+  discountCents       Int?
+  discountReason      DiscountReason?
+  /// How the tip was paid, when it differs or matters: a cash tip on a card payment.
+  tipMethod           TipMethod?
+  /// [{ name, cents }]: parts of the tip passed to others. The rest is the designer's.
+  tipShares           Json?
+  /// Recorded by a manager after the fact. Nothing here moves money.
+  refundCents         Int?
+  refundReason        String?
+  refundedAt          DateTime?         @db.Timestamptz(6)
+  refundedByUserId    String?           @db.Uuid
+  /// The client's first visit to this business. Worked out at booking, correctable by staff.
+  firstVisit          Boolean           @default(false)
   cancelledAt         DateTime?         @db.Timestamptz(6)
   cancelledByUserId   String?           @db.Uuid
   cancelReason        String?
@@ -571,6 +600,7 @@ model Appointment {
   customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
   service       Service?              @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   bookingInvite BookingInvite?        @relation(fields: [bookingInviteId], references: [id], onDelete: SetNull)
+  refundedBy    User?                 @relation(fields: [refundedByUserId], references: [id], onDelete: SetNull)
   reminders     AppointmentReminder[]
   reviewRequest ReviewRequest?
 

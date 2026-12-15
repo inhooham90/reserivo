@@ -29,7 +29,7 @@ describe('Booking with anyone available (e2e)', () => {
   const api = () => request(app.getHttpServer());
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const at = (minutes: number) => localToUtc(D, minutes, LA).toISOString();
-  const guest = (n: number) => ({ name: `Guest ${n}`, email: `any-guest-${n}-${stamp}@test.local` });
+  const guest = (n: number) => ({ phone: '212-555-0100', name: `Guest ${n}`, email: `any-guest-${n}-${stamp}@test.local` });
   const bookAny = (minutes: number, n: number, serviceIds = [ownerCut, dsgCut]) =>
     api().post(`/public/salons/${slug}/appointments/any`).send({ serviceIds, startAt: at(minutes), customer: guest(n) });
 

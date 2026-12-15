@@ -17,6 +17,9 @@ export type NotificationEvent =
         appointmentId: string;
         salonName: string;
         designerName: string;
+        /** On a reschedule, what moved. Absent reads as the time. */
+        timeChanged?: boolean;
+        designerChanged?: boolean;
         serviceName: string;
         startAt: string;
         /** The end of the service, for an "Add to calendar" link. */

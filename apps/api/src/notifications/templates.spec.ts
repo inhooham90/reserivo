@@ -58,3 +58,15 @@ describe('team invitation email', () => {
     expect(mail.html).not.toContain('<Co>');
   });
 });
+
+describe('rescheduled emails', () => {
+  const body = (changes: { timeChanged?: boolean; designerChanged?: boolean }) => render({ type: 'appointment.rescheduled', to, data: { ...visit, ...changes } }, web);
+
+  it('say what changed: the time, the team member, or both', () => {
+    expect(body({ timeChanged: true, designerChanged: false }).text).toContain('has a new time. ');
+    const who = body({ timeChanged: false, designerChanged: true });
+    expect(who.text).toContain('is now with Mara Lee, at the same time');
+    expect(who.subject).not.toContain('New time');
+    expect(body({ timeChanged: true, designerChanged: true }).text).toContain('has a new time and is now with Mara Lee');
+  });
+});

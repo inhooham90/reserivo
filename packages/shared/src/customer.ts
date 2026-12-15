@@ -11,7 +11,7 @@ export const customerSchema = z.object({
   hasAccount: z.boolean(),
   notes: z.string().nullable().optional(),
   tags: z.array(z.string()),
-  /** Blocked by a manager: online booking is refused for this person's account, email and phone. */
+  /** Blocked by a manager: online booking is refused for this person's account and email. */
   blockedAt: z.string().nullable(),
   createdAt: z.string(),
 });
@@ -95,6 +95,8 @@ export const customerDetailSchema = customerSchema.extend({
       /** What they were charged, when it differed from the listed price. */
       finalPriceCents: z.number().int().nullable(),
       tipCents: z.number().int().nullable(),
+      /** Given back for this visit, as the business recorded it. Already taken off spentCents. */
+      refundCents: z.number().int().nullable(),
       designerId: z.string(),
       designerName: z.string(),
     }),

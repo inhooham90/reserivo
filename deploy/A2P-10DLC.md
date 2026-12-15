@@ -78,8 +78,9 @@ wrong.
 > website, business cards or social profiles. No account is required. (2) The
 > client selects a team member and a service. (3) The client selects a date and
 > time.
-> (4) On the final step, "Your details", the client enters their name and email,
-> and optionally a mobile number. (5) Directly below those fields is a single
+> (4) On the final step, "Your details", the client enters their name, email
+> and phone number, which the business uses to call about the appointment; giving
+> it does not opt them in to texts. (5) Directly below those fields is a single
 > checkbox, never pre-ticked, which cannot be ticked until a mobile number has
 > been entered. It reads: "Text me a reminder before my appointment. Morrri
 > appointment reminders only, never marketing. 1-2 messages per appointment.

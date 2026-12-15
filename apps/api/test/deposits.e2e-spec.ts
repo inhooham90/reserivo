@@ -128,7 +128,7 @@ describe('Deposits (e2e)', () => {
   const book = (customer: { name: string; email: string }, startAt = nextSlot(), token?: string) => {
     const req = api().post(`/public/salons/${slug}/appointments`);
     if (token) req.set(auth(token));
-    return req.send({ designerId, serviceId, startAt, customer, locale: 'ko' });
+    return req.send({ designerId, serviceId, startAt, customer: { phone: '212-555-0100', ...customer }, locale: 'ko' });
   };
   const settle = (sessionId: string) => api().post(`/public/deposits/sessions/${sessionId}/settle`);
   /** A paid online booking. */

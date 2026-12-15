@@ -72,7 +72,7 @@ describe('Phase 5 (e2e)', () => {
     guestApptId = (
       await api()
         .post(`/public/salons/${slug}/appointments`)
-        .send({ designerId: memberId, serviceId, startAt: localToUtc(D, 600, LA).toISOString(), customer: { name: 'Gwen Guest', email: guestEmail } })
+        .send({ designerId: memberId, serviceId, startAt: localToUtc(D, 600, LA).toISOString(), customer: { name: 'Gwen Guest', email: guestEmail, phone: '212-555-0100' } })
         .expect(201)
     ).body.id;
   });

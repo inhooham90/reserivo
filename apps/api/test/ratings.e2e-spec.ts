@@ -50,7 +50,7 @@ describe('Designer ratings (e2e)', () => {
     const res = await api()
       .post(`/public/salons/${slug}/appointments`)
       .set(auth(token))
-      .send({ designerId, serviceId, startAt: at(date, minutes), customer: { name, email } })
+      .send({ designerId, serviceId, startAt: at(date, minutes), customer: { name, email, phone: '212-555-0100' } })
       .expect(201);
     return res.body.id as string;
   };

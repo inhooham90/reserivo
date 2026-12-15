@@ -66,7 +66,7 @@ describe('Message notifications (e2e)', () => {
     await api()
       .post(`/public/salons/${slug}/appointments`)
       .set(auth(clientToken))
-      .send({ serviceId, designerId: memberId, startAt: localToUtc(addDays(todayIn(LA), 7), 600, LA).toISOString(), customer: { name: client.name, email: client.email } })
+      .send({ serviceId, designerId: memberId, startAt: localToUtc(addDays(todayIn(LA), 7), 600, LA).toISOString(), customer: { name: client.name, email: client.email, phone: '212-555-0100' } })
       .expect(201);
   });
 

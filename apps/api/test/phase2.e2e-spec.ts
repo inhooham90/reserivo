@@ -174,7 +174,7 @@ describe('Phase 2 (e2e)', () => {
       designerId: mgrMemberId,
       serviceId: cutId,
       startAt,
-      customer: { name: 'Second', email: `second-${stamp}@test.local` },
+      customer: { name: 'Second', email: `second-${stamp}@test.local`, phone: '212-555-0100' },
     });
     await api().post(`/public/salons/${slug}/appointments`).send(body(at(600))).expect(409);
     await api().post(`/public/salons/${slug}/appointments`).send(body(at(607))).expect(409);
@@ -194,7 +194,7 @@ describe('Phase 2 (e2e)', () => {
     const res = await api()
       .post(`/public/salons/${slug}/appointments`)
       .set(auth(cliToken))
-      .send({ designerId: mgrMemberId, serviceId: cutId, startAt: at(720), customer: { name: client.name, email: client.email } })
+      .send({ designerId: mgrMemberId, serviceId: cutId, startAt: at(720), customer: { name: client.name, email: client.email, phone: '212-555-0100' } })
       .expect(201);
     clientApptId = res.body.id;
 

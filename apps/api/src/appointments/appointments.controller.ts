@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
@@ -9,6 +9,8 @@ import {
   availabilityQuerySchema,
   bookAnyAppointmentSchema,
   bookAppointmentSchema,
+  firstVisitsQuerySchema,
+  recordRefundSchema,
   type AnyAvailabilityQuery,
   type BookAnyAppointmentInput,
   staffAppointmentsQuerySchema,
@@ -18,6 +20,9 @@ import {
   type AvailabilityResponse,
   type BookAppointmentInput,
   type CustomerAppointment,
+  type FirstVisitCount,
+  type FirstVisitsQuery,
+  type RecordRefundInput,
   type StaffAppointment,
   type StaffAppointmentsQuery,
   type StaffBookAppointmentInput,
@@ -168,5 +173,33 @@ export class StaffAppointmentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<StaffAppointment> {
     return this.appointments.updateStaff(tenant, id, body, user);
+  }
+
+  /** Writes down a refund the business gave; nothing is charged back here. Deposits have their own, real refund. */
+  @SalonRoles('MANAGER')
+  @HttpCode(200)
+  @Post('appointments/:id/recorded-refund')
+  recordRefund(
+    @Tenant() tenant: TenantContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodValidationPipe(recordRefundSchema)) body: RecordRefundInput,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<StaffAppointment> {
+    return this.appointments.recordRefund(tenant, id, body, user);
+  }
+
+  @SalonRoles('MANAGER')
+  @Delete('appointments/:id/recorded-refund')
+  removeRefund(@Tenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string): Promise<StaffAppointment> {
+    return this.appointments.removeRefund(tenant, id);
+  }
+
+  @SalonRoles('MANAGER')
+  @Get('first-visits')
+  firstVisits(
+    @Tenant() tenant: TenantContext,
+    @Query(new ZodValidationPipe(firstVisitsQuerySchema)) query: FirstVisitsQuery,
+  ): Promise<FirstVisitCount[]> {
+    return this.appointments.firstVisits(tenant, query.month);
   }
 }

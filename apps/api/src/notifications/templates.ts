@@ -249,12 +249,17 @@ export function render(event: NotificationEvent, webUrl: string): RenderedEmail 
     case 'appointment.rescheduled': {
       const d = event.data;
       const details = visitDetails(d);
-      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} at ${d.salonName} has a new time. Here are the updated details.`];
+      const change = !d.designerChanged
+        ? 'has a new time'
+        : d.timeChanged
+          ? `has a new time and is now with ${d.designerName}`
+          : `is now with ${d.designerName}, at the same time`;
+      const lines = [`Hi ${event.to.name},`, `Your ${d.serviceName} at ${d.salonName} ${change}. Here are the updated details.`];
       const cta = { label: 'See my appointments', href: `${webUrl}/appointments` };
       return {
-        subject: `New time: ${d.serviceName} at ${d.salonName}`,
+        subject: `${d.designerChanged ? 'Updated' : 'New time'}: ${d.serviceName} at ${d.salonName}`,
         text: `${lines.join('\n\n')}\n\n${visitDetailsText(details)}\n\n${cta.href}`,
-        html: wrap('Your appointment moved', lines, cta, undefined, details),
+        html: wrap(d.designerChanged ? 'Your appointment changed' : 'Your appointment moved', lines, cta, undefined, details),
       };
     }
     case 'appointment.cancelled': {
